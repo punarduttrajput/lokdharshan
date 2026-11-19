@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lokdharshan — Journey through the Puranic cosmos</title>
+  <meta name="description" content="Explore the Brahmanda of the Hindu Puranas: fourteen lokas, Mount Meru, the seven dvipas, the grahas and the devatas who dwell in each realm.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4C18 4 10 22 10 36s10 24 22 24 22-10 22-24S46 4 32 4z' fill='%23F2B544'/%3E%3Cpath d='M12 36h40' stroke='%23070B1A' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&family=Tiro+Devanagari+Sanskrit&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#view">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Lokdharshan home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF4D6"/><stop offset=".5" stop-color="#F2B544"/><stop offset="1" stop-color="#B9771F"/></linearGradient></defs><path d="M32 4C18 4 10 22 10 36s10 24 22 24 22-10 22-24S46 4 32 4z" fill="none" stroke="url(#bg)" stroke-width="4"/><path d="M14 36h36M17 26h30M17 46h30" stroke="#F2B544" stroke-width="1.6" opacity=".7"/></svg>
+      <span class="brand-name">Lokdharshan</span>
+      <span class="brand-dev" lang="sa">लोकदर्शन</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/" data-nav="cosmos">Brahmanda</a>
+      <a href="#/lokas" data-nav="lokas">Lokas</a>
+      <a href="#/grahas" data-nav="grahas">Grahas</a>
+      <a href="#/devatas" data-nav="devatas">Devatas</a>      <a href="#/bhumandala" data-nav="bhumandala">Bhu-mandala</a>
+      <a href="#/kala" data-nav="kala">Kala</a>
+      <a href="#/about" data-nav="about">About</a>
+    </nav>
+    <button class="search-btn" id="searchBtn" aria-label="Search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <span>Search</span><kbd>Ctrl K</kbd>
+    </button>
+    <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
+  </header>
+
+  <div id="cosmos" class="cosmos" aria-hidden="true"></div>
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <dialog id="search" class="search">
+    <form method="dialog" class="search-box">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="searchInput" type="search" placeholder="Search lokas, grahas, devatas, places…" autocomplete="off" aria-label="Search">
+      <button value="close" class="search-close" aria-label="Close search">Esc</button>
+    </form>
+    <ul id="searchResults" class="search-results" role="listbox"></ul>
+  </dialog>
+
+  <noscript><p class="noscript">Lokdharshan needs JavaScript to explore the cosmos.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

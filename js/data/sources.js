@@ -1,0 +1,27 @@
+// Every record in Lokdharshan cites one or more of these. Chapter references follow the
+// common numbering of the Bhagavata Purana (Srimad Bhagavatam, "SB") and the Vishnu Purana ("VP", Wilson).
+export const SOURCES = {
+  'sb-2.5': { title: 'Bhagavata Purana 2.5', note: 'The fourteen worlds as the limbs of the universal form', url: 'https://vedabase.io/en/library/sb/2/5/' },
+  'sb-3.11': { title: 'Bhagavata Purana 3.11', note: 'Divisions of time from the atom to the life of Brahma', url: 'https://vedabase.io/en/library/sb/3/11/' },
+  'sb-5.16': { title: 'Bhagavata Purana 5.16', note: 'Jambudvipa and Mount Meru', url: 'https://vedabase.io/en/library/sb/5/16/' },
+  'sb-5.17': { title: 'Bhagavata Purana 5.17', note: 'The descent of the Ganga and the varshas', url: 'https://vedabase.io/en/library/sb/5/17/' },
+  'sb-5.20': { title: 'Bhagavata Purana 5.20', note: 'The six outer dvipas, their oceans and the Lokaloka mountain', url: 'https://vedabase.io/en/library/sb/5/20/' },
+  'sb-5.21': { title: 'Bhagavata Purana 5.21', note: 'The movements of the Sun', url: 'https://vedabase.io/en/library/sb/5/21/' },
+  'sb-5.22': { title: 'Bhagavata Purana 5.22', note: 'The orbits of the Moon, planets and stars', url: 'https://vedabase.io/en/library/sb/5/22/' },
+  'sb-5.23': { title: 'Bhagavata Purana 5.23', note: 'Dhruvaloka and the Shishumara chakra', url: 'https://vedabase.io/en/library/sb/5/23/' },
+  'sb-5.24': { title: 'Bhagavata Purana 5.24', note: 'Rahu, Bhuvarloka and the seven lower worlds', url: 'https://vedabase.io/en/library/sb/5/24/' },
+  'sb-5.25': { title: 'Bhagavata Purana 5.25', note: 'Ananta Shesha beneath Patala', url: 'https://vedabase.io/en/library/sb/5/25/' },
+  'sb-5.26': { title: 'Bhagavata Purana 5.26', note: 'Pitriloka, Yamaraja and the narakas', url: 'https://vedabase.io/en/library/sb/5/26/' },
+  'sb-8.22': { title: 'Bhagavata Purana 8.22', note: 'Vamana gives Sutala to Bali', url: 'https://vedabase.io/en/library/sb/8/22/' },
+  'sb-12.4': { title: 'Bhagavata Purana 12.4', note: 'The four kinds of dissolution (pralaya)', url: 'https://vedabase.io/en/library/sb/12/4/' },
+  'vp-2.2': { title: 'Vishnu Purana 2.2', note: 'The seven dvipas and Jambudvipa', url: 'https://www.wisdomlib.org/hinduism/book/vishnu-purana-wilson' },
+  'vp-2.5': { title: 'Vishnu Purana 2.5', note: 'The seven Patalas and Shesha', url: 'https://sacred-texts.com/hin/vp/vp063.htm' },
+  'vp-2.7': { title: 'Vishnu Purana 2.7', note: 'Bhuvar, Svar, Mahar, Jana, Tapa and Satya lokas', url: 'https://sacred-texts.com/hin/vp/vp065.htm' },
+  'vp-2.8': { title: 'Vishnu Purana 2.8', note: 'The Sun’s chariot and course', url: 'https://sacred-texts.com/hin/vp/vp066.htm' },
+  'vp-1.3': { title: 'Vishnu Purana 1.3', note: 'Yugas, manvantaras and kalpas', url: 'https://sacred-texts.com/hin/vp/vp010.htm' },
+  'mbh': { title: 'Mahabharata', note: 'Adi and Udyoga Parvas: the Nagas, Indra’s heaven, Patala', url: 'https://sacred-texts.com/hin/maha/' },
+  'rv-10.129': { title: 'Rig Veda 10.129', note: 'Nasadiya Sukta, the hymn of creation', url: 'https://sacred-texts.com/hin/rigveda/rv10129.htm' },
+  'rv-10.121': { title: 'Rig Veda 10.121', note: 'Hiranyagarbha Sukta, the golden womb', url: 'https://sacred-texts.com/hin/rigveda/rv10121.htm' },
+  'wiki-loka': { title: 'Loka (Wikipedia)', note: 'Overview of the lokas across texts', url: 'https://en.wikipedia.org/wiki/Loka' },
+  'wiki-cosmo': { title: 'Hindu cosmology (Wikipedia)', note: 'Overview, time cycles and variant readings', url: 'https://en.wikipedia.org/wiki/Hindu_cosmology' },
+};

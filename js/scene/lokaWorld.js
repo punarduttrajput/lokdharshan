@@ -1,0 +1,503 @@
+// Loka yatra: a walkable 3D world for one realm. A path of lamps winds through the world past its
+// stations (gates, rivers, courts, devatas, wonders). The camera walks from one to the next, and a
+// devata met on the way gathers out of particles of light and resolves into its statue.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { sample, loadImage, emblemImage } from './particles.js';
+import { devataById } from '../data/devatas.js';
+import { NARAKAS } from '../data/worlds.js';
+import { emblem as emblemSvg } from '../art/emblems.js';
+
+// ---- small helpers ----
+const C = (h) => new THREE.Color(h);
+const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x, z) { const X = Math.floor(x), Z = Math.floor(z), u = x - X, v = z - Z, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+  return (hash(X, Z) * (1 - a) + hash(X + 1, Z) * a) * (1 - b) + (hash(X, Z + 1) * (1 - a) + hash(X + 1, Z + 1) * a) * b; }
+const fbm = (x, z) => { let s = 0, amp = 0.5, f = 1; for (let i = 0; i < 5; i++) { s += amp * vnoise(x * f + i * 7.3, z * f - i * 3.1); amp *= 0.5; f *= 2.07; } return s; };
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const GLSL_NOISE = `float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }
+  float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 3.1; a *= .5; } return s; }`;
+const canvasTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+
+export function mountLokaWorld(container, world, { onStation, onPit, onReady } = {}) {
+  const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  container.appendChild(renderer.domElement);
+  const labels = new CSS2DRenderer(); labels.domElement.className = 'world-labels'; container.appendChild(labels.domElement);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(C(T.fog), T.fogD);
+  const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 2000);
+  camera.position.set(...world.start.pos);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(...world.start.target);
+  controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 4; controls.maxDistance = 150;
+  controls.maxPolarAngle = 1.47; controls.screenSpacePanning = false; controls.panSpeed = 0.6;
+
+  const time = { value: 0 }, PR = { value: renderer.getPixelRatio() };
+  const disposables = [];
+  const own = (x) => { disposables.push(x); return x; };
+
+  // ---- light ----
+  scene.add(new THREE.HemisphereLight(C(T.sky[1]), C(T.ground[0]), 1.4));
+  const sun = new THREE.DirectionalLight(C(T.accent).lerp(C('#ffffff'), 0.5), 1.1); sun.position.set(-40, 60, 30); scene.add(sun);
+
+  // ---- sky: a gradient dome with drifting cloud and, where the world is open, stars ----
+  const sky = new THREE.Mesh(own(new THREE.SphereGeometry(900, 48, 24)), own(new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { uTime: time, uZen: { value: C(T.sky[0]) }, uHor: { value: C(T.sky[1]) }, uStars: { value: T.stars }, uKind: { value: T.kind === 'naraka' ? 1 : 0 } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uTime, uStars, uKind; uniform vec3 uZen, uHor; varying vec3 vD; ${GLSL_NOISE}
+      void main(){
+        float y = vD.y;
+        vec3 c = mix(uHor, uZen, pow(clamp(y, 0., 1.), .45));
+        vec2 q = vD.xz / (abs(y) + .25);
+        float cl = fbm(q * 1.4 + vec2(uTime * .01, 0.));
+        c = mix(c, uHor * 1.25, smoothstep(.45, .85, cl) * .45 * (1. - clamp(y * 1.5, 0., 1.)));
+        // a burning band low on the horizon of the narakas
+        c += uKind * vec3(.6, .12, .03) * exp(-pow(y * 9., 2.)) * (.6 + .4 * fbm(vD.xz * 6. + uTime * .05));
+        float s = hh(floor(vD.xy * 420.) + floor(vD.z * 420.)); float tw = .6 + .4 * sin(uTime * 2. + s * 80.);
+        c += vec3(1.) * step(.9985, s) * uStars * tw * smoothstep(.0, .3, y);
+        if (y < 0.) c = uHor;
+        gl_FragColor = vec4(c, 1.);
+      }` })));
+  scene.add(sky);
+
+  // ---- ground: a plain ringed by mountains, with glowing veins (lava, gold, jewels or ripples) ----
+  const ST = world.stations, centre = new THREE.Vector2(0, (ST[0].pos[1] + ST[ST.length - 1].pos[1]) / 2);
+  const span = Math.abs(ST[0].pos[1] - ST[ST.length - 1].pos[1]) / 2 + 34;
+  const heightAt = (x, z) => {
+    const d = Math.hypot(x - centre.x, (z - centre.y) * 0.75);
+    const ridge = 1 - Math.abs(fbm(x * 0.018, z * 0.018) * 2 - 1);
+    return (ridge * ridge * 1.3 + fbm(x * 0.05, z * 0.05) * 0.4) * T.relief * smooth(span, span + 70, d) + (fbm(x * 0.08, z * 0.08) - 0.5) * (T.kind === 'heaven' ? 1.4 : 0.5);
+  };
+  const lightPos = ST.slice(0, 12).map((s) => new THREE.Vector3(s.pos[0], 0, s.pos[1])), lightCol = ST.slice(0, 12).map((s) => C(s.color || T.accent));
+  while (lightPos.length < 12) { lightPos.push(new THREE.Vector3(0, -999, 0)); lightCol.push(C('#000')); }
+  {
+    const g = own(new THREE.PlaneGeometry(700, 700, 220, 220)); g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
+    g.computeVertexNormals();
+    const ground = new THREE.Mesh(g, own(new THREE.ShaderMaterial({
+      uniforms: { uTime: time, uBase: { value: C(T.ground[0]) }, uVein: { value: C(T.ground[1]) }, uVeinAmt: { value: T.vein }, uFog: { value: C(T.fog) }, uFogD: { value: T.fogD },
+        uKind: { value: { naraka: 0, cavern: 1, earth: 2, heaven: 3, ocean: 4 }[T.kind] }, uLP: { value: lightPos }, uLC: { value: lightCol } },
+      vertexShader: 'varying vec3 vW; varying vec3 vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float uTime, uVeinAmt, uFogD, uKind; uniform vec3 uBase, uVein, uFog; uniform vec3 uLP[12]; uniform vec3 uLC[12];
+        varying vec3 vW; varying vec3 vN; ${GLSL_NOISE}
+        void main(){
+          vec2 p = vW.xz;
+          float n = fbm(p * .07), shade = .45 + .55 * clamp(dot(normalize(vN), normalize(vec3(-.5, .9, .35))), 0., 1.);
+          vec3 c = uBase * (.55 + .9 * n) * shade;
+          if (uKind == 4.) { // water: moving ripples
+            float r = fbm(p * .09 + vec2(uTime * .05, uTime * .03)) + fbm(p * .2 - uTime * .04) * .5;
+            c = uBase * (.6 + .5 * r); c += uVein * pow(smoothstep(.55, 1.1, r), 3.) * uVeinAmt;
+          } else if (uKind == 3.) { // cloud floor: soft billows lit from above
+            float b = fbm(p * .045 + uTime * .006) ; c = mix(uBase * .8, uVein * .5, smoothstep(.4, .95, b)) * (.7 + .3 * shade);
+          } else {
+            float ridge = 1. - abs(fbm(p * .045 + 9.) * 2. - 1.);
+            float pulse = .65 + .35 * sin(uTime * (uKind == 0. ? 1.1 : .5) + p.x * .07 + p.y * .05);
+            float vein = pow(ridge, uKind == 1. ? 34. : 30.) * uVeinAmt * pulse;
+            if (uKind == 1.) vein += step(.995, hh(floor(p * 2.3))) * uVeinAmt * (.5 + .5 * sin(uTime * 2. + hh(floor(p * 2.3)) * 50.)); // jewels in the rock
+            c += uVein * vein * 1.6;
+          }
+          // pools of light around every station
+          for (int i = 0; i < 12; i++) { float d = length(p - uLP[i].xz); c += uLC[i] * exp(-d * d / 50.) * .22; }
+          float f = 1. - exp(-pow(length(vW - cameraPosition) * uFogD, 2.));
+          gl_FragColor = vec4(mix(c, uFog, f), 1.);
+        }` })));
+    scene.add(ground);
+  }
+
+  // ---- shared sprites: a soft glow and a round point ----
+  const glowTex = own(canvasTex(128, (g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); }));
+  const glow = (color, size, opacity = 1) => { const s = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glowTex, color: C(color), transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); s.scale.setScalar(size); return s; };
+  // a point cloud whose points flicker and drift: used for motes, lamps, embers and swarms
+  const pointsMat = (rise = 0, height = 30) => own(new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+    uniforms: { uTime: time, uPR: PR, uRise: { value: rise }, uH: { value: height } },
+    vertexShader: `uniform float uTime, uPR, uRise, uH; attribute float aSize, aSeed; varying vec3 vC; varying float vA;
+      void main(){
+        vec3 p = position;
+        p.y = uRise != 0. ? mod(p.y + uTime * uRise * (.4 + aSeed), uH) : p.y + sin(uTime * .8 + aSeed * 40.) * .25;
+        p.x += sin(uTime * .5 + aSeed * 30.) * .35; p.z += cos(uTime * .4 + aSeed * 20.) * .35;
+        vec4 mv = modelViewMatrix * vec4(p, 1.);
+        float fl = .65 + .35 * sin(uTime * (2. + aSeed * 3.) + aSeed * 90.);
+        vA = fl * (uRise != 0. ? smoothstep(0., 3., p.y) * smoothstep(uH, uH * .6, p.y) : 1.) * exp(-length(mv.xyz) * .006);
+        vC = color; gl_PointSize = aSize * uPR * (60. / -mv.z); gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: 'varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord - .5); float a = (smoothstep(.5, .0, d) * .6 + smoothstep(.15, .0, d)) * vA; gl_FragColor = vec4(vC * a, a); }' }));
+  const cloud = (n, fill, mat) => {
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), seed = new Float32Array(n), c = new THREE.Color();
+    for (let i = 0; i < n; i++) { const r = fill(i, c); pos.set(r.p, i * 3); col.set([c.r, c.g, c.b], i * 3); size[i] = r.s; seed[i] = Math.random(); }
+    const g = own(new THREE.BufferGeometry());
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; return pts;
+  };
+
+  // ---- drifting motes over the whole world (embers in the narakas, light elsewhere) ----
+  scene.add(cloud(T.kind === 'naraka' ? 2600 : 1600, (i, c) => { c.set(T.motes).multiplyScalar(0.6 + Math.random() * 0.8); return { p: [(Math.random() - 0.5) * 180, Math.random() * 40, centre.y + (Math.random() - 0.5) * (span * 2 + 60)], s: 0.8 + Math.random() * 1.8 }; }, pointsMat(T.rise * 1.2, 40)));
+
+  // ---- the path of lamps that links the stations ----
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, ST[0].pos[1] + 30), ...ST.map((s) => new THREE.Vector3(s.pos[0], 0, s.pos[1]))], false, 'centripetal');
+  {
+    const L = curve.getLength(), n = Math.floor(L / 2.2);
+    scene.add(cloud(n * 2, (i, c) => {
+      const t = Math.floor(i / 2) / n, p = curve.getPointAt(t), tan = curve.getTangentAt(t), side = i % 2 ? 1 : -1;
+      c.set(T.path); return { p: [p.x + tan.z * side * 1.6, heightAt(p.x, p.z) + 0.35, p.z - tan.x * side * 1.6], s: 3.4 };
+    }, pointsMat(0)));
+  }
+
+  // ---- materials for built things ----
+  const stone = own(new THREE.MeshStandardMaterial({ color: C(T.kind === 'heaven' ? '#e8dcc0' : T.kind === 'naraka' ? '#2c1a18' : '#3a3046'), roughness: 0.75, metalness: 0.15 }));
+  const trimFor = (color, k = 1.6) => own(new THREE.MeshStandardMaterial({ color: C(color), emissive: C(color), emissiveIntensity: k, roughness: 0.4 }));
+  const box = (w, h, d, m) => new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), m);
+  const cyl = (rt, rb, h, m, seg = 24) => new THREE.Mesh(own(new THREE.CylinderGeometry(rt, rb, h, seg)), m);
+
+  const pickables = [], stations = [], labelEls = [];
+  const statues = [];
+  const label = (text, sa, cls, onClick) => {
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'world-label ' + (cls || ''); el.innerHTML = text + (sa ? `<small>${sa}</small>` : '');
+    if (onClick) el.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+    labelEls.push(el); return new CSS2DObject(el);
+  };
+
+  // ---- station builders ----
+  const B = {
+    gate(s, g) {
+      const trim = trimFor(s.color);
+      for (const x of [-5, 5]) { const p = box(1.5, 10, 1.5, stone); p.position.set(x, 5, 0); g.add(p); const t = box(1.62, 0.25, 1.62, trim); t.position.set(x, 8.6, 0); g.add(t);
+        const f = new THREE.Mesh(own(new THREE.ConeGeometry(0.9, 2.2, 4)), stone); f.position.set(x, 12.1, 0); f.rotation.y = Math.PI / 4; g.add(f); }
+      const l = box(13, 1.4, 2, stone); l.position.y = 10.7; g.add(l);
+      const lt = box(13.1, 0.22, 2.1, trim); lt.position.y = 10; g.add(lt);
+      const arch = new THREE.Mesh(own(new THREE.TorusGeometry(4.3, 0.22, 8, 40, Math.PI)), trim); arch.position.y = 5.2; g.add(arch);
+      const portal = glow(s.color, 11, 0.55); portal.position.y = 5; g.add(portal);
+      for (const x of [-5, 5]) { const f = glow(s.color, 3.5); f.position.set(x, 13.6, 0); g.add(f); }
+      return { look: 6.5, dist: 27, height: 2 };
+    },
+    river(s, g) {
+      const geo = own(new THREE.PlaneGeometry(260, 8, 260, 6)); geo.rotateX(-Math.PI / 2);
+      const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + Math.sin(p.getX(i) * 0.05) * 6);
+      const water = new THREE.Mesh(geo, own(new THREE.ShaderMaterial({ fog: false, uniforms: { uTime: time, uC: { value: C(s.color) } },
+        vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: `uniform float uTime; uniform vec3 uC; varying vec2 vU; varying vec3 vW; ${GLSL_NOISE}
+          void main(){ float f = fbm(vec2(vU.x * 60. - uTime * .9, vU.y * 4.)); float e = smoothstep(0., .25, vU.y) * smoothstep(1., .75, vU.y);
+            vec3 c = mix(uC * .12, uC * 1.4, pow(f, 2.2)) * e + uC * .05; float fog = exp(-length(vW - cameraPosition) * .008); gl_FragColor = vec4(c * fog, 1.); }` })));
+      water.position.y = 0.25; g.add(water);
+      // a narrow stone bridge with lamp posts
+      const deck = box(3, 0.5, 13, stone); deck.position.y = 1.1; g.add(deck);
+      const trim = trimFor('#ffb070', 1.2);
+      for (const x of [-1.4, 1.4]) for (const z of [-6, 0, 6]) { const post = box(0.3, 1.6, 0.3, stone); post.position.set(x, 2, z); g.add(post); const lamp = glow('#ffb070', 1.8); lamp.position.set(x, 3, z); g.add(lamp); }
+      const rail = box(0.12, 0.12, 13, trim); rail.position.set(-1.4, 2.6, 0); g.add(rail); const rail2 = rail.clone(); rail2.position.x = 1.4; g.add(rail2);
+      return { look: 2, dist: 17, height: 6, side: 0.9 };
+    },
+    devata(s, g) {
+      const trim = trimFor(s.color, 1.2);
+      if (s.ring) { // a circle of guardians on low pedestals, appearing one after another
+        const base = cyl(10.5, 11, 0.5, stone, 64); base.position.y = 0.25; g.add(base);
+        const r1 = new THREE.Mesh(own(new THREE.TorusGeometry(10.6, 0.08, 6, 96)), trim); r1.rotation.x = Math.PI / 2; r1.position.y = 0.52; g.add(r1);
+        s.ring.forEach((id, k) => {
+          const a = Math.PI + (k / s.ring.length) * Math.PI * 2, ped = cyl(1.3, 1.5, 0.8, stone, 24); ped.position.set(Math.sin(a) * 7.5, 0.9, Math.cos(a) * 7.5); g.add(ped);
+          const holder = new THREE.Group(); holder.position.set(ped.position.x, 1.3, ped.position.z); g.add(holder);
+          const d = devataById(id); statues.push(makeStatue({ ...s, devata: id, color: d?.glow || s.color }, holder, { H: 5.2, maxH: 200, delay: k * 0.45 }));
+        });
+        const c = glow(s.color, 9, 0.5); c.position.y = 3; g.add(c);
+        return { look: 2.5, dist: 25, height: 7 };
+      }
+      const d1 = cyl(4.4, 5, 0.9, stone, 40); d1.position.y = 0.45; g.add(d1);
+      const d2 = cyl(3.4, 3.8, 0.7, stone, 40); d2.position.y = 1.25; g.add(d2);
+      const r1 = new THREE.Mesh(own(new THREE.TorusGeometry(3.6, 0.07, 6, 64)), trim); r1.rotation.x = Math.PI / 2; r1.position.y = 1.62; g.add(r1);
+      if (s.court) {
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.26; if (Math.abs(Math.sin(a)) < 0.3 && Math.cos(a) > 0) continue; // open toward the visitor
+          const p = cyl(0.55, 0.65, 11, stone, 12); p.position.set(Math.sin(a) * 11, 5.5, Math.cos(a) * 11); g.add(p);
+          const cap = box(1.6, 0.6, 1.6, stone); cap.position.set(p.position.x, 11.3, p.position.z); g.add(cap);
+          const fl = glow('#ff9a4a', 2.6); fl.position.set(p.position.x, 12.4, p.position.z); g.add(fl); }
+        const ring = new THREE.Mesh(own(new THREE.TorusGeometry(11, 0.35, 8, 80)), stone); ring.rotation.x = Math.PI / 2; ring.position.y = 11.9; g.add(ring);
+        const ringT = new THREE.Mesh(own(new THREE.TorusGeometry(11, 0.08, 6, 120)), trim); ringT.rotation.x = Math.PI / 2; ringT.position.y = 11.5; g.add(ringT);
+      }
+      const halo = glow(s.color, 12, 0.18); halo.position.set(0, 6.5, -2.5); g.add(halo);
+      const holder = new THREE.Group(); holder.position.y = 1.6; g.add(holder);
+      statues.push(makeStatue(s, holder));
+      return { look: 5.4, dist: 15.5, height: 1.2 };
+    },
+    record(s, g) {
+      const desk = box(4, 2.2, 2.4, stone); desk.position.y = 1.1; g.add(desk);
+      const pageM = trimFor(s.color, 1.3);
+      for (const sd of [-1, 1]) { const pg = box(1.7, 0.08, 2.2, pageM); pg.position.set(sd * 0.88, 2.42, 0); pg.rotation.z = -sd * 0.12; g.add(pg); }
+      const sh = glow(s.color, 6, 0.6); sh.position.y = 3; g.add(sh);
+      // the record rising off the pages as motes of script
+      g.add(cloud(260, (i, c) => { c.set(s.color); return { p: [(Math.random() - 0.5) * 3, Math.random() * 14, (Math.random() - 0.5) * 2], s: 0.7 + Math.random() }; }, pointsMat(0.9, 14)));
+      // tall shelves of record behind
+      for (let i = -2; i <= 2; i++) { const sh2 = box(1.8, 6 + Math.abs(i) * -0.8, 0.9, stone); sh2.position.set(i * 2.1, 3, -4); g.add(sh2);
+        for (let k = 0; k < 4; k++) { const b = box(1.5, 0.12, 0.92, trimFor(s.color, 0.6)); b.position.set(i * 2.1, 1 + k * 1.3, -3.98); g.add(b); } }
+      return { look: 3, dist: 13, height: 3 };
+    },
+    ancestors(s, g) {
+      const altar = cyl(1.6, 2, 1.4, stone, 8); altar.position.y = 0.7; g.add(altar);
+      const fl = glow('#ffd28a', 3.5); fl.position.y = 2.2; g.add(fl);
+      g.add(cloud(160, (i, c) => { const a = Math.random() * 6.283, r = 3 + Math.random() * 10; c.set(Math.random() < 0.6 ? s.color : '#ffd28a'); return { p: [Math.cos(a) * r, 2.5 + Math.random() * 12, Math.sin(a) * r], s: 5 + Math.random() * 4 }; }, pointsMat(0)));
+      // floating lamps, one for each line of forefathers
+      for (let k = 0; k < 28; k++) { const a = (k / 28) * 6.283 + Math.random() * 0.2, r = 4 + (k % 4) * 2.4, y = 3 + Math.random() * 8;
+        const lamp = glow(k % 3 ? '#ffcf86' : s.color, 1.6 + Math.random() * 0.8, 0.95); lamp.position.set(Math.cos(a) * r, y, Math.sin(a) * r); g.add(lamp); floaters.push([lamp, y]); }
+      const mist = glow(s.color, 26, 0.18); mist.position.y = 6; g.add(mist);
+      return { look: 6, dist: 19, height: 2 };
+    },
+    narakas(s, g) {
+      const swirl = own(canvasTex(256, (c, n) => { const r = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,.35)'); r.addColorStop(0.9, 'rgba(255,255,255,.05)'); r.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = r; c.fillRect(0, 0, n, n);
+        c.globalCompositeOperation = 'destination-out'; c.lineWidth = 7; for (let k = 0; k < 5; k++) { c.beginPath(); for (let a = 0; a < 9; a += 0.05) { const rr = a * 13; c.lineTo(n / 2 + Math.cos(a + k * 1.26) * rr, n / 2 + Math.sin(a + k * 1.26) * rr); } c.strokeStyle = 'rgba(0,0,0,.55)'; c.stroke(); } }));
+      const R = 17, rim = stone;
+      NARAKAS.forEach((nk, i) => {
+        const a = (i / NARAKAS.length) * Math.PI * 2 + Math.PI, x = Math.sin(a) * R, z = Math.cos(a) * R;
+        const col = C(i < 2 ? '#8a5cff' : i === 13 ? '#ff2d1a' : new THREE.Color().setHSL(0.015 + (i % 5) * 0.012, 1, 0.5).getStyle());
+        const pit = new THREE.Group(); pit.position.set(x, 0, z); g.add(pit);
+        const ring = new THREE.Mesh(own(new THREE.TorusGeometry(1.75, 0.38, 8, 28)), rim); ring.rotation.x = Math.PI / 2; ring.position.y = 0.15; pit.add(ring);
+        const disk = new THREE.Mesh(own(new THREE.CircleGeometry(1.7, 32)), own(new THREE.MeshBasicMaterial({ map: swirl, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
+        disk.rotation.x = -Math.PI / 2; disk.position.y = 0.2; disk.userData = { pit: i }; pit.add(disk); pickables.push(disk);
+        const hit = new THREE.Mesh(own(new THREE.CylinderGeometry(2, 2, 3, 12)), own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }))); hit.position.y = 1.5; hit.userData = { pit: i }; pit.add(hit); pickables.push(hit);
+        const up = glow(col.getStyle(), 4.5, 0.75); up.position.y = 1.6; pit.add(up);
+        const lb = label(`${i + 1}. ${nk.name}`, '', 'minor pit-label', () => pickPit(i)); lb.position.set(0, 3.6, 0); pit.add(lb);
+        pits.push({ group: pit, disk, glow: up, x, z, world: null });
+      });
+      // a black pillar in the middle carrying Yama's flame
+      const ob = cyl(0.8, 1.5, 14, stone, 6); ob.position.y = 7; g.add(ob);
+      const top = glow('#ff6a2a', 7); top.position.y = 14.5; g.add(top);
+      g.add(cloud(500, (i, c) => { const a = Math.random() * 6.283, r = R + (Math.random() - 0.5) * 3; c.set(Math.random() < 0.5 ? '#ff5a1f' : '#ffb070'); return { p: [Math.cos(a) * r, Math.random() * 16, Math.sin(a) * r], s: 1 + Math.random() * 1.6 }; }, pointsMat(1.4, 16)));
+      return { look: 0, dist: 36, height: 24 };
+    },
+    light(s, g) {
+      const col = own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: { uTime: time, uC: { value: C(s.color) } },
+        vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: `uniform float uTime; uniform vec3 uC; varying vec2 vU; ${GLSL_NOISE}
+          void main(){ float s = fbm(vec2(vU.x * 8., vU.y * 3. - uTime * .3)); float a = (1. - vU.y) * (.35 + .65 * s) * .8; gl_FragColor = vec4(uC * a, a); }` }));
+      const beam = new THREE.Mesh(own(new THREE.CylinderGeometry(2.2, 4.5, 70, 40, 1, true)), col); beam.position.y = 35; g.add(beam);
+      const core = glow(s.color, 16, 0.9); core.position.y = 3; g.add(core);
+      const ring = new THREE.Mesh(own(new THREE.RingGeometry(4.6, 5.2, 64)), own(new THREE.MeshBasicMaterial({ color: C(s.color), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.3; g.add(ring);
+      // light falling like petals
+      g.add(cloud(400, (i, c) => { const a = Math.random() * 6.283, r = Math.random() * 6; c.set(s.color); return { p: [Math.cos(a) * r, Math.random() * 30, Math.sin(a) * r], s: 1 + Math.random() * 1.5 }; }, pointsMat(-1.1, 30)));
+      return { look: 6, dist: 18, height: 2 };
+    },
+    beings(s, g) {
+      // the beings of the world as a slow ring of lights circling a central flame
+      const orb = glow(s.color, 7); orb.position.y = 5; g.add(orb);
+      const swarm = cloud(420, (i, c) => { const a = Math.random() * 6.283, r = 3 + Math.random() * 6; c.set(s.color).lerp(C('#ffffff'), Math.random() * 0.5); return { p: [Math.cos(a) * r, 1.5 + Math.random() * 9, Math.sin(a) * r], s: 1.2 + Math.random() * 2 }; }, pointsMat(0));
+      g.add(swarm); spinners.push([swarm, 0.12]);
+      const base = cyl(2.4, 3, 0.6, stone, 32); base.position.y = 0.3; g.add(base);
+      return { look: 5, dist: 18, height: 2 };
+    },
+    landmark(s, g) {
+      const trim = trimFor(s.color, 1.4), v = s.variant % 3;
+      if (v === 0) { // a floating crystal over a stepped plinth
+        const c = new THREE.Mesh(own(new THREE.OctahedronGeometry(2.6, 0)), own(new THREE.MeshStandardMaterial({ color: C(s.color), emissive: C(s.color), emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3, flatShading: true })));
+        c.scale.set(1, 1.8, 1); c.position.y = 8; g.add(c); spinners.push([c, 0.3]); floaters.push([c, 8]);
+        for (let k = 0; k < 3; k++) { const st = box(7 - k * 2, 0.6, 7 - k * 2, stone); st.position.y = 0.3 + k * 0.6; g.add(st); }
+        const gl = glow(s.color, 12, 0.5); gl.position.y = 8; g.add(gl);
+      } else if (v === 1) { // a tall shikhara with a glowing finial
+        const t = cyl(0.6, 3.4, 14, stone, 8); t.position.y = 7; g.add(t);
+        for (let k = 0; k < 6; k++) { const band = new THREE.Mesh(own(new THREE.TorusGeometry(3.2 - k * 0.45, 0.09, 6, 32)), trim); band.rotation.x = Math.PI / 2; band.position.y = 1.5 + k * 2; g.add(band); }
+        const fin = glow(s.color, 6); fin.position.y = 14.8; g.add(fin);
+      } else { // a great tree of light
+        const trunk = cyl(0.5, 0.9, 7, stone, 10); trunk.position.y = 3.5; g.add(trunk);
+        g.add(cloud(700, (i, c) => { const u = Math.random() * 2 - 1, a = Math.random() * 6.283, r = 5 * Math.cbrt(Math.random()), q = Math.sqrt(1 - u * u); c.set(s.color).lerp(C('#ffffff'), Math.random() * 0.3); return { p: [Math.cos(a) * q * r, 9 + u * r * 0.7, Math.sin(a) * q * r], s: 2.6 + Math.random() * 3 }; }, pointsMat(0)));
+        const crown = glow(s.color, 13, 0.4); crown.position.y = 9; g.add(crown);
+      }
+      return { look: 6, dist: 19, height: 2 };
+    },
+    story(s, g) {
+      const stele = box(3.4, 6, 0.8, stone); stele.position.y = 3; g.add(stele);
+      const ins = box(2.6, 4.2, 0.1, trimFor(s.color, 0.9)); ins.position.set(0, 3.3, 0.42); g.add(ins);
+      const top = new THREE.Mesh(own(new THREE.ConeGeometry(2.1, 1.4, 4)), stone); top.position.y = 6.7; top.rotation.y = Math.PI / 4; top.scale.z = 0.35; g.add(top);
+      const gl = glow(s.color, 8, 0.45); gl.position.set(0, 3.3, 1); g.add(gl);
+      return { look: 3.5, dist: 13, height: 1.5 };
+    },
+  };
+  const pits = [], spinners = [], floaters = [];
+
+  // A statue met in the world: particles sampled from its image gather on approach, then the statue appears.
+  function makeStatue(s, holder, { H = 7.2, maxH = 340, delay = 0 } = {}) {
+    const d = devataById(s.devata), k = H / 2.6;
+    const st = { s, holder, ready: false, start: -1, points: null, plane: null, U: null, delay };
+    (async () => {
+      let img = null, used = null, emb = false;
+      if (d?.image) { try { img = await loadImage(d.image); used = d.image; } catch { img = null; } }
+      if (!img) { img = await emblemImage(emblemSvg(d?.emblem || 'lotus'), s.color); emb = true; }
+      if (disposed) return;
+      const S = sample(img, { emblem: emb, step: emb ? 2 : 1, tint: s.color, maxH });
+      const n = S.count, start = new Float32Array(n * 3), seed = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.283, r = 2.4 + Math.random() * 2.6, q = Math.sqrt(1 - u * u); start.set([r * q * Math.cos(a), r * u * 0.9 + 0.6, r * q * Math.sin(a)], i * 3); seed[i] = Math.random(); }
+      const geo = own(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.BufferAttribute(S.pos, 3)); geo.setAttribute('aStart', new THREE.BufferAttribute(start, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(S.col, 3)); geo.setAttribute('aSize', new THREE.BufferAttribute(S.size, 1)); geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+      const U = { uTime: time, uForm: { value: 0 }, uReveal: { value: 0 }, uPR: PR, uScale: { value: 1 }, uK: { value: k } };
+      const mat = own(new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: `uniform float uTime, uForm, uReveal, uPR, uScale, uK; attribute vec3 aStart, aColor; attribute float aSize, aSeed; varying vec3 vC; varying float vA;
+          void main(){
+            float t = clamp(uForm * 1.7 - aSeed * .7, 0., 1.); t = t*t*(3.-2.*t);
+            vec3 p = mix(aStart, position, t);
+            p += vec3(sin(uTime*1.3 + aSeed*40.), cos(uTime*1.1 + aSeed*31.), sin(uTime*.9 + aSeed*17.)) * mix(.12, .006, t);
+            float sw = (1. - t) * 2.2; p.xz = mat2(cos(sw), -sin(sw), sin(sw), cos(sw)) * p.xz;
+            float stay = step(aSeed, .085), rv = uReveal * uReveal * (3. - 2. * uReveal);
+            vec2 o = normalize(p.xy + .0001);
+            p += (1. - stay) * rv * (vec3(o * (.35 + aSeed * 1.4), 0.) + vec3(0., .5 + aSeed * .8, 0.));
+            vec4 mv = modelViewMatrix * vec4(p, 1.);
+            float tw = pow(.5 + .5 * sin(uTime * 1.6 + aSeed * 900.), 10.);
+            gl_PointSize = aSize * uPR * uScale * uK * (10. / -mv.z) * mix(1., mix(.6, .5 + tw * 1.8, stay), rv);
+            gl_Position = projectionMatrix * mv;
+            vC = mix(vec3(1., .78, .45), aColor, t); vA = mix(.8, 1., t);
+            vC = mix(vC, vec3(1., .93, .75), rv * stay); vA *= mix(1., mix(1. - rv, .15 + tw * .85, stay), rv);
+          }`,
+        fragmentShader: 'varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord - .5); float a = (smoothstep(.28, .0, d) + smoothstep(.5, .1, d) * .2) * vA; gl_FragColor = vec4(vC * a, a); }' }));
+      const pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
+      const fig = new THREE.Group(); fig.scale.setScalar(k); fig.position.y = S.hU * k / 2; holder.add(fig); fig.add(pts);
+      if (!emb) {
+        const tex = own(new THREE.TextureLoader().load(used)); tex.colorSpace = THREE.SRGBColorSpace;
+        const plane = new THREE.Mesh(own(new THREE.PlaneGeometry(S.wU, S.hU)), own(new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, alphaTest: 0.02, toneMapped: false })));
+        plane.position.z = 0.02; plane.renderOrder = 2; fig.add(plane); st.plane = plane;
+      }
+      Object.assign(st, { ready: true, points: pts, U, fig, emb });
+      if (st.wantStart) st.start = clock.getElapsedTime() + st.delay;
+    })().catch((e) => console.error(e));
+    return st;
+  }
+
+  // ---- place the stations ----
+  ST.forEach((s, i) => {
+    const g = new THREE.Group(); g.position.set(s.pos[0], heightAt(s.pos[0], s.pos[1]) * 0.2, s.pos[1]);
+    // face the station toward the approaching path
+    const prev = i ? ST[i - 1].pos : [s.pos[0], s.pos[1] + 30];
+    if (s.kind !== 'river' && s.kind !== 'narakas') g.rotation.y = Math.atan2(prev[0] - s.pos[0], prev[1] - s.pos[1]);
+    const view = (B[s.kind] || B.landmark)(s, g);
+    const hit = new THREE.Mesh(own(new THREE.CylinderGeometry(5, 5, 12, 10)), own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })));
+    hit.position.y = 6; hit.userData = { station: i }; if (s.kind !== 'narakas' && s.kind !== 'river') { g.add(hit); pickables.push(hit); }
+    const lb = label(s.title.length > 34 ? s.title.slice(0, 32) + '…' : s.title, s.sa, 'station-label', () => go(i)); lb.position.set(0, s.kind === 'narakas' ? 18 : s.kind === 'light' ? 13 : 15, 0); g.add(lb);
+    // each station carries its own light so its stonework reads against the dark (at most eight lights in all)
+    if (i < 8) { const pl = new THREE.PointLight(C(s.color || T.accent), 60, 45, 1.6); pl.position.set(0, (view.look || 4) + 3, 6); g.add(pl); }
+    scene.add(g); stations.push({ s, g, view, label: lb });
+  });
+
+  // ---- post-processing: a soft bloom on everything that glows ----
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.75, 0.55, 0.78); composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  function resize() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    const narrow = w < 700; camera.fov = narrow ? 64 : 52; camera.updateProjectionMatrix(); statues.forEach((st) => st.U && (st.U.uScale.value = h / 420)); scaleNow = h / 420; }
+  let scaleNow = 1;
+  const ro = new ResizeObserver(resize); ro.observe(container); resize();
+
+  // ---- walking: fly the camera along a gentle arc to a station ----
+  const clock = new THREE.Clock();
+  let flight = null, current = -1, currentPit = -1, disposed = false;
+  function viewFor(i) {
+    const st = stations[i], v = st.view, p = st.g.position;
+    const target = new THREE.Vector3(p.x, p.y + v.look, p.z);
+    // look at the station from the side it is approached
+    const prev = i ? stations[i - 1].g.position : new THREE.Vector3(p.x, 0, p.z + 30);
+    let dir = new THREE.Vector3(prev.x - p.x, 0, prev.z - p.z); if (dir.lengthSq() < 1) dir.set(0, 0, 1); dir.normalize();
+    // stations off the centre line are seen from their outer side, so neighbours along the path never block the view
+    if (Math.abs(p.x) > 3 && world.zigzag) dir.add(new THREE.Vector3(Math.sign(p.x) * 1.4, 0, 0.5)).normalize();
+    if (v.side) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), v.side);
+    const narrow = container.clientWidth < 700, dist = v.dist * (narrow ? 1.45 : 1);
+    const pos = target.clone().addScaledVector(dir, dist); pos.y = Math.max(pos.y + v.height, heightAt(pos.x, pos.z) + 2.5);
+    // on a wide screen the card covers the left: shift the view so the station sits right of centre
+    // on a phone the card covers the lower half: aim lower so the station sits in the clear upper half
+    if (narrow) target.y -= dist * 0.24;
+    if (!narrow) { const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(dist * 0.2); pos.add(side); target.add(side); }
+    return { pos, target };
+  }
+  function flyTo(pos, target, dur = 2.2, then) {
+    if (reduce) { camera.position.copy(pos); controls.target.copy(target); controls.update(); then?.(); return; }
+    flight = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: clock.getElapsedTime(), dur, then, lift: Math.min(14, camera.position.distanceTo(pos) * 0.18) };
+  }
+  function go(i) {
+    i = Math.max(0, Math.min(stations.length - 1, i));
+    current = i; currentPit = -1; pits.forEach((p) => p.group.scale.setScalar(1));
+    container.classList.toggle('show-pits', stations[i].s.kind === 'narakas');
+    stations.forEach((st, k) => st.label.element.classList.toggle('here', k === i));
+    const { pos, target } = viewFor(i);
+    const here = statues.filter((x) => x.holder.parent === stations[i].g);
+    flyTo(pos, target, 2.4, () => here.forEach((x) => { if (x.start < 0 && !x.wantStart) { if (x.ready) x.start = clock.getElapsedTime() + x.delay; else x.wantStart = true; } }));
+    onStation?.(i);
+  }
+  function pickPit(i) {
+    const k = stations.findIndex((st) => st.s.kind === 'narakas'); if (k < 0) return;
+    if (current !== k) { current = k; container.classList.add('show-pits'); stations.forEach((st, j) => st.label.element.classList.toggle('here', j === k)); onStation?.(k); }
+    currentPit = i; pits.forEach((p, j) => p.group.scale.setScalar(j === i ? 1.35 : 1));
+    const pg = stations[k].g.position, pit = pits[i], wp = new THREE.Vector3(pg.x + pit.x, pg.y, pg.z + pit.z);
+    const out = new THREE.Vector3(pit.x, 0, pit.z).normalize();
+    flyTo(wp.clone().addScaledVector(out, 9).add(new THREE.Vector3(0, 6, 0)), wp.clone().add(new THREE.Vector3(0, 1, 0)), 1.6);
+    onPit?.(i);
+  }
+
+  // ---- picking: a click (not a drag) on a station or a pit ----
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+  const onDown = (e) => { down = [e.clientX, e.clientY]; };
+  const onUp = (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; down = null;
+    const r = renderer.domElement.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(pickables, false)[0]; if (!h) return;
+    if (h.object.userData.pit != null) pickPit(h.object.userData.pit); else if (h.object.userData.station != null && h.object.userData.station !== current) go(h.object.userData.station);
+  };
+  renderer.domElement.addEventListener('pointerdown', onDown); renderer.domElement.addEventListener('pointerup', onUp);
+  // the user taking the controls cancels a flight in progress
+  const onStart = () => { if (flight && clock.getElapsedTime() - flight.start > 0.3) { const f = flight; flight = null; f.then?.(); } };
+  controls.addEventListener('start', onStart);
+
+  // ---- the loop ----
+  const FORM = 2.6, HOLD = 0.3, REVEAL = 1.7; let first = true;
+  renderer.setAnimationLoop(() => {
+    const t = clock.getElapsedTime(); time.value = reduce ? 0 : t;
+    if (flight) {
+      const k = Math.min(1, (t - flight.start) / flight.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      camera.position.lerpVectors(flight.p0, flight.p1, e); camera.position.y += Math.sin(Math.PI * e) * flight.lift;
+      controls.target.lerpVectors(flight.t0, flight.t1, e);
+      if (k >= 1) { const f = flight; flight = null; f.then?.(); }
+    }
+    controls.update();
+    for (const st of statues) {
+      if (!st.ready) continue;
+      // turn the figure (and its statue) to face the visitor
+      const wp = st.holder.getWorldPosition(new THREE.Vector3()); st.fig.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z) - st.holder.parent.rotation.y;
+      st.U.uScale.value = scaleNow;
+      if (st.start < 0 || t < st.start) { st.U.uForm.value = 0; st.U.uReveal.value = 0; st.points.visible = false; continue; }
+      st.points.visible = true;
+      const k = t - st.start, form = reduce ? 1 : Math.min(1, k / FORM), rev = st.emb ? 0 : reduce ? 1 : Math.min(1, Math.max(0, (k - FORM - HOLD) / REVEAL));
+      st.U.uForm.value = form; st.U.uReveal.value = rev;
+      if (st.plane) st.plane.material.opacity = rev * rev * (3 - 2 * rev);
+    }
+    for (const [o, sp] of spinners) o.rotation.y = t * sp;
+    floaters.forEach(([o, y], i) => { o.position.y = y + Math.sin(t * 0.8 + i * 1.7) * 0.5; });
+    // only nearby stations are named, so distant labels never pile up
+    stations.forEach((st, i) => { const far = i === current || camera.position.distanceTo(st.g.position) > 52; if (st.far !== far) { st.far = far; st.label.element.classList.toggle('far', far); } });
+    pits.forEach((p, i) => { p.disk.rotation.z = t * (0.4 + (i % 3) * 0.15); p.glow.material.opacity = 0.55 + 0.25 * Math.sin(t * 1.7 + i); });
+    composer.render(); labels.render(scene, camera);
+    if (first) { first = false; onReady?.(); }
+  });
+
+  // ---- keyboard: arrows walk the path ----
+  const onKey = (e) => { if (/input|textarea|select/i.test(document.activeElement?.tagName)) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(current + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(current - 1); } };
+  addEventListener('keydown', onKey);
+
+  return {
+    count: stations.length, get current() { return current; }, get pit() { return currentPit; },
+    go, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
+    nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
+    dispose() {
+      disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey);
+      controls.removeEventListener('start', onStart); controls.dispose();
+      renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);
+      disposables.forEach((x) => x.dispose?.()); composer.dispose?.(); bloom.dispose?.();
+      renderer.dispose(); renderer.forceContextLoss(); container.innerHTML = '';
+    },
+  };
+}
