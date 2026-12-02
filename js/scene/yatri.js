@@ -126,8 +126,12 @@ export function createYatri(own) {
         for (const n in fig.act) { fig.w[n] += (goal[n] - fig.w[n]) * Math.min(1, dt * 8); fig.act[n].setEffectiveWeight(fig.w[n]); }
         if (fig.act.walk) fig.act.walk.timeScale = THREE.MathUtils.clamp(speed01, 0.55, 1.4);
         if (fig.act.run) fig.act.run.timeScale = THREE.MathUtils.clamp(speed01 / 2, 0.7, 1.4);
+        // the bow itself, bent onto the spine after the animation. Last frame's bend is taken off first: the
+        // mixer leaves a bone alone when its animated value has not changed, so a bend left on would pile up
+        if (fig.bent) for (const b of fig.spine) b.rotateX(-fig.bent);
         fig.mixer.update(dt);
-        if (bow01 > 0) for (const b of fig.spine) b.rotateX(bow01 * fig.bend); // the bow itself
+        fig.bent = bow01 * fig.bend;
+        if (fig.bent) for (const b of fig.spine) b.rotateX(fig.bent);
         // the lamp rides in the right hand
         if (fig.hand) { root.updateMatrixWorld(true); fig.hand.getWorldPosition(v); root.worldToLocal(v); lampHolder.position.set(v.x, v.y - 0.04, v.z + 0.04); }
         return;
