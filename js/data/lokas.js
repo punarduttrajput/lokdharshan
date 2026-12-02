@@ -126,7 +126,7 @@ export const LOKAS = [
     id: 'bhur', name: 'Bhurloka', sa: 'भूर्लोक', aka: ['Bhu-mandala', 'Earth', 'Martyaloka'], tier: 'bhu', level: 1,
     epithet: 'The earthly plane, our world',
     colors: ['#B7D98C', '#4A8F5B'], scene: 'bhur',
-    position: 'The middle of the universe. Seven worlds lie above it and seven below.',
+    position: 'The middle of the universe. Six worlds lie above it and seven below; with it, the upper worlds number seven.',
     distance: 'Bhu-mandala, with the Lokaloka mountain, spans 50 crore (500 million) yojanas (SB 5.20). Jambudvipa alone is 1 lakh (100,000) yojanas across (SB 5.16).',
     overview: [
       'Bhurloka is the earthly plane, the world of mortals and of action (karma). It is the only realm where new karma is created; the higher and lower worlds are where its fruits are enjoyed or endured.',

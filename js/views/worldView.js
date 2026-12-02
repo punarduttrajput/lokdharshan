@@ -6,28 +6,39 @@ export function exploreView(id) {
   const W = worldFor(id); if (!W) return notFound();
   return `<div class="world-stage" id="worldStage" aria-hidden="true"></div>
   <div class="world-ui">
-    <div class="world-head"><a class="world-back" href="${W.back}">‹ Leave ${esc(W.name)}</a><p class="kicker">Loka yatra · a walk through</p><h1>${esc(W.name)} <span class="sa">${W.sa}</span></h1></div>
-    <section class="world-card" id="worldCard" aria-live="polite"></section>
-    <nav class="world-nav" aria-label="Stations on the path">
-      <button class="wn-step" data-wstep="-1" aria-label="Previous station">‹</button>
-      <div class="world-dots">${W.stations.map((s, i) => `<button data-wgo="${i}" aria-label="${esc(s.title)}" title="${esc(s.title)}"><i></i></button>`).join('')}</div>
-      <button class="wn-step" data-wstep="1" aria-label="Next station">›</button>
-    </nav>
-    <p class="world-hint">Drag to look around · scroll or pinch to zoom · ← → to walk</p>
+    <div class="world-head"><a class="world-back" href="${W.back}">‹ Leave ${esc(W.name)}</a><p class="kicker">Loka yatra · find the sacred places</p><h1>${esc(W.name)} <span class="sa">${W.sa}</span></h1>
+      <div class="world-tools"><span class="world-found" id="worldFound"></span><button class="world-narrate" data-narrate aria-pressed="false" title="Read each place aloud as you reach it">Narrate</button><button class="world-narrate" data-sound aria-pressed="false" title="Sounds of the world" hidden>Sound</button><button class="world-narrate world-pilgrim" data-pilgrim title="Walk as a man or a woman" hidden></button></div></div>
+    <section class="world-card" id="worldCard" aria-label="About this place"></section>
+    <section class="world-strip" id="worldStrip" aria-live="polite"></section>
+    <p class="world-hint">Drag to look around · scroll or pinch to zoom</p>
     <div class="world-loading" id="worldLoading"><span class="spin"></span>Entering ${esc(W.name)}…</div>
   </div>`;
 }
 
 export function stationCard(id, i) {
-  const W = worldFor(id), s = W.stations[i], n = W.stations.length;
+  const s = worldFor(id).stations[i];
   const pitGrid = s.kind === 'narakas' ? `<div class="pit-grid">${NARAKAS.map((k) => `<button data-naraka="${k.i}" title="${esc(k.name)}">${k.i + 1}</button>`).join('')}</div>` : '';
-  return `<p class="kicker">${i + 1} / ${n} · ${esc(s.kicker)}</p>
+  return `<p class="kicker">${esc(s.kicker)}</p>
     <h2>${esc(s.title)}</h2>${s.sa ? `<div class="sa">${s.sa}</div>` : ''}
     ${(s.text || []).map((p) => `<p>${esc(p)}</p>`).join('')}
     ${s.list ? `<ul class="list">${s.list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${pitGrid}
-    <div class="row">${i < n - 1 ? `<button class="btn gold" data-wstep="1">Walk on: ${esc(W.stations[i + 1].title)}</button>` : `<a class="btn gold" href="${W.back}">Return to ${esc(W.name)}</a>`}
-      ${s.link ? `<a class="btn" href="${s.link[0]}">${esc(s.link[1])}</a>` : ''}</div>`;
+    ${s.link ? `<div class="row"><a class="btn" href="${s.link[0]}">${esc(s.link[1])}</a></div>` : ''}`;
+}
+
+// The slim strip shown on reaching a place: its name and a first line; the full text opens on Read.
+export function stationStrip(id, i) {
+  const s = worldFor(id).stations[i], first = (s.text?.[0] || '').match(/^.*?[.!?](\s|$)/)?.[0] || s.text?.[0] || '';
+  return `<div class="ws-text"><p class="kicker">${esc(s.kicker)}</p>
+    <h2>${esc(s.title)}${s.sa ? ` <span class="sa">${s.sa}</span>` : ''}</h2>
+    <p class="ws-line" id="wsLine">${esc(first.trim())}</p></div>
+    <div class="ws-act"><button class="btn gold" data-wread>Read</button><button class="ws-x" data-wclose aria-label="Dismiss">×</button></div>`;
+}
+
+// Everything the narrator reads at a place, sentence by sentence.
+export function stationSentences(id, i) {
+  const s = worldFor(id).stations[i];
+  return [s.title + '.', ...(s.text || []), ...(s.list || [])].join(' ').match(/[^.!?]+[.!?]*/g)?.map((x) => x.trim()).filter(Boolean) || [];
 }
 
 export function narakaCard(i) {

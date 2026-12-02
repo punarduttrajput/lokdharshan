@@ -32,10 +32,10 @@ export function lokasView() {
   const up = LOKAS.filter((l) => l.tier === 'urdhva'), bhu = LOKAS.filter((l) => l.tier === 'bhu'), down = LOKAS.filter((l) => l.tier === 'adho');
   return `${celestialBg(81, ['#3A2A7A', '#1A3A8A', '#8A5A1A'])}<div class="page fade-in">
     <header class="page-head"><p class="kicker">Chaturdasha bhuvana · the fourteen worlds</p><h1>The lokas</h1>
-    <p>The Puranas stack fourteen worlds along the axis of the cosmic egg: seven above our own and seven below. The higher worlds are reached by merit, austerity and devotion. The lower ones are not hells but bila-svargas, subterranean heavens lit by jewels. Choose a world to enter it.</p></header>
+    <p>The Puranas stack fourteen worlds along the axis of the cosmic egg: our own Bhurloka and the six above it make the seven upper worlds, and seven more lie below. The higher worlds are reached by merit, austerity and devotion. The lower ones are not hells but bila-svargas, subterranean heavens lit by jewels. Choose a world to enter it.</p></header>
     <div class="tower">
       ${tier({ ...lokaById('vaikuntha'), epithet: 'Beyond the shell of the egg, the eternal abode of Vishnu' }, 'beyond', '∞')}
-      <div class="tower-divider">Seven higher worlds · Urdhva lokas</div>${up.map((l) => tier(l)).join('')}
+      <div class="tower-divider">Six higher worlds · Urdhva lokas</div>${up.map((l) => tier(l)).join('')}
       ${tier({ ...lokaById('dhruvaloka'), epithet: 'The pole star, pivot of the heavens, at the top of Svarloka' }, 'beyond', '★')}
       <div class="tower-divider">The middle world</div>${bhu.map((l) => tier(l, 'earth')).join('')}
       <div class="tower-divider">Seven lower worlds · Patalas</div>${down.map((l) => tier(l, 'deep')).join('')}
@@ -276,6 +276,15 @@ export function yugaInfo(Y) {
 }
 
 // ---------------------------------------------------------------- About
+// audio/*.mp3: CC0 recordings from Freesound (the files are its 128 kbps previews)
+const SOUND_CREDITS = [
+  ['Shankha', 'Shankh Sound', 'rsn267', 746592], ['Ghanta', 'Ghanta-Leather-Mallet', 'the_very_Real_Horst', 274316],
+  ['Rivers', 'Ambiance Stream Calm Loop', 'Nox_Sound', 548373], ['Waterfall', 'Waterfall', 'lohmann333', 432798],
+  ['Birds', 'Forest birds, ambient seamless loop', 'Magnesus', 723913], ['Wind', 'Looping Gentle Wind Ambience', 'dhallcomposer', 697217],
+  ['Ocean', 'Ambiance Ocean Ribeira Grande Loop', 'Nox_Sound', 829629], ['Fire', 'Ambiance Fire Bushes Loop', 'Nox_Sound', 564621],
+  ['The inner enemies', 'Textured Low Drone', 'kkenny101', 871189], ['Dissolving into light', 'Shine Chime', 'Qvantor', 879797],
+  ['Finding a sacred place', 'E flat Tibetan singing bowl struck', 'mttvn', 535950], ['Gold', 'coin 1', 'robbeman', 495643],
+];
 export function aboutView() {
   // The emblem of the app: the golden womb, Hiranyagarbha, floating at the heart of a turning mandala.
   const egg = `<div class="about-emblem" aria-hidden="true"><svg viewBox="-160 -160 320 320">
@@ -288,7 +297,9 @@ export function aboutView() {
       ${[-36, -20, -4, 12, 28, 44].map((y, k) => `<path d="M${-Math.sqrt(Math.max(0, 1 - ((y - 4) / 58) ** 2)) * 44} ${y} H${Math.sqrt(Math.max(0, 1 - ((y - 4) / 58) ** 2)) * 44}" stroke="#7A4A10" stroke-width="${k === 3 ? 1.6 : 0.8}" opacity=".5"/>`).join('')}
       <path d="M-22 -40 C-32 -24 -36 -6 -34 10" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55" fill="none"/></g></svg></div>`;
   return `${celestialBg(101, ['#3A2A7A', '#4A1A5A', '#8A6A1A'])}<div class="page fade-in prose"><header class="page-head about-head">${egg}<p class="kicker">About</p><h1>Lokdharshan</h1><p><span class="sa" style="color:var(--gold)">लोकदर्शन</span>, "a vision of the worlds". It is a guide to the cosmos as the Hindu Puranas describe it.</p></header>
-    <h2>How it is made</h2><p>Every loka, graha and devata page is written from the Puranas, chiefly the Bhagavata Purana (Canto 5) and the Vishnu Purana (Book 2), and lists its sources. Devatas are shown by their traditional emblems: the weapons, instruments and signs they carry. On each devata’s page their form gathers out of particles of light and resolves into an AI-generated illustration prompted with their traditional iconography. These are artistic impressions: the objects they hold may not always match the texts.</p>
+    <h2>How it is made</h2><p>Every loka, graha and devata page is written from the Puranas, chiefly the Bhagavata Purana (Canto 5) and the Vishnu Purana (Book 2), and lists its sources. In lists, devatas are shown by their traditional emblems: the weapons, instruments and signs they carry. On each devata’s page their form gathers out of particles of light and resolves into an AI-generated illustration prompted with their traditional iconography. These are artistic impressions: the objects they hold may not always match the texts.</p>
+    <h2>Your yatra</h2><p>Lokdharshan can be read freely, page by page. It can also be walked as a pilgrimage: each station you walk in a 3D world, each devata you meet and each page you sit with gathers punya. As the Puranas say, the higher worlds are reached by merit, so their walks open as your punya grows; the lower worlds open as you descend through them one by one, starting from our own Bhurloka. Every page stays readable at any time.</p>
+    <p><a href="#/prashna">Prashna</a> asks questions drawn from these pages, and <a href="#/lila">Lila</a> offers three short journeys in 3D. Your progress is kept only in this browser; on the <a href="#/yatra">Yatra</a> page you can save a copy and restore it on another device.</p>
     <h2>The verses</h2><p>Loka, graha and time pages quote the Sanskrit verses they draw on. The Devanagari and IAST romanization follow the standard text of the Bhagavata Purana, Bhagavad Gita and Rig Veda. The English renderings are Lokdharshan’s own, made from the Sanskrit and kept close to it. Each reference links to the full verse with word-for-word meanings.</p>
     ${versesSection('about', 'The golden womb')}
     <h2>Where the texts differ</h2><ul>
@@ -297,6 +308,14 @@ export function aboutView() {
       <li>The order of the outer oceans, the names of the Seven Sages and some rulers vary between Puranas and editions.</li>
       <li>Yojanas are a traditional measure whose length varies. Read the figures as describing a sacred cosmos, not as measurements comparable with modern astronomy.</li></ul>
     <h2>All sources</h2><ul class="sources">${Object.values(SOURCES).map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.title)}</a> — ${esc(s.note)}</li>`).join('')}</ul>
+    <h2>Sounds of the walks</h2><p>The sounds heard in the 3D worlds are field recordings shared on <a href="https://freesound.org" target="_blank" rel="noopener">Freesound</a> under CC0 (public domain). With thanks to the recordists:</p>
+    <ul class="sources">${SOUND_CREDITS.map(([what, title, who, id]) => `<li>${esc(what)}: <a href="https://freesound.org/s/${id}/" target="_blank" rel="noopener">${esc(title)}</a> by ${esc(who)}</li>`).join('')}</ul>
+    <p>The ground of Bhurloka uses photographed surfaces from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>, also CC0:</p>
+    <ul class="sources">${[['Grass', 'leafy_grass', 'Charlotte Baglioni'], ['Earth and paths', 'forrest_ground_01', 'Rob Tuytel'], ['Sand', 'coast_sand_01', 'Rob Tuytel'], ['Rock', 'rock_face_03', 'Dario Barresi and Rico Cilliers']]
+      .map(([what, id, who]) => `<li>${what}: <a href="https://polyhaven.com/a/${id}" target="_blank" rel="noopener">${id}</a> by ${who}</li>`).join('')}</ul>
+    <p>Its trees, pines, bushes, ferns, flowers, grasses and rocks are from the <a href="https://quaternius.com" target="_blank" rel="noopener">Stylized Nature MegaKit</a> by Quaternius, through <a href="https://poly.pizza" target="_blank" rel="noopener">Poly Pizza</a>, also CC0. Their textures were resized and recompressed for the web.</p>
+    <p>Its sky is the photographed <a href="https://polyhaven.com/a/kloppenheim_06_puresky" target="_blank" rel="noopener">Kloppenheim 06 (Pure Sky)</a> by Greg Zaal and Jarod Guest, from Poly Haven (CC0), which also lights the world.</p>
+    <p>The pilgrim you walk as is Quaternius's animated <a href="https://poly.pizza/m/HMnuH5geEG" target="_blank" rel="noopener">Man</a> or <a href="https://poly.pizza/m/9kF7eTDbhO" target="_blank" rel="noopener">Woman</a> (CC0), re-dressed in saffron and cream.</p>
     <p class="note">Lokdharshan is a learning tool. For practice and interpretation, consult a teacher of your own tradition.</p></div>`;
 }
 

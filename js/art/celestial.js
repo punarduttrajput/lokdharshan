@@ -47,7 +47,8 @@ export function jyotishaChakra(grahas) {
   let svg = '';
   order.forEach((id, k) => {
     const G = grahas.find((g) => g.id === id); if (!G) return;
-    const rx = 52 + k * 38, ry = rx * 0.4, d = `M${C[0] - rx} ${C[1]} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
+    // inner orbits spaced wide enough that the planets' labels clear Dhruva's
+    const rx = 80 + k * 36, ry = rx * 0.45, d = `M${C[0] - rx} ${C[1]} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
     const dash = id === 'rahu' ? ' stroke-dasharray="4 6"' : '';
     svg += `<ellipse cx="${C[0]}" cy="${C[1]}" rx="${rx}" ry="${f(ry)}" fill="none" stroke="${G.colors[0]}" stroke-opacity="${id === 'nakshatra' ? 0.5 : 0.22}" stroke-width="${id === 'nakshatra' ? 1.4 : 1}"${dash}/>`;
     if (id === 'nakshatra') {
@@ -72,12 +73,12 @@ export function jyotishaChakra(grahas) {
   });
   const grads = grahas.map((G) => `<radialGradient id="chBody-${G.id}" cx=".35" cy=".3"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="${G.colors[0]}"/><stop offset="1" stop-color="${G.colors[1]}"/></radialGradient>
     <radialGradient id="chHalo-${G.id}"><stop offset="0" stop-color="${G.colors[0]}" stop-opacity=".55"/><stop offset="1" stop-color="${G.colors[0]}" stop-opacity="0"/></radialGradient>`).join('');
-  return `<figure class="chakra"><svg viewBox="0 80 900 360" role="img" aria-label="The jyotisha-chakra: the grahas circling Dhruva">
+  return `<figure class="chakra"><svg viewBox="0 68 900 384" role="img" aria-label="The jyotisha-chakra: the grahas circling Dhruva">
     <defs>${grads}<filter id="chGlow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       <radialGradient id="chCore"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".2" stop-color="#CFE0FF" stop-opacity=".8"/><stop offset="1" stop-color="#8FB4FF" stop-opacity="0"/></radialGradient></defs>
-    <g transform="translate(${C[0]} ${C[1]}) scale(1 .4)" opacity=".2">${mandalaSvg(440, '#FFE2A8')}</g>
+    <g transform="translate(${C[0]} ${C[1]}) scale(1 .45)" opacity=".2">${mandalaSvg(440, '#FFE2A8')}</g>
     ${svg}
     <a href="#/graha/dhruva" aria-label="Dhruva"><circle cx="${C[0]}" cy="${C[1]}" r="36" fill="url(#chCore)" class="ch-pulse"/><circle cx="${C[0]}" cy="${C[1]}" r="4.5" fill="#FFFFFF" filter="url(#chGlow)"/>
-      <text x="${C[0]}" y="${C[1] + 26}" class="ch-label ch-center">Dhruva</text></a>
+      <text x="${C[0]}" y="${C[1] - 12}" class="ch-label ch-center">Dhruva</text></a>
   </svg><figcaption>The wheel of lights seen from above the pole star. Every graha circles Dhruva, the nearest being the highest. Click a body to visit it.</figcaption></figure>`;
 }

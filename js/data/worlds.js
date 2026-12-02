@@ -41,7 +41,7 @@ export const NARAKAS = [
 const PITRI = {
   id: 'pitriloka', name: 'Pitriloka & the Narakas', sa: 'पितृलोक', back: '#/loka/pitriloka',
   theme: { kind: 'naraka', sky: ['#040106', '#4a0f12'], fog: '#25090c', fogD: 0.0105, ground: ['#1b0d0b', '#ff5a1f'], vein: 1, relief: 30,
-    motes: '#ff8a3c', rise: 1, stars: 0.15, path: '#ffb070', accent: '#ff6a2a' },
+    motes: '#ff8a3c', rise: 1, stars: 0.15, path: '#ffb070', accent: '#ff6a2a', real: true },
   start: { pos: [0, 46, 120], target: [0, 2, 10] },
   stations: [
     { id: 'gate', kind: 'gate', pos: [0, 44], color: '#ff6a2a', kicker: 'The southern road', title: 'The gate of Samyamani', sa: 'संयमनी',
@@ -73,12 +73,15 @@ const PITRI = {
 const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 // realms whose colours alone would look alike get a sky of their own
 const SKY = {
+  // Bhurloka: daylight motes and a warm lamp-lit path over its valley
+  bhur: { motes: '#fff3c8', path: '#ffd98a' },
   tapa: { sky: ['#0b0306', '#5a2210'], fog: '#2a1008', ground: ['#2a120a', '#ffb060'], motes: '#ffb060', rise: 1.1 },
   jana: { sky: ['#07041a', '#4a2a5e'], fog: '#22143a', ground: ['#251836', '#e8c8ff'], motes: '#f0d8ff' },
   dhruvaloka: { sky: ['#01030c', '#14285e'], fog: '#0a1636', ground: ['#0c1838', '#5f7fcc'], motes: '#ffffff', stars: 1.6 },
   mahar: { sky: ['#020c16', '#1f4a5a'], fog: '#0e2a33', ground: ['#10262e', '#c8ecff'], motes: '#d8f2ff' },
 };
-const themeFor = (L) => ({ ...baseTheme(L), ...(SKY[L.id] || {}) });
+// every world is drawn naturalistically and walked by the yatri (js/scene/realWorlds.js, js/scene/yatri.js)
+const themeFor = (L) => ({ ...baseTheme(L), real: true, ...(SKY[L.id] || {}) });
 function baseTheme(L) {
   const [c0, c1] = L.colors;
   if (['ananta', 'garbhodaka'].includes(L.id)) return { kind: 'ocean', sky: [mix(c1, '#000000', 0.8), mix(c1, '#000000', 0.25)], fog: mix(c1, '#000000', 0.55), fogD: 0.009, ground: [mix(c1, '#000000', 0.45), c0], vein: 0.55, relief: 0, motes: c0, rise: 0.25, stars: 0.6, path: c0, accent: c0 };
@@ -87,6 +90,13 @@ function baseTheme(L) {
   // the upper worlds and the realms beyond: a floor of luminous cloud under an open sky
   return { kind: 'heaven', sky: [mix(c1, '#02040c', 0.86), mix(mix(c0, c1, 0.6), '#02040c', 0.5)], fog: mix(c1, '#02040c', 0.62), fogD: 0.0078, ground: [mix(c1, '#0a0c1a', 0.6), mix(c0, '#ffffff', 0.15)], vein: 0.3, relief: 6, motes: c0, rise: 0.3, stars: 1, path: '#ffe7a8', accent: c0 };
 }
+
+// Worlds whose stations are spread across the land instead of along a single valley: Bhurloka's sit across
+// Jambudvipa, around Meru, between its four rivers (see js/scene/realWorlds.js)
+const LAYOUT = {
+  bhur: { arrive: [20, 305], bhumi: [-110, 245], vishnu: [120, 225], dikpalas: [215, 60], shiva: [150, -140], dwellers: [70, -235],
+    wonder0: [-95, -95], wonder1: [-215, -55], wonder2: [-160, 85], story0: [-40, 165], story1: [-285, 175], fate: [-120, 290] },
+};
 
 function generic(L0) {
   // pure white would wash every glow out: lights in such a realm take a pale star-blue instead
@@ -101,7 +111,7 @@ function generic(L0) {
   (L.stories || []).forEach((s, i) => st.push({ id: 'story' + i, kind: 'story', color: L.colors[0], kicker: 'A story told of this world', title: s.title, text: [s.text] }));
   if (L.fate) st.push({ id: 'fate', kind: 'light', color: L.colors[0], kicker: 'At the end of days', title: 'The fate of this world', text: [L.fate] });
   // a winding path: stations zig-zag away from the arrival gate
-  st.forEach((s, i) => { s.pos = [i === 0 ? 0 : (i % 2 ? -13 : 13) * (0.85 + 0.15 * Math.sin(i)), 44 - i * 23]; });
+  st.forEach((s, i) => { s.pos = LAYOUT[L.id]?.[s.id] || [i === 0 ? 0 : (i % 2 ? -13 : 13) * (0.85 + 0.15 * Math.sin(i)), 44 - i * 23]; });
   return { zigzag: true, id: L.id, name: L.name, sa: L.sa, back: `#/loka/${L.id}`, theme: themeFor(L), start: { pos: [0, 40, 116], target: [0, 2, 10] }, stations: st };
 }
 

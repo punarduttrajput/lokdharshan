@@ -3,27 +3,96 @@ import { cosmosOverlay, focusCard } from './views/cosmosView.js';
 import { YUGAS } from './data/kala.js';
 import { emblem } from './art/emblems.js';
 import { devataById } from './data/devatas.js';
-import { exploreView, stationCard, narakaCard } from './views/worldView.js';
+import { exploreView, stationCard, stationStrip, stationSentences, narakaCard } from './views/worldView.js';
 import { worldFor } from './data/worlds.js';
+import { RIPU_WORLDS } from './data/ripus.js';
+import { DEVATAS } from './data/devatas.js';
+import { lokaById } from './data/lokas.js';
+import { grahaById } from './data/grahas.js';
+import * as yatra from './game/yatra.js';
+import { prashnaView, mountPrashna } from './game/prashna.js';
+import { lilaView, mountLila, closeLila } from './game/lila.js';
 
 const view = document.getElementById('view');
 const cosmosEl = document.getElementById('cosmos');
-let cosmos = null, cosmosLoading = null, particles = null, world = null;
+let cosmos = null, cosmosLoading = null, particles = null, world = null, darshanT;
 
 // ---- a walkable world (#/explore/:id), loaded only when entered ----
+// Reaching a place shows a slim strip (name + first line); Read opens the full text in a side panel (a sheet on
+// a phone); Narrate reads each place aloud as it is reached, its sentences shown as subtitles in the strip.
+let worldUI = null;
+const NARRATE_KEY = 'lokdharshan.narrate';
+const narrateOn = () => { try { return localStorage.getItem(NARRATE_KEY) === '1'; } catch { return false; } };
+const englishVoice = () => { const v = speechSynthesis.getVoices(); return v.find((x) => /^en-IN/i.test(x.lang)) || v.find((x) => /^en-GB/i.test(x.lang)) || v.find((x) => /^en/i.test(x.lang)); };
+function narrate(id, i) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const line = () => document.getElementById('wsLine'), sentences = stationSentences(id, i), first = line()?.textContent;
+  sentences.forEach((text, k) => {
+    const u = new SpeechSynthesisUtterance(text); u.voice = englishVoice() || null; u.rate = 0.95;
+    u.onstart = () => { const l = line(); if (l && worldUI?.at === i) { l.textContent = text; l.classList.add('sub'); } };
+    if (k === sentences.length - 1) u.onend = () => { const l = line(); if (l && worldUI?.at === i) { l.textContent = first; l.classList.remove('sub'); } };
+    speechSynthesis.speak(u);
+  });
+}
+function stopNarration() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+function setNarrate(on) {
+  try { localStorage.setItem(NARRATE_KEY, on ? '1' : '0'); } catch { /* private mode: the choice lasts this visit */ }
+  const b = document.querySelector('[data-narrate]'); if (b) { b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); }
+  if (on && worldUI?.at >= 0 && document.getElementById('worldStrip')?.classList.contains('show')) narrate(worldUI.id, worldUI.at);
+  if (!on) { stopNarration(); const l = document.getElementById('wsLine'); if (l && worldUI?.at >= 0) document.getElementById('worldStrip').innerHTML = stationStrip(worldUI.id, worldUI.at); }
+}
+
+const panelX = '<button class="world-card-x" data-wpanelx aria-label="Close and keep walking">×</button>';
+function openPanel() {
+  const card = document.getElementById('worldCard'); if (!card || !worldUI || worldUI.at < 0) return;
+  card.innerHTML = panelX + stationCard(worldUI.id, worldUI.at); card.classList.add('show'); card.scrollTop = 0;
+}
+
 function mountWorld(id) {
-  const stage = document.getElementById('worldStage'), card = document.getElementById('worldCard'), W = worldFor(id); if (!stage || !W) return;
-  const dots = () => document.querySelectorAll('.world-dots button');
-  let furthest = 0;
+  const stage = document.getElementById('worldStage'), card = document.getElementById('worldCard'), strip = document.getElementById('worldStrip'), W = worldFor(id); if (!stage || !W) return;
+  // places found on an earlier yatra count from the start
+  const walked = new Set(yatra.walkedIn(id));
+  const enemies = RIPU_WORLDS[id]?.length || 0;
+  const found = () => { const f = document.getElementById('worldFound'); if (f) f.textContent = `${W.stations.filter((s) => walked.has(s.id)).length} of ${W.stations.length} found` + (enemies ? ` · ${yatra.overcomeIn(id).length} of ${enemies} enemies` : ''); };
+  found();
+  worldUI = { id, at: -1 };
+  const nb = document.querySelector('[data-narrate]'); if (nb) { if (!('speechSynthesis' in window)) nb.hidden = true; nb.setAttribute('aria-pressed', String(narrateOn())); nb.classList.toggle('on', narrateOn()); }
   import('./scene/lokaWorld.js').then(({ mountLokaWorld }) => {
     if (!stage.isConnected) return;
     const w = mountLokaWorld(stage, W, {
-      onStation: (i) => { furthest = Math.max(furthest, i); card.innerHTML = stationCard(id, i); card.classList.add('show'); card.scrollTop = 0; dots().forEach((b, k) => { b.classList.toggle('on', k === i); b.classList.toggle('seen', k <= furthest); }); },
-      onPit: (i) => { card.innerHTML = narakaCard(i); card.scrollTop = 0; },
-      onReady: () => { document.getElementById('worldLoading')?.classList.add('done'); setTimeout(() => { if (world === w && w.current < 0) w.go(0); }, 500); },
+      onStation: (i) => {
+        worldUI.at = i;
+        strip.innerHTML = stationStrip(id, i); strip.classList.add('show');
+        // the panel, if open, follows to the new place
+        if (card.classList.contains('show')) { card.innerHTML = panelX + stationCard(id, i); card.scrollTop = 0; }
+        const s = W.stations[i]; const isNew = !walked.has(s.id); walked.add(s.id); found();
+        if (isNew) world?.sound?.play('found', 0.5, { dur: 9 });
+        if (isNew) document.getElementById('worldFound')?.animate([{ transform: 'scale(1.25)', color: '#ffd77a' }, { transform: 'none' }], { duration: 900, easing: 'ease-out' });
+        if (narrateOn()) narrate(id, i);
+        yatra.walkStation(id, i);
+        // darshan is counted once the devata has gathered into form, if the yatri is still standing before them
+        clearTimeout(darshanT);
+        if (s.kind === 'devata' && s.devata) darshanT = setTimeout(() => { if (world === w && w.current === i) { const where = `On the walk through ${W.name}`; yatra.darshan(s.devata, where, true); (s.ring || []).forEach((d) => yatra.darshan(d, where)); } }, 3500); // a ring of guardians is one darshan in full; each guardian is recorded at the smaller measure
+      },
+      onPit: (i) => { card.innerHTML = panelX + narakaCard(i); card.classList.add('show'); card.scrollTop = 0; },
+      // walking away closes the strip and the panel; the next place opens them again
+      onLeave: () => { worldUI.at = -1; strip.classList.remove('show'); card.classList.remove('show'); stopNarration(); clearTimeout(darshanT); },
+      onReady: () => { document.getElementById('worldLoading')?.classList.add('done'); },
+      onOvercome: (r) => { yatra.overcome(id, r); found(); },
+      // while an enemy is met, its panel takes the place of the strip
+      onEncounter: (r) => document.body.classList.toggle('ripu-on', !!r),
     });
     if (!stage.isConnected) { w.dispose(); return; }
     world = w;
+    const sb = document.querySelector('[data-sound]');
+    if (sb && w.sound) { sb.hidden = false; sb.setAttribute('aria-pressed', String(w.sound.on)); sb.classList.toggle('on', w.sound.on); }
+    const pb = document.querySelector('[data-pilgrim]');
+    if (pb && w.pilgrim) { pb.hidden = false; pb.textContent = w.pilgrim.choice() === 'woman' ? 'Woman' : 'Man'; }
+    if (w.free) {
+      const hint = document.querySelector('.world-hint'); if (hint) hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Use the stick to walk · drag to look around' : 'W A S D or arrows to walk · Shift to run · drag to look around';
+      document.body.classList.add('free-walk');
+    }
   }).catch((err) => {
     console.error(err);
     const l = document.getElementById('worldLoading'); if (l) l.innerHTML = 'This world needs a WebGL browser and an internet connection to load Three.js.';
@@ -47,7 +116,7 @@ function mountParticles(id) {
 function ensureCosmos() {
   if (cosmos) return Promise.resolve(cosmos);
   cosmosLoading ??= import('./scene/cosmos.js').then(({ mountCosmos }) => {
-    cosmos = mountCosmos(cosmosEl, { onFocus: (id) => { const c = document.getElementById('focusCard'); if (!c) return; c.innerHTML = focusCard(id); c.classList.toggle('show', !!id); document.body.classList.toggle('cosmos-focused', !!id); document.querySelectorAll('.ladder button').forEach((b) => b.classList.toggle('on', b.dataset.focus === id)); } });
+    cosmos = mountCosmos(cosmosEl, { onFocus: (id) => { const c = document.getElementById('focusCard'); if (!c) return; c.innerHTML = focusCard(id); yatra.decorate(c); c.classList.toggle('show', !!id); document.body.classList.toggle('cosmos-focused', !!id); document.querySelectorAll('.ladder button').forEach((b) => b.classList.toggle('on', b.dataset.focus === id)); } });
     return cosmos;
   }).catch((err) => {
     console.error(err);
@@ -81,22 +150,33 @@ function render() {
     case 'bhumandala': html = bhumandalaView(q.get('tab') || 'dvipas'); break;
     case 'kala': html = kalaView(q.get('yuga') || 'kali'); break;
     case 'about': html = aboutView(); break;
-    case 'explore': html = exploreView(b); break;
+    case 'explore': html = worldFor(b) && !yatra.isOpen(b) ? yatra.lockedView(b) : exploreView(b); break;
+    case 'yatra': html = yatra.yatraView(); break;
+    case 'prashna': html = prashnaView(); break;
+    case 'lila': html = lilaView(); break;
     default: html = notFound();
   }
+  timers.forEach(clearTimeout); timers = []; clearTimeout(darshanT);
+  closeLila(true);
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   particles?.dispose(); particles = null;
-  world?.dispose(); world = null;
-  const inWorld = a === 'explore' && !!worldFor(b);
+  world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk', 'ripu-on');
+  const inWorld = a === 'explore' && !!worldFor(b) && yatra.isOpen(b);
   view.classList.toggle('over-world', inWorld); document.body.classList.toggle('in-world', inWorld);
   view.innerHTML = html;
   showSpeakButtons();
   if (a === 'devata') mountParticles(b);
   if (inWorld) mountWorld(b);
-  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas' }[a] ?? a)));
+  if (a === 'prashna') mountPrashna(view.querySelector('.prashna-page'));
+  if (a === 'lila') mountLila(view.querySelector('.lila-page'));
+  if (a === 'yatra') yatra.mountYatra(view.querySelector('.yatra-page'), render);
+  if (isHome) view.querySelector('.cosmos-ui')?.insertAdjacentHTML('beforeend', yatra.welcome());
+  trackVisit(a, b);
+  yatra.decorate(view);
+  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra' }[a] ?? a)));
   document.title = (a && b ? view.querySelector('h1')?.firstChild?.textContent.trim() : titleFor(a, b)) + ' — Lokdharshan';
   if (isHome) {
-    ensureCosmos().then((c) => { if (!c) return; c.setActive(true); const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
+    ensureCosmos().then((c) => { if (!c) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
   } else {
     scrollTo(0, 0);
     view.focus({ preventScroll: true });
@@ -107,7 +187,14 @@ function render() {
   }
   closeMenu();
 }
-const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : 'Lokdharshan'));
+// ---- yatra: a few moments on a devata's page records their darshan; staying a while on a world or graha page counts as reading it ----
+let timers = [];
+function trackVisit(a, b) {
+  const d = a === 'devata' ? DEVATAS.find((x) => x.id === b) : a === 'graha' ? DEVATAS.find((x) => x.link === '#/graha/' + b) : null;
+  if (d) timers.push(setTimeout(() => yatra.darshan(d.id, 'On their own page'), 3000));
+  if ((a === 'loka' && lokaById(b)) || (a === 'graha' && grahaById(b))) timers.push(setTimeout(() => yatra.read(`${a}:${b}`), 8000));
+}
+const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', prashna: 'Prashna', lila: 'Lila' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
 addEventListener('hashchange', render);
 
 // ---- interactions inside views (event delegation) ----
@@ -122,13 +209,20 @@ function selectVarsha(id) {
   document.querySelectorAll('.bm-map .ring').forEach((r) => r.classList.toggle('on', r.dataset.varsha === id));
 }
 view.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-focus],[data-reset],[data-zoom],[data-filter],[data-tab],[data-ring],[data-varsha],[data-yuga],[data-iast],[data-speak],[data-reform],[data-wstep],[data-wgo],[data-naraka],[data-pitstep],[data-wpits]');
+  if (e.target.closest('[data-welcomed]')) yatra.dismissWelcome(); // the links still navigate
+  if (e.target.closest('[data-wclose]')) { document.getElementById('worldStrip')?.classList.remove('show'); document.getElementById('worldCard')?.classList.remove('show'); stopNarration(); return; }
+  if (e.target.closest('[data-wpanelx]')) { document.getElementById('worldCard')?.classList.remove('show'); return; }
+  if (e.target.closest('[data-narrate]')) { setNarrate(!narrateOn()); return; }
+  const sb = e.target.closest('[data-sound]');
+  if (sb && world?.sound) { const on = !world.sound.on; world.sound.setOn(on); sb.setAttribute('aria-pressed', String(on)); sb.classList.toggle('on', on); return; }
+  const pb = e.target.closest('[data-pilgrim]');
+  if (pb && world?.pilgrim) { const k = world.pilgrim.choice() === 'woman' ? 'man' : 'woman'; world.pilgrim.setKind(k); pb.textContent = k === 'woman' ? 'Woman' : 'Man'; return; }
+  if (e.target.closest('[data-wread]')) { openPanel(); return; }
+  const t = e.target.closest('[data-focus],[data-reset],[data-zoom],[data-filter],[data-tab],[data-ring],[data-varsha],[data-yuga],[data-iast],[data-speak],[data-reform],[data-naraka],[data-pitstep],[data-wpits]');
   if (!t) return;
-  if (t.dataset.wstep) world?.go(world.current + +t.dataset.wstep);
-  else if (t.dataset.wgo) world?.go(+t.dataset.wgo);
-  else if (t.dataset.naraka) world?.pickPit(+t.dataset.naraka);
+  if (t.dataset.naraka) world?.pickPit(+t.dataset.naraka);
   else if (t.dataset.pitstep) world?.nextPit(+t.dataset.pitstep);
-  else if (t.hasAttribute('data-wpits')) world?.go(world.current);
+  else if (t.hasAttribute('data-wpits')) openPanel();
   else if (t.hasAttribute('data-reform')) particles?.reform();
   else if (t.dataset.iast) {
     const p = document.getElementById(t.dataset.iast).querySelector('.iast'), open = p.hidden;
@@ -167,7 +261,14 @@ menuBtn.addEventListener('click', () => { const open = nav.classList.toggle('ope
 
 // ---- search (Ctrl/Cmd+K) ----
 const dlg = document.getElementById('search'), input = document.getElementById('searchInput'), results = document.getElementById('searchResults');
-const INDEX = searchIndex();
+// the yatra's own pages and games are findable too ("quiz", "game", "progress" and so on)
+const INDEX = [...searchIndex(),
+  { t: 'Yatra', sa: 'यात्रा', sub: 'Your pilgrimage: punya, ranks, walks and darshans', href: '#/yatra', em: 'lotusFull', k: 'yatra pilgrimage progress punya rank journey save restore' },
+  { t: 'Prashna', sa: 'प्रश्न', sub: 'Questions and ordering challenges', href: '#/prashna', em: 'lotusFull', k: 'prashna quiz questions test knowledge order krama' },
+  { t: 'Lila', sa: 'लीला', sub: 'Three short journeys in 3D', href: '#/lila', em: 'lotusFull', k: 'lila games play 3d meru dhruva brahmanda' },
+  { t: 'Meru pradakshina', sa: 'प्रदक्षिणा', sub: 'Lila · circle Mount Meru', href: '#/lila', em: 'lotusFull', k: 'meru pradakshina circle game lamps' },
+  { t: 'Dhruva darshan', sa: 'ध्रुव', sub: 'Lila · find the pole star', href: '#/lila', em: 'lotusFull', k: 'dhruva pole star sky game find' },
+  { t: 'Build the Brahmanda', sa: 'ब्रह्माण्ड', sub: 'Lila · set the worlds in order', href: '#/lila', em: 'lotusFull', k: 'brahmanda build order worlds game egg' }];
 let sel = 0, hits = [];
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function runSearch() {
@@ -192,3 +293,8 @@ results.addEventListener('click', (e) => { if (e.target.closest('a')) dlg.close(
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
 render();
+
+// offline and faster repeat visits (see sw.js); left off on a local preview so edits always show at once
+if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((err) => console.warn('service worker', err)));
+}

@@ -12,6 +12,11 @@ import { sample, loadImage, emblemImage } from './particles.js';
 import { devataById } from '../data/devatas.js';
 import { NARAKAS } from '../data/worlds.js';
 import { emblem as emblemSvg } from '../art/emblems.js';
+import { createReal } from './realWorlds.js';
+import { createYatri } from './yatri.js';
+import { createRipus, ripuPlaces } from './ripu.js';
+import { RIPU_WORLDS } from '../data/ripus.js';
+import { createSound } from './sound.js';
 
 // ---- small helpers ----
 const C = (h) => new THREE.Color(h);
@@ -25,7 +30,7 @@ const GLSL_NOISE = `float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)
   float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 3.1; a *= .5; } return s; }`;
 const canvasTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function mountLokaWorld(container, world, { onStation, onPit, onReady } = {}) {
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -47,7 +52,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
   const disposables = [];
   const own = (x) => { disposables.push(x); return x; };
 
-  // ---- light ----
+  // ---- light (a naturalistic world brings its own sun, sky and shadows: see realEarth.js) ----
+  if (!T.real) {
   scene.add(new THREE.HemisphereLight(C(T.sky[1]), C(T.ground[0]), 1.4));
   const sun = new THREE.DirectionalLight(C(T.accent).lerp(C('#ffffff'), 0.5), 1.1); sun.position.set(-40, 60, 30); scene.add(sun);
 
@@ -71,18 +77,20 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
         gl_FragColor = vec4(c, 1.);
       }` })));
   scene.add(sky);
+  }
 
   // ---- ground: a plain ringed by mountains, with glowing veins (lava, gold, jewels or ripples) ----
   const ST = world.stations, centre = new THREE.Vector2(0, (ST[0].pos[1] + ST[ST.length - 1].pos[1]) / 2);
   const span = Math.abs(ST[0].pos[1] - ST[ST.length - 1].pos[1]) / 2 + 34;
-  const heightAt = (x, z) => {
+  const real = T.real ? createReal({ renderer, scene, time, own, centre, span, T, world, camera }) : null;
+  const heightAt = real ? real.height : (x, z) => {
     const d = Math.hypot(x - centre.x, (z - centre.y) * 0.75);
     const ridge = 1 - Math.abs(fbm(x * 0.018, z * 0.018) * 2 - 1);
     return (ridge * ridge * 1.3 + fbm(x * 0.05, z * 0.05) * 0.4) * T.relief * smooth(span, span + 70, d) + (fbm(x * 0.08, z * 0.08) - 0.5) * (T.kind === 'heaven' ? 1.4 : 0.5);
   };
   const lightPos = ST.slice(0, 12).map((s) => new THREE.Vector3(s.pos[0], 0, s.pos[1])), lightCol = ST.slice(0, 12).map((s) => C(s.color || T.accent));
   while (lightPos.length < 12) { lightPos.push(new THREE.Vector3(0, -999, 0)); lightCol.push(C('#000')); }
-  {
+  if (!real) {
     const g = own(new THREE.PlaneGeometry(700, 700, 220, 220)); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
     g.computeVertexNormals();
@@ -144,7 +152,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
   };
 
   // ---- drifting motes over the whole world (embers in the narakas, light elsewhere) ----
-  scene.add(cloud(T.kind === 'naraka' ? 2600 : 1600, (i, c) => { c.set(T.motes).multiplyScalar(0.6 + Math.random() * 0.8); return { p: [(Math.random() - 0.5) * 180, Math.random() * 40, centre.y + (Math.random() - 0.5) * (span * 2 + 60)], s: 0.8 + Math.random() * 1.8 }; }, pointsMat(T.rise * 1.2, 40)));
+  scene.add(cloud(T.kind === 'naraka' ? 2600 : real ? 260 : 1600, (i, c) => { c.set(T.motes).multiplyScalar(0.6 + Math.random() * 0.8); return { p: [(Math.random() - 0.5) * 180, Math.random() * 40, centre.y + (Math.random() - 0.5) * (span * 2 + 60)], s: 0.8 + Math.random() * 1.8 }; }, pointsMat(T.rise * 1.2, 40)));
 
   // ---- the path of lamps that links the stations ----
   const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, ST[0].pos[1] + 30), ...ST.map((s) => new THREE.Vector3(s.pos[0], 0, s.pos[1]))], false, 'centripetal');
@@ -155,9 +163,10 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
       c.set(T.path); return { p: [p.x + tan.z * side * 1.6, heightAt(p.x, p.z) + 0.35, p.z - tan.x * side * 1.6], s: 3.4 };
     }, pointsMat(0)));
   }
+  real?.build(curve, ST.map((s) => s.pos));
 
   // ---- materials for built things ----
-  const stone = own(new THREE.MeshStandardMaterial({ color: C(T.kind === 'heaven' ? '#e8dcc0' : T.kind === 'naraka' ? '#2c1a18' : '#3a3046'), roughness: 0.75, metalness: 0.15 }));
+  const stone = real ? real.stone : own(new THREE.MeshStandardMaterial({ color: C(T.kind === 'heaven' ? '#e8dcc0' : T.kind === 'naraka' ? '#2c1a18' : '#3a3046'), roughness: 0.75, metalness: 0.15 }));
   const trimFor = (color, k = 1.6) => own(new THREE.MeshStandardMaterial({ color: C(color), emissive: C(color), emissiveIntensity: k, roughness: 0.4 }));
   const box = (w, h, d, m) => new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), m);
   const cyl = (rt, rb, h, m, seg = 24) => new THREE.Mesh(own(new THREE.CylinderGeometry(rt, rb, h, seg)), m);
@@ -370,23 +379,193 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
 
   // ---- place the stations ----
   ST.forEach((s, i) => {
-    const g = new THREE.Group(); g.position.set(s.pos[0], heightAt(s.pos[0], s.pos[1]) * 0.2, s.pos[1]);
+    const g = new THREE.Group(); g.position.set(s.pos[0], heightAt(s.pos[0], s.pos[1]) * (real ? 1 : 0.2), s.pos[1]);
     // face the station toward the approaching path
     const prev = i ? ST[i - 1].pos : [s.pos[0], s.pos[1] + 30];
     if (s.kind !== 'river' && s.kind !== 'narakas') g.rotation.y = Math.atan2(prev[0] - s.pos[0], prev[1] - s.pos[1]);
-    const view = (B[s.kind] || B.landmark)(s, g);
+    // a naturalistic world may build the station itself, and place its devatas with the shared statue maker
+    const view = real?.station(s, g, { statue: (def, holder, opts) => statues.push(makeStatue(def, holder, opts)) }) || (B[s.kind] || B.landmark)(s, g);
+    // in sunlight, solid stonework casts and catches shadows
+    if (real) g.traverse((o) => { if (o.isMesh && !o.material.transparent && o.material.isMeshStandardMaterial) { o.castShadow = true; o.receiveShadow = true; } });
     const hit = new THREE.Mesh(own(new THREE.CylinderGeometry(5, 5, 12, 10)), own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })));
     hit.position.y = 6; hit.userData = { station: i }; if (s.kind !== 'narakas' && s.kind !== 'river') { g.add(hit); pickables.push(hit); }
-    const lb = label(s.title.length > 34 ? s.title.slice(0, 32) + '…' : s.title, s.sa, 'station-label', () => go(i)); lb.position.set(0, s.kind === 'narakas' ? 18 : s.kind === 'light' ? 13 : 15, 0); g.add(lb);
+    const lb = label(s.title.length > 34 ? s.title.slice(0, 32) + '…' : s.title, s.sa, 'station-label', () => { if (!free) go(i); }); // walking freely, places are found on foot lb.position.set(0, s.kind === 'narakas' ? 18 : s.kind === 'light' ? 13 : 15, 0); g.add(lb);
     // each station carries its own light so its stonework reads against the dark (at most eight lights in all)
-    if (i < 8) { const pl = new THREE.PointLight(C(s.color || T.accent), 60, 45, 1.6); pl.position.set(0, (view.look || 4) + 3, 6); g.add(pl); }
+    if (i < 8 && !real) { const pl = new THREE.PointLight(C(s.color || T.accent), 60, 45, 1.6); pl.position.set(0, (view.look || 4) + 3, 6); g.add(pl); }
     scene.add(g); stations.push({ s, g, view, label: lb });
   });
+
+  // ---- free walking (naturalistic worlds): the visitor steers a yatri; a station opens when the yatri reaches it ----
+  const free = !!real;
+  const Y = free ? (() => {
+    const y = createYatri(own), lamp = glow('#ffcf7a', 0.9); y.flame.add(lamp);
+    // where each station can be stood beside: its solid core (walked around) and the ring at which it opens
+    const R0 = { gate: 0, river: 0, devata: 5.4, record: 3, ancestors: 2.5, narakas: 0, light: 0, beings: 3.4, landmark: 7, story: 2.4 };
+    const spots = stations.map((st) => { const r = st.view.r ?? (st.s.ring ? 11.6 : R0[st.s.kind] ?? 3); return { x: st.g.position.x, z: st.g.position.z, r, open: st.s.kind === 'narakas' && pits.length ? Math.max(...pits.map((p) => Math.hypot(p.x, p.z))) + 6 : r + 9.5 }; }); // the narakas stay open all round their ring of pits
+    // the yatri starts at the first place (the way in), on the side the path comes from, so it greets them
+    const start = curve.getPointAt(0), s0 = spots[0];
+    if (s0) {
+      let dx = start.x - s0.x, dz = start.z - s0.z, d = Math.hypot(dx, dz); if (d < 0.5) { dx = 0; dz = 1; d = 1; }
+      const k = Math.max(s0.r + 1.5, Math.min(Math.hypot(start.x - s0.x, start.z - s0.z), s0.open - 2.5)); start.x = s0.x + (dx / d) * k; start.z = s0.z + (dz / d) * k;
+    }
+    const pos = new THREE.Vector3(start.x, heightAt(start.x, start.z), start.z);
+    y.root.position.copy(pos); y.root.rotation.y = Math.PI; scene.add(y.root);
+    // the path sampled finely, and where along it each station lies: a walk to a station follows the path
+    const trail = curve.getSpacedPoints(Math.max(480, Math.round(curve.getLength() / 1.5))).map((p) => [p.x, p.z]); // a point every metre and a half
+    const nearestOnTrail = (x, z) => { let b = 0, m = 1e9; trail.forEach(([px, pz], k) => { const q = (x - px) ** 2 + (z - pz) ** 2; if (q < m) { m = q; b = k; } }); return b; };
+    spots.forEach((s) => { s.at = nearestOnTrail(s.x, s.z); });
+    return { y, lamp, spots, pos, heading: Math.PI, speed: 0, auto: null, keys: new Set(), joy: { x: 0, y: 0 }, dragging: false, lastInput: -9, trail, nearestOnTrail };
+  })() : null;
+  if (Y) {
+    // camera starts behind the yatri, looking up the valley
+    controls.minDistance = 5; controls.maxDistance = 42; controls.maxPolarAngle = 1.42; controls.enablePan = false;
+    controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z); camera.position.set(Y.pos.x, Y.pos.y + 7, Y.pos.z + 15);
+    // a thumb-stick for touch screens
+    if (matchMedia('(pointer: coarse)').matches) {
+      const joy = document.createElement('div'); joy.className = 'yatri-joy'; joy.innerHTML = '<span></span>'; container.appendChild(joy);
+      const knob = joy.firstChild; let id = null;
+      const move = (e) => { const r = joy.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = Math.min(1, Math.hypot(dx, dy) / 46), a = Math.atan2(dy, dx);
+        Y.joy.x = Math.cos(a) * m; Y.joy.y = -Math.sin(a) * m; knob.style.transform = `translate(${Math.cos(a) * m * 46}px, ${Math.sin(a) * m * 46}px)`; };
+      joy.addEventListener('pointerdown', (e) => { id = e.pointerId; try { joy.setPointerCapture(id); } catch { /* not every pointer can be captured */ } Y.auto = null; move(e); });
+      joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+      const end = () => { id = null; Y.joy.x = Y.joy.y = 0; knob.style.transform = ''; };
+      joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+    }
+    controls.addEventListener('start', () => { Y.dragging = true; });
+    controls.addEventListener('end', () => { Y.dragging = false; });
+  }
+  // the inner enemies waiting between the places (Bhurloka first)
+  const ripus = Y && RIPU_WORLDS[world.id] ? createRipus({
+    scene, own, time, renderer, camera, glowTex, Y, lamp: Y.lamp, container, onOvercome, onEncounter, sfx: (n, v, o) => sound?.play(n, v, o),
+    ids: RIPU_WORLDS[world.id], places: ripuPlaces(RIPU_WORLDS[world.id].length, Y.trail, Y.spots),
+    ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
+  }) : null;
+  // ---- sound (Bhurloka first): ambience that follows the land, bells at the shrines ----
+  const sound = Y && world.id === 'bhur' ? createSound(['river', 'waterfall', 'birds', 'wind', 'waves', 'fire', 'drone', 'shankh', 'ghanta', 'found', 'dissolve', 'coin'],
+    ['river', 'waterfall', 'birds', 'wind', 'waves', 'fire', 'drone']) : null;
+  sound?.soon('shankh', 0.55); // the conch sounds as the yatri enters
+  const ear = stations.map((st) => ({ x: st.g.position.x, z: st.g.position.z, fall: st.s.kind === 'story' && /ganga/i.test(st.s.title), sea: st.s.kind === 'story' && /varaha/i.test(st.s.title), fire: st.s.kind === 'light' ? 1 : st.s.kind === 'beings' ? 0.45 : 0 }));
+  let earT = -1;
+  function ambience(t) {
+    if (!sound || t - earT < 0.25) return; earT = t;
+    const p = Y.pos, clamp = (v) => Math.max(0, Math.min(1, v));
+    // water within earshot: how much of a ring round the yatri lies below the water line
+    let wet = 0; for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283; for (const r of [8, 20]) if (real.height(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r) < real.waterLevel) wet++; }
+    wet = clamp((wet / 24) * 2.4);
+    const coast = clamp((Math.hypot(p.x, p.z) - 285) / 30); // the ocean round Jambudvipa, not a river
+    let fall = 0, sea = 0, fire = 0;
+    ear.forEach((e) => { const d = Math.hypot(p.x - e.x, p.z - e.z); if (e.fall) fall = Math.max(fall, 1 - d / 55); if (e.sea) sea = Math.max(sea, 1 - d / 70); if (e.fire) fire = Math.max(fire, (1 - d / 32) * e.fire); });
+    const near = ripus ? clamp(1 - ripus.near / 45) : 0, met = ripus?.active ? 1 : 0;
+    sound.level('river', wet * (1 - coast) * 0.5);
+    sound.level('waves', Math.max(clamp(sea) * 0.75, coast * wet * 0.6));
+    sound.level('waterfall', clamp(fall) * 0.85);
+    sound.level('fire', clamp(fire) * 0.7);
+    sound.level('drone', Math.max(near * 0.45, met * 0.75));
+    sound.level('birds', 0.32 * (1 - met * 0.8) * (1 - clamp(fall) * 0.5) * (1 - coast * 0.6));
+    sound.level('wind', 0.1 + clamp((p.y - 4) / 30) * 0.45 + coast * 0.1);
+  }
+  const WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', shift: 'run' };
+  const onWalkKey = (e) => {
+    if (!Y || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
+    const k = WALK[e.key.toLowerCase()]; if (!k) return;
+    if (e.type === 'keydown') { Y.keys.add(k); if (k !== 'run') Y.auto = null; if (e.key.startsWith('Arrow')) e.preventDefault(); } else Y.keys.delete(k);
+  };
+  if (Y) { addEventListener('keydown', onWalkKey); addEventListener('keyup', onWalkKey); addEventListener('blur', () => Y.keys.clear()); }
+
+  function arrive(i) {
+    current = i; lastAim = i; container.classList.toggle('show-pits', stations[i].s.kind === 'narakas');
+    if (stations[i].s.kind === 'devata') sound?.play('ghanta', 0.4, { dur: 7 }); // the shrine's bell
+    // turn to what the station shows: the station itself, or what it looks out at (the sea, Meru)
+    if (Y) { const v = stations[i].view, f = v.face || v.toward || [stations[i].g.position.x, stations[i].g.position.z]; Y.face = Math.atan2(f[0] - Y.pos.x, f[1] - Y.pos.z); } stations.forEach((st, k) => st.label.element.classList.toggle('here', k === i));
+    statues.filter((x) => x.holder.parent === stations[i].g).forEach((x) => { if (x.start < 0 && !x.wantStart) { if (x.ready) x.start = clock.getElapsedTime() + x.delay; else x.wantStart = true; } });
+    onStation?.(i);
+  }
+  const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3(), nxt = new THREE.Vector3();
+  function walk(dt, t) {
+    const k = Y.keys, ix = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0) + Y.joy.x, iy = (k.has('f') ? 1 : 0) - (k.has('b') ? 1 : 0) + Y.joy.y;
+    // the input is relative to the camera: "forward" is the way the camera looks
+    camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.set(-fwd.z, 0, fwd.x);
+    mv.copy(fwd).multiplyScalar(iy).addScaledVector(right, ix);
+    let amount = Math.min(1, mv.length());
+    if (amount > 0.05) Y.lastInput = t;
+    else if (Y.auto) {
+      // follow the waypoints, then the last step to the station's edge
+      while (Y.auto.way?.length && Math.hypot(Y.auto.way[0][0] - Y.pos.x, Y.auto.way[0][1] - Y.pos.z) < 2.2) Y.auto.way.shift();
+      const [tx, tz] = Y.auto.way?.length ? Y.auto.way[0] : [Y.auto.x, Y.auto.z];
+      mv.set(tx - Y.pos.x, 0, tz - Y.pos.z); const d = mv.length(); amount = d > 0.6 || Y.auto.way?.length ? 1 : 0; if (!amount) Y.auto = null;
+    }
+    const run = k.has('run') || (Y.auto && Y.auto.far);
+    // a long walk to a chosen station goes at a pilgrim's run; a long run of the keys too
+    const target = amount > 0.05 ? (Y.auto?.far && amount ? 17 : run ? 13 : 6.5) * amount * (ripus ? ripus.speedMul : 1) : 0;
+    Y.speed += (target - Y.speed) * Math.min(1, dt * 6);
+    if (amount > 0.05) { mv.normalize(); const want = Math.atan2(mv.x, mv.z); let dh = want - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * Math.min(1, dt * 10); }
+    const px = Y.pos.x, pz = Y.pos.z;
+    if (Y.speed > 0.01) {
+      nxt.set(Y.pos.x + Math.sin(Y.heading) * Y.speed * dt, 0, Y.pos.z + Math.cos(Y.heading) * Y.speed * dt);
+      // walk around station cores: a step into one keeps only its sideways part, and a step straight at its
+      // centre turns aside (toward the goal), so the yatri slides round instead of stopping dead
+      for (const s of Y.spots) {
+        if (!s.r) continue;
+        const dx = nxt.x - s.x, dz = nxt.z - s.z, d = Math.hypot(dx, dz); if (d >= s.r) continue;
+        let nx = Y.pos.x - s.x, nz = Y.pos.z - s.z; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+        let sx = nxt.x - Y.pos.x, sz = nxt.z - Y.pos.z; const len = Math.hypot(sx, sz), dot = sx * nx + sz * nz;
+        if (dot < 0) { sx -= nx * dot; sz -= nz * dot; }
+        if (Math.hypot(sx, sz) < len * 0.35) { // head-on: go round on the side nearer the goal (or the way the yatri leans)
+          const gx = Y.auto ? Y.auto.x - s.x : Math.sin(Y.heading + 0.3), gz = Y.auto ? Y.auto.z - s.z : Math.cos(Y.heading + 0.3);
+          const side = (-nz * gx + nx * gz) >= 0 ? 1 : -1; sx = -nz * side * len; sz = nx * side * len;
+        }
+        nxt.x = Y.pos.x + sx; nxt.z = Y.pos.z + sz;
+        const d2 = Math.hypot(nxt.x - s.x, nxt.z - s.z); if (d2 < s.r) { nxt.x = s.x + ((nxt.x - s.x) / (d2 || 1)) * s.r; nxt.z = s.z + ((nxt.z - s.z) / (d2 || 1)) * s.r; }
+      }
+      const h = real.standHeight(nxt.x, nxt.z);
+      if (real.walkable(nxt.x, nxt.z, h)) { Y.pos.x = nxt.x; Y.pos.z = nxt.z; }
+      else { Y.speed *= 0.3; if (Y.auto) Y.auto = null; }
+    }
+    ripus?.update(dt, amount > 0.05 && !(Y.auto && Math.abs(ix) + Math.abs(iy) < 0.05)); // pulls, push-backs and the solid bodies of the enemies
+    ambience(t);
+    Y.pos.y = real.standHeight(Y.pos.x, Y.pos.z);
+    Y.y.root.position.copy(Y.pos); Y.y.root.rotation.y = Y.heading;
+    Y.y.update(dt, Y.speed / 6.5, t, ripus?.bow || 0);
+    // the camera travels with the yatri; while walking (and not being dragged) it swings gently back behind them
+    const dx = Y.pos.x - px, dz = Y.pos.z - pz, dy = Y.pos.y + 2.4 - controls.target.y;
+    camera.position.x += dx; camera.position.z += dz; camera.position.y += dy; controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z);
+    // only when heading forward (or walking to a station): swinging behind a sidestep would turn it into a circle
+    if (Y.speed > 0.5 && !Y.dragging && (iy > 0.3 || (Y.auto && amount > 0.05 && Math.abs(ix) + Math.abs(iy) < 0.05))) {
+      const off = camera.position.clone().sub(controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z), behind = Y.heading + Math.PI;
+      let da = behind - cur; da = Math.atan2(Math.sin(da), Math.cos(da));
+      const a = cur + da * Math.min(1, dt * 1.4); camera.position.x = controls.target.x + Math.sin(a) * dist; camera.position.z = controls.target.z + Math.cos(a) * dist;
+    }
+    // having arrived, the yatri turns to face the station and the camera swings round behind them, unless the
+    // visitor takes the view or walks on
+    if (Y.face != null) {
+      if (Y.dragging || Y.keys.size || Math.abs(Y.joy.x) + Math.abs(Y.joy.y) > 0.05) Y.face = null;
+      else if (Y.speed < 0.6) {
+        let dh = Y.face - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * Math.min(1, dt * 4);
+        const off = camera.position.clone().sub(controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z);
+        let da = Y.face + Math.PI - cur; da = Math.atan2(Math.sin(da), Math.cos(da));
+        const a = cur + da * Math.min(1, dt * 2.2); camera.position.x = controls.target.x + Math.sin(a) * dist; camera.position.z = controls.target.z + Math.cos(a) * dist;
+        if (Math.abs(da) < 0.01 && Math.abs(dh) < 0.01) Y.face = null;
+      }
+    }
+    camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 1.2);
+    // reaching a station opens it; walking well away from it closes it
+    let near = -1, best = 1e9;
+    Y.spots.forEach((s, i) => { const d = Math.hypot(Y.pos.x - s.x, Y.pos.z - s.z); if (d < s.open && d < best) { best = d; near = i; } });
+    // on the way to a chosen station, the ones passed by stay closed
+    if (near >= 0 && near !== current && !(Y.auto && Y.auto.i != null && near !== Y.auto.i)) arrive(near);
+    else if (near < 0 && current >= 0 && !(Y.auto && Y.auto.i === current)) { /* not while still on the way to it */ const s = Y.spots[current]; if (Math.hypot(Y.pos.x - s.x, Y.pos.z - s.z) > s.open + 5) { current = -1; stations.forEach((st) => st.label.element.classList.remove('here')); onLeave?.(); } }
+  }
 
   // ---- post-processing: a soft bloom on everything that glows ----
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.75, 0.55, 0.78); composer.addPass(bloom);
+  // in daylight only the brightest highlights (gold, lamps, the sun's glints) bloom
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), real ? 0.32 : 0.75, real ? 0.4 : 0.55, real ? 0.92 : 0.78); composer.addPass(bloom);
+  // a daylit world needs no bloom (its lamps and glows are additive sprites that glow on their own), and skipping
+  // the pass saves a fifth of the frame on a mid-range GPU
+  bloom.enabled = !real || !!real.bloom;
+  // worlds lit by jewels, lava or stars keep a bloom of their own
+  if (real?.bloom) [bloom.strength, bloom.radius, bloom.threshold] = real.bloom;
   composer.addPass(new OutputPass());
 
   function resize() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -396,7 +575,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
 
   // ---- walking: fly the camera along a gentle arc to a station ----
   const clock = new THREE.Clock();
-  let flight = null, current = -1, currentPit = -1, disposed = false;
+  let flight = null, current = -1, currentPit = -1, disposed = false, lastAim = -1, lastT = 0;
   function viewFor(i) {
     const st = stations[i], v = st.view, p = st.g.position;
     const target = new THREE.Vector3(p.x, p.y + v.look, p.z);
@@ -405,6 +584,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
     let dir = new THREE.Vector3(prev.x - p.x, 0, prev.z - p.z); if (dir.lengthSq() < 1) dir.set(0, 0, 1); dir.normalize();
     // stations off the centre line are seen from their outer side, so neighbours along the path never block the view
     if (Math.abs(p.x) > 3 && world.zigzag) dir.add(new THREE.Vector3(Math.sign(p.x) * 1.4, 0, 0.5)).normalize();
+    // a station that frames something beyond it (Meru) is seen from the far side of that thing
+    if (v.toward) dir.set(p.x - v.toward[0], 0, p.z - v.toward[1]).normalize();
     if (v.side) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), v.side);
     const narrow = container.clientWidth < 700, dist = v.dist * (narrow ? 1.45 : 1);
     const pos = target.clone().addScaledVector(dir, dist); pos.y = Math.max(pos.y + v.height, heightAt(pos.x, pos.z) + 2.5);
@@ -420,6 +601,22 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
   }
   function go(i) {
     i = Math.max(0, Math.min(stations.length - 1, i));
+    // walking freely: the yatri sets off toward the station and it opens on arrival
+    if (Y) {
+      // along the path: waypoints from where the yatri stands toward the station, ending at its edge
+      const s = Y.spots[i], from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), step = s.at >= from ? 2 : -2, way = [];
+      for (let k = from; step > 0 ? k <= s.at : k >= s.at; k += step) {
+        const [x, z] = Y.trail[k]; if (Math.hypot(x - s.x, z - s.z) < s.r + 3) break;
+        // the path runs through other stations' centres: skip points inside their cores, the walk slides round them
+        if (!Y.spots.some((o) => o.r && Math.hypot(x - o.x, z - o.z) < o.r + 1.5)) way.push([x, z]);
+      }
+      // the walk ends at the station's edge, on the side the path arrives from
+      const [lx, lz] = way.length ? way[way.length - 1] : [Y.pos.x, Y.pos.z];
+      let ax = lx - s.x, az = lz - s.z; const ad = Math.hypot(ax, az) || 1;
+      const fx = s.x + (ax / ad) * (s.r + 3), fz = s.z + (az / ad) * (s.r + 3);
+      Y.auto = { i, way, x: fx, z: fz, far: way.length > 30 }; lastAim = i;
+      return;
+    }
     current = i; currentPit = -1; pits.forEach((p) => p.group.scale.setScalar(1));
     container.classList.toggle('show-pits', stations[i].s.kind === 'narakas');
     stations.forEach((st, k) => st.label.element.classList.toggle('here', k === i));
@@ -430,6 +627,14 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
   }
   function pickPit(i) {
     const k = stations.findIndex((st) => st.s.kind === 'narakas'); if (k < 0) return;
+    // walking freely: the yatri goes to stand at the pit's edge, and its card opens at once
+    if (Y) {
+      currentPit = i; pits.forEach((p, j) => p.group.scale.setScalar(j === i ? 1.35 : 1));
+      const pg = stations[k].g.position, pit = pits[i], out = new THREE.Vector2(pit.x, pit.z).normalize();
+      Y.auto = { i: k, x: pg.x + pit.x + out.x * 3.4, z: pg.z + pit.z + out.y * 3.4, far: false }; // places passed on the way stay closed
+      if (current !== k) arrive(k);
+      onPit?.(i); return;
+    }
     if (current !== k) { current = k; container.classList.add('show-pits'); stations.forEach((st, j) => st.label.element.classList.toggle('here', j === k)); onStation?.(k); }
     currentPit = i; pits.forEach((p, j) => p.group.scale.setScalar(j === i ? 1.35 : 1));
     const pg = stations[k].g.position, pit = pits[i], wp = new THREE.Vector3(pg.x + pit.x, pg.y, pg.z + pit.z);
@@ -445,7 +650,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; down = null;
     const r = renderer.domElement.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(pickables, false)[0]; if (!h) return;
-    if (h.object.userData.pit != null) pickPit(h.object.userData.pit); else if (h.object.userData.station != null && h.object.userData.station !== current) go(h.object.userData.station);
+    if (h.object.userData.pit != null) pickPit(h.object.userData.pit); else if (!free && h.object.userData.station != null && h.object.userData.station !== current) go(h.object.userData.station);
   };
   renderer.domElement.addEventListener('pointerdown', onDown); renderer.domElement.addEventListener('pointerup', onUp);
   // the user taking the controls cancels a flight in progress
@@ -462,6 +667,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
       controls.target.lerpVectors(flight.t0, flight.t1, e);
       if (k >= 1) { const f = flight; flight = null; f.then?.(); }
     }
+    if (Y) walk(Math.min(0.05, t - lastT), t);
+    lastT = t;
     controls.update();
     for (const st of statues) {
       if (!st.ready) continue;
@@ -474,6 +681,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
       st.U.uForm.value = form; st.U.uReveal.value = rev;
       if (st.plane) st.plane.material.opacity = rev * rev * (3 - 2 * rev);
     }
+    real?.update(time.value);
     for (const [o, sp] of spinners) o.rotation.y = t * sp;
     floaters.forEach(([o, y], i) => { o.position.y = y + Math.sin(t * 0.8 + i * 1.7) * 0.5; });
     // only nearby stations are named, so distant labels never pile up
@@ -481,19 +689,39 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady } =
     pits.forEach((p, i) => { p.disk.rotation.z = t * (0.4 + (i % 3) * 0.15); p.glow.material.opacity = 0.55 + 0.25 * Math.sin(t * 1.7 + i); });
     composer.render(); labels.render(scene, camera);
     if (first) { first = false; onReady?.(); }
+    adapt(t);
   });
 
+  // ---- adaptive resolution: a world that cannot keep up renders fewer pixels, never below the screen's own size ----
+  let probe = null;
+  function adapt(t) {
+    if (!probe) { probe = { from: t + 2.5, frames: 0 }; return; } // let the first flight and shader compilation settle
+    if (t < probe.from) return;
+    probe.frames++;
+    if (t - probe.from < 2) return;
+    const fps = probe.frames / (t - probe.from), pr = renderer.getPixelRatio();
+    if (fps < 45 && pr > 1) {
+      const next = Math.max(1, pr - (fps < 30 ? 0.5 : 0.25));
+      renderer.setPixelRatio(next); composer.setPixelRatio(next); PR.value = next; resize();
+      probe = { from: t + 1, frames: 0 }; // measure again at the new size
+    } else probe.done = true;
+    if (probe.done) adapt = () => {};
+  }
+
   // ---- keyboard: arrows walk the path ----
-  const onKey = (e) => { if (/input|textarea|select/i.test(document.activeElement?.tagName)) return;
+  const onKey = (e) => { if (Y || /input|textarea|select/i.test(document.activeElement?.tagName)) return; // walking freely, the arrows steer the yatri
     if (e.key === 'ArrowRight') { e.preventDefault(); go(current + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(current - 1); } };
   addEventListener('keydown', onKey);
 
   return {
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
+    // walking freely: the station last reached or set out for, so "walk on" continues from there
+    free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null,
     go, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
-      disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey);
+      disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); sound?.dispose(); Y?.y.dispose();
+      removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey);
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);
       disposables.forEach((x) => x.dispose?.()); composer.dispose?.(); bloom.dispose?.();

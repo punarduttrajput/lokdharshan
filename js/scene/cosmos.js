@@ -456,7 +456,43 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
     }
     controls.update(); composer.render(); labels.render(scene, camera);
     labels.domElement.classList.toggle('far', camera.position.distanceTo(controls.target) > 70);
+    if (++frameN % 6 === 0) declutter();
   });
+
+  // Labels that would overlap one another, the page's own panels or the screen edge fade out.
+  // The focused world keeps its label first, then the lokas, then minor labels.
+  let frameN = 0;
+  // the fourteen lokas claim their places first (top to bottom, so the stack keeps its order), then the other realms
+  const LOKA_IDS = new Set(LOKAS.map((l) => l.id));
+  const rank = (el) => (el.classList.contains('hot') ? 0 : el.classList.contains('other-eggs') ? 4 : el.classList.contains('minor') ? 3 : LOKA_IDS.has(el.dataset.id) ? 1 : 2);
+  const top = (el) => el.getBoundingClientRect().top - (parseFloat(el.style.marginTop) || 0);
+  function declutter() {
+    const box = container.getBoundingClientRect();
+    const placed = [...document.querySelectorAll('.cosmos-ui .intro h1, .cosmos-ui .intro p, .cosmos-ui .ladder, .cosmos-ui .zoom-ctl, .cosmos-ui .focus-card.show, .cosmos-ui .yatra-welcome')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    const els = [...labels.domElement.querySelectorAll('.cosmos-label')].filter((el) => el.style.display !== 'none' && !el.closest('.far .minor'));
+    els.sort((a, b) => rank(a) - rank(b) || top(a) - top(b));
+    const free = (r, [dx, dy]) => {
+      const l = r.left + dx, rt = r.right + dx, t = r.top + dy, b = r.bottom + dy;
+      if (l < box.left + 4 || rt > box.right - 4 || t < box.top + 4 || b > box.bottom - 4) return false;
+      return !placed.some((p) => l < p.right + 3 && rt > p.left - 3 && t < p.bottom + 2 && b > p.top - 2);
+    };
+    for (const el of els) {
+      // measure where the label sits unshifted, then nudge it up or down to the nearest free row before giving up
+      const was = parseFloat(el.style.marginTop) || 0, wasX = parseFloat(el.style.marginLeft) || 0, r0 = el.getBoundingClientRect(); if (!r0.width) continue;
+      // a label that would run off the side of a narrow screen slides back inside it first
+      const L0 = r0.left - wasX, R0 = r0.right - wasX, dx = R0 > box.right - 6 ? box.right - 6 - R0 : L0 < box.left + 6 ? box.left + 6 - L0 : 0;
+      const r = { left: L0 + dx, right: R0 + dx, top: r0.top - was, bottom: r0.bottom - was };
+      // a loka only moves down (the one above has already claimed its row), so the stack never reorders;
+      // when its own side is full it may cross to the other side of the axis, on the same row
+      const h = r0.height + 3, w = r0.width + 10;
+      const steps = LOKA_IDS.has(el.dataset.id) ? [[0, 0], [0, h / 2], [-w, 0], [-w, h / 2], [0, h], [-w, h]] : [[0, 0], [0, -h], [0, h], [0, -2 * h], [0, 2 * h]];
+      const s = steps.find((d) => free(r, d));
+      el.classList.toggle('clash', !s);
+      el.style.marginLeft = dx + (s?.[0] || 0) ? dx + (s?.[0] || 0) + 'px' : '';
+      el.style.marginTop = s?.[1] ? s[1] + 'px' : '';
+      if (s) placed.push({ left: r.left + s[0], right: r.right + s[0], top: r.top + s[1], bottom: r.bottom + s[1] });
+    }
+  }
 
   return {
     focus, reset, zoom: (k) => zoom(k),
