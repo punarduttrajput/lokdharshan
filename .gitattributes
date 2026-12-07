@@ -1,0 +1,2 @@
+# Radiance HDR lighting files are binary: never convert their line endings
+*.hdr binary
