@@ -19,6 +19,7 @@ import { startTutorial, tutorialDone } from './game/tutorial.js';
 import { soundOn } from './scene/sound.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
 import { t, applyLang, lang, speechLang, voiceFor } from './i18n/index.js';
+import { titleCard } from './views/titleCard.js';
 
 const view = document.getElementById('view');
 const cosmosEl = document.getElementById('cosmos');
@@ -212,6 +213,8 @@ function render() {
     document.body.classList.remove('title-on');
     setTimeout(() => ts?.remove(), 500);
     document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === 'cosmos'));
+    // the same title card as the Lila journeys: the Brahmanda is the first of the diagram scenes
+    titleCard(document.body, { kicker: t('Explore'), title: t('Brahmanda'), sa: 'ब्रह्माण्ड', line: t('The cosmic egg of the Puranas: fourteen worlds strung on the axis of Meru.'), hold: 2800 });
   } });
   trackVisit(a, b);
   yatra.decorate(view);

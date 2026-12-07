@@ -212,5 +212,7 @@ export default {
   'Brahmanda': 'ब्रह्माण्ड', 'Lokas': 'लोक', 'Grahas': 'ग्रह', 'Devatas': 'देवता', 'Bhu-mandala': 'भू-मण्डल', 'Kala': 'काल', 'Yatra': 'यात्रा', 'About': 'परिचय',
   'Search': 'खोजें',
   'Search lokas, grahas, devatas, places…': 'लोक, ग्रह, देवता, स्थान खोजें…',
+  'Explore': 'दर्शन करें',
+  'The cosmic egg of the Puranas: fourteen worlds strung on the axis of Meru.': 'पुराणों का ब्रह्माण्ड: मेरु की धुरी पर पिरोए चौदह लोक।',
   'The fourteen lokas': 'चौदह लोक', 'Cosmic time': 'ब्रह्माण्डीय काल', 'Not found': 'नहीं मिला',
 };

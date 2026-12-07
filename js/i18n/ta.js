@@ -214,5 +214,7 @@ export default {
   'Brahmanda': 'பிரம்மாண்டம்', 'Lokas': 'லோகங்கள்', 'Grahas': 'கிரகங்கள்', 'Devatas': 'தேவர்கள்', 'Bhu-mandala': 'பூ-மண்டலம்', 'Kala': 'காலம்', 'Yatra': 'யாத்திரை', 'About': 'அறிமுகம்',
   'Search': 'தேடு',
   'Search lokas, grahas, devatas, places…': 'லோகங்கள், கிரகங்கள், தேவர்கள், இடங்களைத் தேடுங்கள்…',
+  'Explore': 'ஆராயுங்கள்',
+  'The cosmic egg of the Puranas: fourteen worlds strung on the axis of Meru.': 'புராணங்களின் அண்ட முட்டை: மேருவின் அச்சில் கோர்க்கப்பட்ட பதினான்கு உலகங்கள்.',
   'The fourteen lokas': 'பதினான்கு லோகங்கள்', 'Cosmic time': 'அண்டக் காலம்', 'Not found': 'கிடைக்கவில்லை',
 };

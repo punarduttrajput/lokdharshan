@@ -2,6 +2,7 @@
 // js/scene/lila.js and load (with Three.js) only when a game is opened.
 import { esc } from '../views/pages.js';
 import * as yatra from './yatra.js';
+import { titleCard } from '../views/titleCard.js';
 
 const PUNYA = 15;
 export const GAMES = [
@@ -79,5 +80,6 @@ function play(id, back) {
     if (open !== me) return;
     me.game = m[id]($('.lila-stage'), hud);
     $('.lh-loading').classList.add('done');
+    titleCard(el, { kicker: 'Lila', title: G.title, sa: G.sa, line: G.line });
   }).catch((err) => { console.error(err); $('.lh-loading').innerHTML = 'This needs a WebGL browser and an internet connection to load Three.js.'; });
 }

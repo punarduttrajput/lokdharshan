@@ -12,8 +12,11 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { LOKAS } from '../data/lokas.js';
 import { MERU, VARSHAS } from '../data/bhumandala.js';
+import { gfxLite, gfxLow } from './gfx.js';
 
 const TAU = Math.PI * 2;
+// the line work shared by the diagram scenes (Dhruva, the Brahmanda): one gold, bright and dim
+const LINE = '#ffd98a', LINE_DIM = '#c9a25a';
 const C = (h) => new THREE.Color(h);
 function glowTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -62,6 +65,60 @@ function stage(container, { fov = 50, bloom = 0.9, threshold = 0.2 } = {}) {
     },
   };
 }
+// a flame or lamp that still shows in daylight: drawn over the scene's light, not added to it (an additive glow
+// vanishes against a sunlit ground), and untouched by the tone mapping
+const daySprite = (tex, color, size, opacity = 1) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: C(color), transparent: true, opacity, depthWrite: false, toneMapped: false }));
+  s.scale.setScalar(size); return s;
+};
+// a photographed sky (img/sky/<name>.webp to be seen, <name>_env.hdr to light): the same pair the walks use.
+// Until both arrive, and if they never do, the plain background colour stands in.
+function photoSky(S, name) {
+  let gone = false; S.cleanup(() => { gone = true; });
+  Promise.all([
+    new THREE.TextureLoader().loadAsync(`img/sky/${name}.webp`),
+    import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync(`img/sky/${name}_env.hdr`)),
+  ]).then(([tex, hdr]) => {
+    if (gone) { tex.dispose(); hdr.dispose(); return; }
+    tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; S.cleanup(() => tex.dispose());
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { map: { value: tex } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',
+      fragmentShader: `uniform sampler2D map; varying vec3 vD;
+        void main(){ vec3 d = normalize(vD); gl_FragColor = texture2D(map, vec2(atan(d.z, d.x) * .1591549 + .5, asin(clamp(d.y, -1., 1.)) * .3183099 + .5)); gl_FragColor.rgb *= 4.;
+        #include <colorspace_fragment>
+        }` }));
+    dome.renderOrder = -1; S.scene.add(dome);
+    const pm = new THREE.PMREMGenerator(S.renderer), env = pm.fromEquirectangular(hdr); pm.dispose(); hdr.dispose();
+    S.scene.environment = env.texture; S.cleanup(() => env.dispose());
+  }).catch((err) => console.warn('The photographed sky did not load; the plain one stays.', err));
+}
+// the walks' own models (models/*.glb), instanced: each part of each model becomes one InstancedMesh.
+// `beds`: [{ names, pts: [[x, z, scale, turn, height?]] }]. Resolves when planted; if the models cannot be fetched, nothing.
+function plant(S, beds) {
+  let gone = false; S.cleanup(() => { gone = true; });
+  const names = [...new Set(beds.flatMap((b) => b.names))];
+  return import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => { const L = new GLTFLoader(); return Promise.all(names.map((n) => L.loadAsync(`models/${n}.glb`).then((g) => [n, g]))); })
+    .then((loaded) => {
+      if (gone) return false;
+      const by = Object.fromEntries(loaded), put = Object.fromEntries(names.map((n) => [n, []]));
+      beds.forEach((b) => b.pts.forEach((p, k) => put[b.names[k % b.names.length]].push(p)));
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      for (const n of names) {
+        const pts = put[n]; if (!pts.length) continue;
+        by[n].scene.updateMatrixWorld(true);
+        by[n].scene.traverse((o) => {
+          if (!o.isMesh) return;
+          const m = o.material; if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.side = THREE.DoubleSide; } m.roughness = 0.88; m.metalness = 0;
+          const im = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), m, pts.length);
+          pts.forEach(([x, z, s, ry, y = 0], i) => im.setMatrixAt(i, m4.compose(v.set(x, y, z), q.setFromAxisAngle(up, ry), sc.setScalar(s))));
+          im.castShadow = true; im.receiveShadow = true; S.scene.add(im);
+        });
+        by[n].scene.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+      }
+      return true;
+    }).catch((err) => { console.warn('The tree models did not load; the simple trees stay.', err); return false; });
+}
+
 // a tap is a press and release without dragging
 function onTap(S, fn) {
   let down = null;
@@ -74,29 +131,39 @@ function onTap(S, fn) {
 // p = (cos θ, 0, sin θ), increasing θ puts the centre on the walker's right.
 // =====================================================================================================
 export function meru(container, hud) {
-  const S = stage(container, { fov: 55, bloom: 0.75 }), { scene, camera, tex } = S;
-  scene.background = C('#04071a'); scene.fog = new THREE.FogExp2(C('#0b1433'), 0.0105);
-  scene.add(new THREE.HemisphereLight(C('#9fb4ff'), C('#203414'), 1.15));
-  const sun = new THREE.DirectionalLight(C('#ffe7b0'), 1.5); sun.position.set(40, 60, 25); scene.add(sun);
-  scene.add(starField(1400, 900, 1.6, tex, (d) => d.y > -0.05));
+  // the one Lila journey set on the ground, so it is drawn like the walks: Bhurloka's photographed sky and its
+  // light, the photographed ground, the walks' tree models and real shadows (Phase 4: one look across the scenes)
+  const S = stage(container, { fov: 55, bloom: 0.3, threshold: 0.9 }), { scene, camera, tex, renderer } = S;
+  const lite = gfxLite(), shadows = !gfxLow();
+  renderer.toneMappingExposure = 0.62;
+  scene.background = C('#c9bba0'); scene.fog = new THREE.FogExp2(C('#c9bba0'), 0.0042);
+  // late light: the sun 8° up, where it stands in the photographed sky (the same as Bhurloka's walk)
+  const e8 = THREE.MathUtils.degToRad(8), sunDir = new THREE.Vector3(Math.sin(-1.52) * Math.cos(e8), Math.sin(e8), -Math.cos(-1.52) * Math.cos(e8)).setY(0.2).normalize();
+  scene.add(new THREE.HemisphereLight(C('#b9cdf0'), C('#4c5a2c'), 0.7));
+  const sun = new THREE.DirectionalLight(C('#ffd8a6'), 2.9); sun.position.copy(sunDir).multiplyScalar(160); scene.add(sun);
+  if (shadows) {
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
+    Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 20, far: 360 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+  }
+  photoSky(S, 'bhur');
 
   // the same photographed ground the walks use (img/terrain, CC0), so this journey looks of a piece with them
   const loader = new THREE.TextureLoader();
   const tiled = (name, rx, ry = rx, srgb = false) => { const t = loader.load(`img/terrain/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; S.cleanup(() => t.dispose()); return t; };
   // the land of Ilavrita around the mountain
-  const land = new THREE.Mesh(new THREE.CircleGeometry(160, 72), new THREE.MeshStandardMaterial({ color: C('#6f8a5c'), map: tiled('grass_diff', 70, 70, true), normalMap: tiled('grass_nor', 70), roughness: 1 }));
-  land.rotation.x = -Math.PI / 2; scene.add(land);
-  const ilavrita = new THREE.Mesh(new THREE.CircleGeometry(34, 72), new THREE.MeshStandardMaterial({ color: C('#a6c487'), map: tiled('grass_diff', 16, 16, true), normalMap: tiled('grass_nor', 16), roughness: 1 }));
-  ilavrita.rotation.x = -Math.PI / 2; ilavrita.position.y = 0.02; scene.add(ilavrita);
+  const land = new THREE.Mesh(new THREE.CircleGeometry(900, 96), new THREE.MeshStandardMaterial({ color: C('#7d9460'), map: tiled('grass_diff', 360, 360, true), normalMap: tiled('grass_nor', 360), roughness: 1 }));
+  land.rotation.x = -Math.PI / 2; land.receiveShadow = true; scene.add(land);
+  const ilavrita = new THREE.Mesh(new THREE.CircleGeometry(34, 72), new THREE.MeshStandardMaterial({ color: C('#a9bf86'), map: tiled('grass_diff', 16, 16, true), normalMap: tiled('grass_nor', 16), roughness: 1 }));
+  ilavrita.rotation.x = -Math.PI / 2; ilavrita.position.y = 0.02; ilavrita.receiveShadow = true; scene.add(ilavrita);
 
-  // Meru: golden, wider at the summit (32,000 yojanas) than at the foot (16,000), in stepped tiers
-  // no environment map to reflect, so a mostly diffuse gold with its own glow reads better than a metal; a carved
-  // stone grain keeps it from looking like plastic
-  const gold = new THREE.MeshStandardMaterial({ color: C('#f2c25a'), metalness: 0.25, roughness: 0.5, emissive: C('#a8640e'), emissiveIntensity: 0.5, normalMap: tiled('rock_nor', 4, 1), normalScale: new THREE.Vector2(0.6, 0.6) });
+  // Meru: golden, wider at the summit (32,000 yojanas) than at the foot (16,000), in stepped tiers. Now that a
+  // photographed sky lights it, a true metal: it mirrors the evening, with a carved stone grain
+  const gold = new THREE.MeshStandardMaterial({ color: C('#f2b23c'), metalness: 0.9, roughness: 0.26, emissive: C('#7a4206'), emissiveIntensity: 0.32, normalMap: tiled('rock_nor', 4, 1), normalScale: new THREE.Vector2(0.6, 0.6) });
   const TIERS = 7, H = 26;
   for (let i = 0; i < TIERS; i++) {
     const r0 = 4 + i * 0.62, r1 = 4 + (i + 1) * 0.62, h = H / TIERS;
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h * 0.92, 40), gold); m.position.y = h * i + h / 2; scene.add(m);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h * 0.92, 40), gold); m.position.y = h * i + h / 2; m.castShadow = m.receiveShadow = true; scene.add(m);
   }
   const summit = sprite(tex, '#fff1c4', 16, 0.9); summit.position.y = H + 1.5; scene.add(summit);
   const brahmapuri = S.label('Brahmapuri <small>ब्रह्मपुरी</small>', 'minor'); brahmapuri.position.set(0, H + 4, 0); scene.add(brahmapuri);
@@ -114,34 +181,53 @@ export function meru(container, hud) {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 2.4, 8), bark); trunk.position.y = 0.8; g.add(trunk);
     [[0, 2.6, 0, 1.5], [1.1, 2.2, 0.4, 1.05], [-1, 2.3, -0.3, 1.1], [0.3, 2.1, -1.1, 1], [-0.4, 2.2, 1.1, 1], [0.1, 3.4, 0.1, 1]].forEach(([px, py, pz, r]) => {
       const c = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leaf); c.position.set(px, py, pz); c.scale.y = 0.8; g.add(c); });
-    scene.add(g); return g;
+    g.traverse((o) => { o.castShadow = true; }); scene.add(g); return g;
   };
-  const river = new THREE.MeshBasicMaterial({ color: C('#7fc4ff'), transparent: true, opacity: 0.55, depthWrite: false });
+  // rivers that mirror the evening sky, as the walks' water does
+  const river = new THREE.MeshStandardMaterial({ color: C('#2c5866'), metalness: 0.3, roughness: 0.06, transparent: true, opacity: 0.92 });
   const buttresses = MERU.buttresses.map((b) => {
     const a = DIRS[b.dir], x = Math.cos(a), z = Math.sin(a);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(4, 9, 7), hill); cone.position.set(x * 9.5, 4.5, z * 9.5); scene.add(cone);
-    greatTree(x * 9.5, z * 9.5);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(4, 9, 7), hill); cone.position.set(x * 9.5, 4.5, z * 9.5); cone.castShadow = cone.receiveShadow = true; scene.add(cone);
+    const tree = greatTree(x * 9.5, z * 9.5);
     const lab = S.label(`${b.name} <small>${b.dir}</small>`, 'minor'); lab.position.set(x * 9.5, 14.2, z * 9.5); scene.add(lab);
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(70, 1.4), river); strip.rotation.x = -Math.PI / 2; strip.rotation.z = -a; strip.position.set(x * 46, 0.05, z * 46); scene.add(strip);
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(300, 2.4), river); strip.rotation.x = -Math.PI / 2; strip.rotation.z = -a; strip.position.set(x * 161, 0.05, z * 161); strip.receiveShadow = true; scene.add(strip);
     const rv = MERU.rivers.find((r) => r.toLowerCase().includes(b.dir.toLowerCase())) || '';
-    return { ...b, a, lab, river: rv.replace(/\s*\(.*\)$/, ''), riverNote: rv, varsha: VARSHAS.find((v) => v.id === VARSHA[b.dir]) };
+    return { ...b, a, lab, tree3d: tree, river: rv.replace(/\s*\(.*\)$/, ''), riverNote: rv, varsha: VARSHAS.find((v) => v.id === VARSHA[b.dir]) };
   });
+
+  // woods beyond the circuit, as on the walks, kept clear of the rivers and of the camera's road; flowers and bushes
+  // along the outer edge of the path; and on each buttress its great tree, now a real tree (SB 5.16.12-13)
+  {
+    let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const clearOfRivers = (x, z, w) => buttresses.every((b) => Math.abs(-Math.sin(b.a) * x + Math.cos(b.a) * z) > w || Math.cos(b.a) * x + Math.sin(b.a) * z < 0);
+    const ring = (n, r0, r1, w) => { const out = []; for (let k = 0; k < n * 4 && out.length < n; k++) { const a = rnd() * TAU, r = r0 + Math.sqrt(rnd()) * (r1 - r0), x = Math.cos(a) * r, z = Math.sin(a) * r; if (clearOfRivers(x, z, w)) out.push([x, z, 0, rnd() * TAU]); } return out; };
+    const woods = ring(lite ? 140 : 320, 60, 260, 9).map((p) => (p[2] = 1.1 + rnd() * 0.8, p));
+    const pines = ring(lite ? 40 : 90, 150, 320, 9).map((p) => (p[2] = 1.3 + rnd() * 0.7, p));
+    const edge = ring(lite ? 50 : 110, 24.2, 33, 3) /* just outside the path (R = 22) */.map((p) => (p[2] = 0.45 + rnd() * 0.4, p));
+    const bushes = ring(lite ? 16 : 34, 27, 33, 3).map((p) => (p[2] = 0.7 + rnd() * 0.4, p));
+    const great = buttresses.map((b) => [Math.cos(b.a) * 9.5, Math.sin(b.a) * 9.5, 1.05, b.a, 8.6]);
+    plant(S, [{ names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: woods }, { names: ['pine1', 'pine2'], pts: pines }, { names: ['flowers', 'plant_big'], pts: edge }, { names: ['bush'], pts: bushes }, { names: ['tree1'], pts: great }])
+      .then((ok) => { if (ok) buttresses.forEach((b) => { b.tree3d.visible = false; }); });
+  }
 
   // the path of the circuit and its eight lamps
   const R = 22;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(R - 0.7, R + 0.7, 160), new THREE.MeshBasicMaterial({ color: C('#ffe7a8'), transparent: true, opacity: 0.28, depthWrite: false }));
+  // a trodden earth path, as on the walks, edged with a thin line of gold
+  const ring = new THREE.Mesh(new THREE.RingGeometry(R - 1.1, R + 1.1, 160), new THREE.MeshStandardMaterial({ color: C('#b59a76'), map: tiled('ground_diff', 18, 18, true), normalMap: tiled('ground_nor', 18), roughness: 1 }));
+  ring.receiveShadow = true;
+  for (const r of [R - 1.15, R + 1.15]) { const pts = []; for (let k = 0; k <= 200; k++) { const a = (k / 200) * TAU; pts.push(new THREE.Vector3(Math.cos(a) * r, 0.1, Math.sin(a) * r)); } scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: C(LINE), transparent: true, opacity: 0.55 }))); }
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; scene.add(ring);
   const stone = new THREE.MeshStandardMaterial({ color: C('#6b5a44'), roughness: 0.8 });
   const lamps = Array.from({ length: 8 }, (_, k) => {
     const a = (k / 8) * TAU, base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 0.8, 12), stone);
-    base.position.set(Math.cos(a) * (R + 2.8), 0.4, Math.sin(a) * (R + 2.8)); scene.add(base);
-    const flame = sprite(tex, '#ffb347', 1.2, 0.15); flame.position.set(base.position.x, 1.4, base.position.z); scene.add(flame);
+    base.position.set(Math.cos(a) * (R + 2.8), 0.4, Math.sin(a) * (R + 2.8)); base.castShadow = true; scene.add(base);
+    const flame = daySprite(tex, '#ffb347', 1.2, 0.15); flame.position.set(base.position.x, 1.4, base.position.z); scene.add(flame);
     return { a, flame };
   });
 
   // the walker: a lamp carried around the mountain
   const walker = new THREE.Group(); scene.add(walker);
-  const orb = sprite(tex, '#ffd98a', 2.4, 0.85); orb.position.y = 1.7; walker.add(orb);
+  const orb = daySprite(tex, '#ffd98a', 2.4, 0.95); orb.position.y = 1.7; walker.add(orb);
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), new THREE.MeshBasicMaterial({ color: C('#fff3cf') })); core.position.y = 1.7; walker.add(core);
   const light = new THREE.PointLight(C('#ffcf7a'), 18, 16, 1.6); light.position.y = 2.4; walker.add(light);
 
@@ -235,7 +321,7 @@ export function dhruva(container, hud) {
   const sageNames = ['Marichi', 'Vasishtha', 'Angiras', 'Atri', 'Pulastya', 'Pulaha', 'Kratu'];
   const sageSprites = SAGES.map((d, i) => { const s = sprite(tex, '#e9f0ff', 9); s.position.copy(d).multiplyScalar(410); wheel.add(s);
     const l = S.label(sageNames[i], 'minor faint'); l.position.copy(s.position); wheel.add(l); return { s, l }; });
-  const sageLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(SAGES.map((d) => d.clone().multiplyScalar(410))), new THREE.LineBasicMaterial({ color: C('#9fb4ff'), transparent: true, opacity: 0.12 }));
+  const sageLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(SAGES.map((d) => d.clone().multiplyScalar(410))), new THREE.LineBasicMaterial({ color: C(LINE), transparent: true, opacity: 0.12 }));
   wheel.add(sageLine);
   // Dhruva: no brighter than the sages, so it is found by its stillness
   const star = sprite(tex, '#dfe9ff', 9); star.position.copy(P).multiplyScalar(410); scene.add(star);
@@ -248,6 +334,10 @@ export function dhruva(container, hud) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: C('#05070c'), side: THREE.DoubleSide })); })();
   scene.add(hills);
+  // the diagram's gold line along the crest of the hills, and the four quarters marked on it
+  const crest = []; for (let i = 0; i <= 256; i++) { const a = (i / 256) * TAU, h = 0.05 + 0.03 * Math.sin(a * 3) + 0.02 * Math.sin(a * 7.3 + 1) + 0.012 * Math.sin(a * 17 + 2); crest.push(new THREE.Vector3(Math.cos(a) * 299, h * 300 + 0.4, Math.sin(a) * 299)); }
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(crest), new THREE.LineBasicMaterial({ color: C(LINE), transparent: true, opacity: 0.38 })));
+  [['N', -Math.PI / 2], ['E', 0], ['S', Math.PI / 2], ['W', Math.PI]].forEach(([n, a]) => { const l = S.label(n, 'minor gold'); l.position.set(Math.cos(a) * 290, 38, Math.sin(a) * 290); scene.add(l); });
 
   // look around by dragging (or with the arrow keys); the view starts facing south, away from the pole
   camera.rotation.order = 'YXZ';
@@ -327,9 +417,13 @@ export function brahmanda(container, hud) {
     fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1. - abs(dot(vN, vV)), 2.6); gl_FragColor = vec4(vec3(1., .78, .35) * f * .6, f * .6); }' }));
   egg.scale.set(1, 1.45, 1); scene.add(egg);
   const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 50, 12), new THREE.MeshBasicMaterial({ color: C('#ffd98a') })); scene.add(axis);
+  // the diagram's line work: the egg's equator and meridians drawn in gold, as on the Brahmanda
+  const ell = (rx, ry, rot) => { const pts = []; for (let k = 0; k <= 160; k++) { const a = (k / 160) * TAU; pts.push(new THREE.Vector3(Math.cos(a) * rx, Math.sin(a) * ry, 0)); }
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: C(LINE), transparent: true, opacity: 0.32 })); l.rotation.copy(rot); scene.add(l); };
+  ell(18.3, 18.3 * 1.45, new THREE.Euler(0, 0, 0)); ell(18.3, 18.3 * 1.45, new THREE.Euler(0, Math.PI / 2, 0)); ell(18.3, 18.3, new THREE.Euler(Math.PI / 2, 0, 0));
 
   const yOf = (i) => (6 - i) * 3.1, rOf = (i) => 6.6 - Math.abs(i - 6) * 0.38;
-  const slots = LOKAS.map((L, i) => { const g = new THREE.Mesh(new THREE.TorusGeometry(rOf(i), 0.07, 8, 96), new THREE.MeshBasicMaterial({ color: C('#9fb4ff'), transparent: true, opacity: 0.14, depthWrite: false }));
+  const slots = LOKAS.map((L, i) => { const g = new THREE.Mesh(new THREE.TorusGeometry(rOf(i), 0.07, 8, 96), new THREE.MeshBasicMaterial({ color: C(LINE_DIM), transparent: true, opacity: 0.22, depthWrite: false }));
     g.rotation.x = Math.PI / 2; g.position.y = yOf(i); scene.add(g); return g; });
 
   const loose = new THREE.Group(); scene.add(loose);
@@ -377,7 +471,7 @@ export function brahmanda(container, hud) {
   S.frame((dt, t) => {
     controls.update();
     const target = step < ORDER.length ? LOKAS.findIndex((l) => l.id === ORDER[step]) : -1;
-    slots.forEach((s, i) => { if (s.material.opacity === 0 && discs[i].placed) return; const on = i === target; s.material.color.set(on ? '#ffd27a' : '#9fb4ff'); s.material.opacity = on ? 0.55 + Math.sin(t * 4) * 0.3 : 0.14; });
+    slots.forEach((s, i) => { if (s.material.opacity === 0 && discs[i].placed) return; const on = i === target; s.material.color.set(on ? '#ffd27a' : LINE_DIM); s.material.opacity = on ? 0.55 + Math.sin(t * 4) * 0.3 : 0.22; });
     for (const d of discs) {
       if (!d.placed) { d.orbit += dt * 0.035; orbit(d); d.holder.position.y += Math.sin(t * 0.8 + d.holder.userData.bob) * dt * 0.6; d.holder.rotation.y += dt * 0.2; }
       if (d.shake > 0) { d.shake = Math.max(0, d.shake - dt * 2.5); d.mesh.position.x = Math.sin(t * 50) * 0.5 * d.shake; }

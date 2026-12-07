@@ -141,7 +141,18 @@ Translations need a native speaker's review before they ship. Machine translatio
 
 ---
 
-## Phase 4: art consistency (larger, optional)
+## Phase 4: art consistency. **Done**
+
+The recommendation below was followed: (b) for the diagram scenes, and (a) for Meru's circuit only.
+- **One family for the diagram scenes** (Dhruva darshan, Build the Brahmanda, and the Brahmanda itself): a shared
+  title card (`js/views/titleCard.js`) opens each one, with gold rules, the display face, the Devanagari name and one
+  line. The scene's labels step back while it shows. The line work is one gold (`LINE` / `LINE_DIM` in
+  `js/scene/lila.js`) where it was a mix of blue and white. Dhruva has a gold horizon with the four quarters, and
+  the Brahmanda game draws the egg's equator and meridians.
+- **Meru pradakshina is now drawn like the walks:** Bhurloka's photographed evening sky and its HDR light, real
+  shadows, the walks' tree, pine, bush and flower models (instanced) beyond the circuit and on the four buttresses,
+  a trodden earth path edged in gold, rivers that mirror the sky, and Meru as true reflecting gold. On Low graphics
+  it has fewer plants and no shadows. If the sky or models cannot load, the plain colour and the simple trees stay.
 
 ### 7. One look across every 3D scene
 The walks are now photographic (textured terrain, real tree models, photographed skies). Lila's Meru was moved toward
