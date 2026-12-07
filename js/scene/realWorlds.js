@@ -1,5 +1,6 @@
 // Naturalistic worlds for the loka yatra (js/scene/lokaWorld.js uses this for every world whose theme has `real`).
-// Nothing is downloaded: sky, terrain, water, plants, rock and architecture are all made here, in five kinds:
+// Terrain shape, water and architecture are made here; photographed skies (img/sky), photographed ground
+// (img/terrain) and modelled plants and rocks (models/) are laid over them where they arrive. Five kinds:
 //   earth   Bhurloka: a golden-hour valley, the Alakananda flowing from Meru (SB 5.17), trees, Meru on the horizon
 //   heaven  the higher worlds: a sea of cloud under each world's own sky, a marble causeway, cloud banks,
 //           golden trees (Svarloka's Nandana garden in bloom); Dhruvaloka under the stars
@@ -68,16 +69,16 @@ function lump(r, seed, squash = 0.85, rough = 0.5, detailLevel = 1) {
   return plain(g);
 }
 
-// per-world skies and colours
+// per-world skies and colours (el is the sun's height in each world's photographed sky, img/sky/<id>.webp)
 const HEAVEN = {
-  satya: { el: 9, az: -1.15, turb: 3, ray: 0.9, exp: 0.55, fog: '#efdcb4', cloud: '#fff5e0', tree: '#f2c45a', trees: 60 },
+  satya: { el: 19, az: -1.15, turb: 3, ray: 0.9, exp: 0.55, fog: '#efdcb4', cloud: '#fff5e0', tree: '#f2c45a', trees: 60 },
   tapa: { el: 4, az: 1.2, turb: 9, ray: 2.6, exp: 0.6, fog: '#f0b78c', cloud: '#ffe2c8', tree: '#ff8a3a', trees: 40 },
-  jana: { el: 3, az: -1.3, turb: 4, ray: 3.2, exp: 0.66, fog: '#cdb8dc', cloud: '#f3e6ff', tree: '#c9a2ef', trees: 50 },
+  jana: { el: 12, az: -1.3, turb: 4, ray: 3.2, exp: 0.66, fog: '#cdb8dc', cloud: '#f3e6ff', tree: '#c9a2ef', trees: 50 },
   mahar: { el: 7, az: 1.35, turb: 2, ray: 1.4, exp: 0.56, fog: '#c2e2e8', cloud: '#eefbff', tree: '#8fd6de', trees: 50 },
-  svar: { el: 30, az: -0.9, turb: 2.2, ray: 1, exp: 0.5, fog: '#d6e6f5', cloud: '#ffffff', tree: '#f4a9c4', trees: 300 },
-  bhuvar: { el: 18, az: 1, turb: 3, ray: 1.7, exp: 0.52, fog: '#c9dcf1', cloud: '#f4f8ff', tree: null, trees: 0 },
+  svar: { el: 48, az: -0.9, turb: 2.2, ray: 1, exp: 0.5, fog: '#d6e6f5', cloud: '#ffffff', tree: '#f4a9c4', trees: 300 },
+  bhuvar: { el: 38, az: 1, turb: 3, ray: 1.7, exp: 0.52, fog: '#c9dcf1', cloud: '#f4f8ff', tree: null, trees: 0 },
   dhruvaloka: { el: -8, az: 0.4, turb: 1, ray: 0.4, exp: 0.95, fog: '#101a3a', cloud: '#8fa6d8', tree: '#9fb8ff', trees: 24, night: true },
-  vaikuntha: { el: 34, az: 0.35, turb: 1.2, ray: 0.6, exp: 0.5, fog: '#dbe8ff', cloud: '#ffffff', tree: '#86b6ff', trees: 120 },
+  vaikuntha: { el: 43, az: 0.35, turb: 1.2, ray: 0.6, exp: 0.5, fog: '#dbe8ff', cloud: '#ffffff', tree: '#86b6ff', trees: 120 },
 };
 
 export function createReal(ctx) {
@@ -184,7 +185,7 @@ export function createReal(ctx) {
           float cl = n(vD.xz / (abs(y) + .3) * 3. + uTime * .02) * .6 + n(vD.xz / (abs(y) + .3) * 7.) * .4;
           c = mix(c, uH * 1.3, smoothstep(.55, .9, cl) * .35 * (1. - clamp(y * 1.4, 0., 1.)));
           c += uB * exp(-y * y * 30.) * uK; if (y < 0.) c = uH; gl_FragColor = vec4(c, 1.); }` }));
-    const d = mk(1800); scene.add(d); own(d.geometry); own(d.material);
+    const d = mk(1800); scene.add(d); own(d.geometry); own(d.material); skyMesh = d; // a photographed sky, if one comes, takes its place
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), d2 = mk(100); es.add(d2);
     const env = pm.fromScene(es, 0, 0.1, 300); scene.environment = env.texture; own(env); pm.dispose(); d2.geometry.dispose(); d2.material.dispose();
   }
@@ -222,8 +223,10 @@ export function createReal(ctx) {
   // Each is laid in world space at its own scale and blended by the weights the ground's colour gave; the rock
   // is projected from three sides so cliffs do not stretch. Two scales of each break up visible repeats, and
   // far away the painted colours take over again.
-  function terrainTextures() {
-    const L = new THREE.TextureLoader(), U = { on: { value: 0 } }, names = ['grass', 'ground', 'sand', 'rock'];
+  // `match` (the other worlds): the photographs take the painted colour's brightness too, so a black basalt
+  // field or a dim cavern floor stays dark close up instead of turning into sunlit earth
+  function terrainTextures(match = false) {
+    const L = new THREE.TextureLoader(), U = { on: { value: 0 }, uMatch: { value: match ? 1 : 0 } }, names = ['grass', 'ground', 'sand', 'rock'];
     let left = 8;
     const load = (n, srgb) => { const t = own(L.load(`img/terrain/${n}.webp`, () => { if (--left === 0) U.on.value = 1; }, undefined, () => { /* without it the painted ground stays */ }));
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -235,7 +238,7 @@ export function createReal(ctx) {
       Object.assign(sh.uniforms, U, { uTexOn: U.on });
       sh.vertexShader = 'attribute vec4 splat; varying vec4 vSplat; varying vec3 vWP, vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);`);
-      const S = `uniform sampler2D d_grass, d_ground, d_sand, d_rock, n_grass, n_ground, n_sand, n_rock; uniform float uTexOn;
+      const S = `uniform sampler2D d_grass, d_ground, d_sand, d_rock, n_grass, n_ground, n_sand, n_rock; uniform float uTexOn, uMatch;
         varying vec4 vSplat; varying vec3 vWP, vWN;
         // two scales of a surface, the larger turned, so its repeats do not line up
         vec4 two(sampler2D t, vec2 p){ return mix(texture2D(t, p), texture2D(t, mat2(.8, -.6, .6, .8) * p * .29 + .37), .38); }
@@ -251,7 +254,9 @@ export function createReal(ctx) {
           float wsum = min(1., vSplat.x + vSplat.y + vSplat.z + vSplat.w);
           vec3 tex = two(d_grass, gp / 4.5).rgb * vSplat.x + two(d_ground, gp / 4.).rgb * vSplat.y + two(d_sand, gp / 5.).rgb * vSplat.z + tri(d_rock, 9.).rgb * vSplat.w;
           vec3 hue = vColor / max(.002, dot(vColor, vec3(.3, .59, .11)));
-          tex = mix(tex, hue * dot(tex, vec3(.3, .59, .11)) * 1.08, .55) + vColor * (1. - wsum);
+          tex = mix(tex, hue * dot(tex, vec3(.3, .59, .11)) * 1.08, .55);
+          tex *= mix(1., dot(vColor, vec3(.3, .59, .11)) / .16, uMatch);
+          tex += vColor * (1. - wsum);
           diffuseColor.rgb *= mix(vColor, tex, near());`)
         .replace('#include <color_fragment>', '')
         // the surface relief: the same blend of the surfaces' normal maps (the painted grain far off)
@@ -269,6 +274,9 @@ export function createReal(ctx) {
     const m = new THREE.Mesh(wg, mat); m.receiveShadow = true; scene.add(m); return m;
   }
   const scatter = (n, tries, ok, spread = SPREAD) => { const out = []; for (let k = 0; k < tries && out.length < n; k++) { const x = O.x + (R() - 0.5) * spread, z = O.y + (R() - 0.5) * spread, h = shape(x, z); if (ok(x, z, h)) out.push([x, h, z]); } return out; };
+  // lay a surface over what is there (w: grass, earth, sand, rock; -1 lays none, leaving the painted colour)
+  const layW = (w, i, a) => { for (let k = 0; k < 4; k++) w[k] *= 1 - a; if (i >= 0) w[i] += a; };
+  const LEAVES = /Leaves|Flowers|Grass/;
   const steep = (x, z) => Math.hypot(shape(x + 2, z) - shape(x - 2, z), shape(x, z + 2) - shape(x, z - 2)) / 4;
   const dummy = new THREE.Object3D();
   const instanced = (geo, mat, pts, size, cast = true, colorFn) => {
@@ -316,7 +324,10 @@ export function createReal(ctx) {
   const WIND = { Bark_NormalTree: [0.045, 2.4], Leaves_NormalTree: [0.045, 2.4], Leaves_Pine: [0.03, 2.4], Bark_TwistedTree: [0.02, 4], Leaves_TwistedTree: [0.02, 4], Leaves: [0.1, 0.2], Flowers: [0.1, 0.2], Grass: [0.14, 0.1] };
   const NEAR = low ? 110 : 170;
   let gone = false, lod = null; own({ dispose: () => { gone = true; } });
-  function modelBeds(beds, fallback) {
+  // `grey`: materials (by name) drawn in grey, so each instance's tint gives their colour outright: the golden
+  // and jewel-coloured leaves of the heavens and caverns, not green leaves tinted. `skip`: parts left off
+  // (Pitriloka's trees stand bare and burnt).
+  function modelBeds(beds, fallback, { grey = null, skip = null } = {}) {
     const CELL = 230, names = [...new Set(beds.flatMap((b) => b.names))];
     // choose every instance's model, turn, scale and tint now, from the world's own random sequence
     const put = {}; names.forEach((n) => { put[n] = []; });
@@ -339,20 +350,25 @@ export function createReal(ctx) {
         if (mats[key]) { m.dispose(); return mats[key]; }
         if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.side = THREE.DoubleSide; }
         m.roughness = 0.88; m.metalness = 0;
-        const w = WIND[m.name];
-        if (w) m.onBeforeCompile = (sh) => {
-          sh.uniforms.uTime = time;
-          sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-            #ifdef USE_INSTANCING
-              vec3 ip = vec3(instanceMatrix[3]);
-            #else
-              vec3 ip = vec3(0.);
-            #endif
-            float sway = max(0., position.y - ${w[1].toFixed(2)}) * ${w[0].toFixed(3)};
-            transformed.x += sin(uTime * 1.3 + ip.x * .27 + ip.z * .19) * sway;
-            transformed.z += cos(uTime * 1.07 + ip.z * .31) * sway * .6;`);
+        const w = WIND[m.name], gr = !!grey?.test(m.name);
+        if (w || gr) m.onBeforeCompile = (sh) => {
+          if (w) {
+            sh.uniforms.uTime = time;
+            sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+              #ifdef USE_INSTANCING
+                vec3 ip = vec3(instanceMatrix[3]);
+              #else
+                vec3 ip = vec3(0.);
+              #endif
+              float sway = max(0., position.y - ${w[1].toFixed(2)}) * ${w[0].toFixed(3)};
+              transformed.x += sin(uTime * 1.3 + ip.x * .27 + ip.z * .19) * sway;
+              transformed.z += cos(uTime * 1.07 + ip.z * .31) * sway * .6;`);
+          }
+          // the texture's light and shade only; the instance colour, applied next, is the colour
+          if (gr) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n          diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))) * 2.2;');
         };
-        if (w) m.customProgramCacheKey = () => 'sway' + w.join(); // the same code with other numbers is another program
+        // the same code with other numbers is another program
+        if (w || gr) m.customProgramCacheKey = () => (w ? 'sway' + w.join() : '') + (gr ? 'grey' : '');
         [m.map, m.normalMap].forEach((t) => t && own(t)); own(m);
         return (mats[key] = m);
       };
@@ -360,7 +376,9 @@ export function createReal(ctx) {
       const lodBeds = new Set(beds.filter((b) => b.far).flatMap((b) => b.names));
       for (const [n, g] of loaded) {
         g.scene.updateMatrixWorld(true);
-        const parts = []; g.scene.traverse((o) => { if (o.isMesh) parts.push({ geo: own(o.geometry.clone().applyMatrix4(o.matrixWorld)), mat: shared(o.material) }); });
+        const parts = []; g.scene.traverse((o) => { if (!o.isMesh) return;
+          if (skip?.test(o.material.name)) { o.material.dispose(); return; }
+          parts.push({ geo: own(o.geometry.clone().applyMatrix4(o.matrixWorld)), mat: shared(o.material) }); });
         g.scene.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
         if (lodBeds.has(n)) {
           near[n] = parts.map(({ geo, mat }) => { const im = own(new THREE.InstancedMesh(geo, mat, put[n].length));
@@ -706,6 +724,7 @@ export function createReal(ctx) {
     renderer.toneMappingExposure = H.exp;
     const sunDir = sky({ el: H.el, az: H.az, turb: H.turb, ray: H.ray });
     scene.fog = new THREE.FogExp2(C(H.fog), H.night ? 0.002 : 0.0009);
+    photoSky(world.id);
     if (H.night) {
       // Dhruvaloka: the stars over a moonlit cloud sea, the pole star bright in the north
       lights({ sunDir: new THREE.Vector3(0.4, 0.55, -0.5).normalize(), sun: '#b9c8ff', sunI: 0.9, sky: '#3a4a88', gnd: '#0a1020', hemiI: 0.7 });
@@ -739,8 +758,18 @@ export function createReal(ctx) {
       // cloud mounds beside the way, and great cloud towers far out
       cloudLumps(low ? 70 : 160, (x, z, h) => h < -3 && pathD(x, z) > 9 && stationD(x, z) > 24 && inBounds(x, z), H.cloud, () => 4 + R() * 8);
       cloudLumps(low ? 14 : 30, (x, z) => dCentre(x, z) > span + 120, H.cloud, () => 30 + R() * 40);
-      // golden trees of the heavens (Svarloka's Nandana garden in full bloom)
-      if (H.tree) forest(low ? Math.round(H.trees * 0.5) : H.trees, (x, z, h) => h > -0.3 && h < 3 && pathD(x, z) > 7 && stationD(x, z) > 20 && inBounds(x, z), [C(H.tree).multiplyScalar(0.55).getStyle(), H.tree], '#6a5030', ['#fff4d8', '#ffe0f0']);
+      // golden trees of the heavens (Svarloka's Nandana garden in full bloom): the modelled trees, their leaves
+      // in each world's own colour; flowering bushes and flowers beside the causeway on the cloud
+      const garden = (x, z, h) => h > -0.3 && h < 3 && pathD(x, z) > 7 && stationD(x, z) > 20 && inBounds(x, z);
+      const flowerC = H.tree || H.cloud, bloomTint = () => C(flowerC).lerp(C('#ffffff'), R() * 0.45);
+      const nTrees = H.tree ? (low ? Math.round(H.trees * 0.5) : H.trees) : 0;
+      const beds = [
+        { names: ['bush', 'flowers'], pts: scatter(low ? 60 : 150, 6000, (x, z, h) => h > -0.2 && h < 2 && pathD(x, z) > 3.4 && pathD(x, z) < 16 && stationD(x, z) > 11 && inBounds(x, z)), size: () => 0.6 + R() * 0.5, tint: bloomTint },
+      ];
+      if (nTrees) beds.unshift({ names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(nTrees, nTrees * 10, garden), size: () => 0.8 + R() * 0.5, cast: true,
+        tint: () => C(H.tree).lerp(C(R() < 0.5 ? '#fff4d8' : '#ffe0f0'), R() * 0.35),
+        far: { geo: tree(3.6, BROAD, 1, [C(H.tree).multiplyScalar(0.55).getStyle(), H.tree], '#6a5030'), mat: windMat({ vertexColors: true, roughness: 0.85 }), scale: 1.05 } });
+      modelBeds(beds, () => { if (nTrees) forest(nTrees, garden, [C(H.tree).multiplyScalar(0.55).getStyle(), H.tree], '#6a5030', ['#fff4d8', '#ffe0f0']); }, { grey: LEAVES });
       staticShadows();
     };
     station = (s, g) => (s.kind === 'landmark' && s.variant % 3 === 1 ? temple(g, stone) : null);
@@ -769,9 +798,13 @@ export function createReal(ctx) {
       : liquid({ color: C('#0d1420'), roughness: 0.06, metalness: 0.3 });
     build = () => {
       const ROCK = C('#3a3340'), ROCK2 = C('#56505a'), FLOOR = C('#4a4248'), VEIN = C(glow);
-      ground(shape, (c, x, y, z, slope) => { const m = fbm(x * 0.03, z * 0.03, 4);
-        c.copy(FLOOR).lerp(ROCK2, m).lerp(ROCK, smooth(0.15, 0.4, slope) + smooth(10, 40, y) * 0.5);
-        c.lerp(VEIN, Math.pow(1 - Math.abs(fbm(x * 0.05 + 9, z * 0.05) * 2 - 1), 26) * 0.9); }, { roughness: 0.9, emissive: C(glow), emissiveIntensity: 0.04 });
+      // photographed earth on the cavern floor, rock up the walls, sand along the underground water
+      ground(shape, (c, x, y, z, slope, w) => { const m = fbm(x * 0.03, z * 0.03, 4);
+        layW(w, 1, 1);
+        const rk = Math.min(1, smooth(0.15, 0.4, slope) + smooth(10, 40, y) * 0.5); c.copy(FLOOR).lerp(ROCK2, m).lerp(ROCK, rk); layW(w, 3, Math.max(rk, m * 0.35));
+        const bank = smooth(RB + 4, RW, Math.abs(x - riverX(z))) * smooth(2, 0, y); layW(w, 2, bank * 0.8);
+        const vn = Math.pow(1 - Math.abs(fbm(x * 0.05 + 9, z * 0.05) * 2 - 1), 26) * 0.9; c.lerp(VEIN, vn); layW(w, -1, vn); },
+        { roughness: 0.9, emissive: C(glow), emissiveIntensity: 0.04 }, 1400, low ? 220 : 320, terrainTextures(true));
       sheet(WL, water);
       // jewels in the vault: points of light high overhead
       const pos = [], col = [], cc = new THREE.Color();
@@ -783,7 +816,18 @@ export function createReal(ctx) {
       const spire = own(tint(plain(new THREE.ConeGeometry(1, 6, 7, 4)), (c, x, y) => c.copy(ROCK).lerp(ROCK2, smooth(-3, 3, y))));
       { const p = spire.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (vnoise(p.getX(i) * 2, p.getY(i) * 2) - 0.5) * 0.5; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } spire.computeVertexNormals(); spire.translate(0, 3, 0); }
       instanced(spire, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })), scatter(low ? 90 : 200, 4000, (x, z, h) => pathD(x, z) > 8 && stationD(x, z) > 16 && h > WL), () => { const s = 0.6 + R() * 2.2; return [s * (0.7 + R() * 0.6), s * (1 + R() * 1.4), s * (0.7 + R() * 0.6)]; }, false);
-      boulders(low ? 100 : 220, (x, z, h) => h > WL - 0.3 && pathD(x, z) > 4 && stationD(x, z) > 12, '#3a3340', '#6a6070');
+      // modelled rocks, and the gardens of the bila-svargas (SB 5.24.9): trees, ferns and flowers lit in the
+      // cavern's own jewel colour, thickest along the way
+      const rockOk = (x, z, h) => h > WL - 0.3 && pathD(x, z) > 4 && stationD(x, z) > 12;
+      const jewel = () => C(glow).lerp(C('#ffffff'), 0.25 + R() * 0.4);
+      const nearWay = (lo, hi) => (x, z, h) => pathD(x, z) > lo && pathD(x, z) < hi && stationD(x, z) > 10 && h > WL + 0.5 && steep(x, z) < 0.4 && inBounds(x, z);
+      modelBeds([
+        { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 40 : 90, 5000, (x, z, h) => h > WL + 0.8 && h < 12 && steep(x, z) < 0.4 && pathD(x, z) > 9 && pathD(x, z) < 70 && stationD(x, z) > 22), size: () => 0.7 + R() * 0.4, cast: false, tint: jewel,
+          far: { geo: tree(3.6, BROAD, 1, [C(glow).multiplyScalar(0.4).getStyle(), glow], '#3a2e30'), mat: windMat({ vertexColors: true, roughness: 0.85, emissive: C(glow), emissiveIntensity: 0.15 }), scale: 1.05 } },
+        { names: ['rock1', 'rock2'], pts: scatter(low ? 120 : 260, 5000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, tint: () => C('#8a7f94').lerp(C(glow), R() * 0.15) },
+        { names: ['fern', 'plant_big'], pts: scatter(low ? 60 : 140, 6000, nearWay(3, 22)), size: () => 0.3 + R() * 0.2, tint: jewel },
+        { names: ['flowers'], pts: scatter(low ? 50 : 120, 6000, nearWay(2.6, 14)), size: () => 0.4 + R() * 0.3, tint: jewel },
+      ], () => boulders(low ? 100 : 220, rockOk, '#3a3340', '#6a6070'), { grey: LEAVES });
     };
     bloom = [0.6, 0.45, 0.82];
     station = (s, g) => (s.kind === 'landmark' && s.variant % 3 === 1 ? temple(g, stone) : null);
@@ -795,6 +839,7 @@ export function createReal(ctx) {
     renderer.toneMappingExposure = 1;
     dome('#050102', '#3a0c08', '#ff4a14', 0.9);
     scene.fog = new THREE.FogExp2(C('#2a0b07'), 0.0052);
+    photoSky('pitriloka'); // storm cloud graded to the colour of fire
     lights({ sunDir: new THREE.Vector3(-0.6, 0.25, -0.75).normalize(), sun: '#ff7a3a', sunI: 1.4, sky: '#ff5a2a', gnd: '#140404', hemiI: 0.6, shadows: false });
     const LV = -0.7, lavaX = (z) => 58 + Math.sin(z * 0.023) * 14, lavaX2 = (z) => -66 + Math.sin(z * 0.017 + 2) * 12;
     waterLevel = LV;
@@ -809,15 +854,26 @@ export function createReal(ctx) {
     const lava = liquid({ color: C('#ff5a14'), emissive: C('#ff3a00'), emissiveIntensity: 2, roughness: 0.7 }, 0.8);
     build = () => {
       const BAS = C('#1a1413'), ASH = C('#4a403c'), SCORCH = C('#2c1810');
-      ground(shape, (c, x, y, z, slope) => { const m = fbm(x * 0.03, z * 0.03, 4); c.copy(BAS).lerp(SCORCH, m).lerp(ASH, smooth(0.2, 0.45, slope) * 0.7 + smooth(20, 60, y) * 0.5); },
-        { emissive: C('#ffffff'), emissiveMap: cracks, emissiveIntensity: 1.3, roughness: 0.95 });
+      // photographed ash and earth underfoot, broken rock on the slopes, all burnt as dark as the basalt
+      ground(shape, (c, x, y, z, slope, w) => { const m = fbm(x * 0.03, z * 0.03, 4), rk = Math.min(1, smooth(0.2, 0.45, slope) * 0.7 + smooth(20, 60, y) * 0.5);
+        c.copy(BAS).lerp(SCORCH, m).lerp(ASH, rk); layW(w, 1, 1); layW(w, 3, Math.max(rk, smooth(0.55, 0.8, fbm(x * 0.05 + 4, z * 0.05, 3)) * 0.7)); },
+        { emissive: C('#ffffff'), emissiveMap: cracks, emissiveIntensity: 1.3, roughness: 0.95 }, 1400, low ? 220 : 320, terrainTextures(true));
       sheet(LV, lava, 30);
       // charred trees: bare trunks with a few broken limbs
       const parts = [new THREE.CylinderGeometry(0.15, 0.32, 5, 6).translate(0, 2.5, 0)];
       for (let k = 0; k < 4; k++) { const b = new THREE.CylinderGeometry(0.05, 0.12, 2 + k * 0.4, 5); b.translate(0, (2 + k * 0.4) / 2, 0); b.rotateZ(0.7 + k * 0.15); b.rotateY(k * 1.7); b.translate(0, 2.4 + k * 0.6, 0); parts.push(b); }
-      const dead = own(tint(plain(mergeGeometries(parts.map((p) => p.toNonIndexed()))), (c) => c.set('#1c1411')));
-      instanced(dead, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), scatter(low ? 60 : 140, 3000, (x, z, h) => h > LV + 0.6 && h < 25 && pathD(x, z) > 8 && stationD(x, z) > 22), () => { const s = 0.8 + R() * 0.8; return [s, s, s]; }, false);
-      boulders(low ? 100 : 220, (x, z, h) => h > LV && pathD(x, z) > 4 && stationD(x, z) > 14, '#1c1615', '#3a2e2a');
+      const deadOk = (x, z, h) => h > LV + 0.6 && h < 25 && pathD(x, z) > 8 && stationD(x, z) > 22;
+      const rockOk = (x, z, h) => h > LV && pathD(x, z) > 4 && stationD(x, z) > 14;
+      // the modelled trees, leafless and burnt black; the same rocks as the earth's, charred
+      const char = () => C('#2a1e1a').lerp(C('#4a2a1e'), R());
+      modelBeds([
+        { names: ['twisted', 'tree1', 'tree3'], pts: scatter(low ? 50 : 110, 3000, deadOk), size: () => 0.6 + R() * 0.45, cast: false, tint: char },
+        { names: ['rock1', 'rock2'], pts: scatter(low ? 100 : 220, 4000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, tint: () => C('#3a2c28').lerp(C('#5a3a2e'), R()) },
+      ], () => {
+        const dead = own(tint(plain(mergeGeometries(parts.map((p) => p.toNonIndexed()))), (c) => c.set('#1c1411')));
+        instanced(dead, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), scatter(low ? 60 : 140, 3000, deadOk), () => { const s = 0.8 + R() * 0.8; return [s, s, s]; }, false);
+        boulders(low ? 100 : 220, rockOk, '#1c1615', '#3a2e2a');
+      }, { skip: /Leaves/ });
     };
     bloom = [0.95, 0.55, 0.65];
     update = (t) => flow.value.set(t * 0.003, t * 0.008);
@@ -829,6 +885,7 @@ export function createReal(ctx) {
     renderer.toneMappingExposure = 0.62;
     const sunDir = sky({ el: 3.5, az: garbha ? -1.25 : 1.25, turb: 7, ray: garbha ? 3.6 : 2.4 });
     scene.fog = new THREE.FogExp2(C(garbha ? '#c89a8a' : '#a9b6c4'), 0.0018);
+    photoSky(world.id);
     lights({ sunDir, sun: '#ffb886', sunI: 2.4, sky: garbha ? '#9a8ac8' : '#9ab0d0', gnd: '#24404a', hemiI: 0.6 });
     waterLevel = 0;
     // the waters, with a causeway of sand and stone along the way and an island at every station
@@ -843,8 +900,18 @@ export function createReal(ctx) {
     const sea = liquid({ color: C(garbha ? '#123048' : '#3c5866'), roughness: 0.04, metalness: 0.2 }, 0.45);
     build = () => {
       const SAND = C('#cdb88c'), WET = C('#8a7458'), BED = C('#2a3a3a');
-      ground(shape, (c, x, y) => c.copy(BED).lerp(WET, smooth(-3, 0, y)).lerp(SAND, smooth(0, 0.5, y)));
+      // photographed sand on the causeway and the islands, rock where the islets rise steeply
+      ground(shape, (c, x, y, z, slope, w) => { c.copy(BED).lerp(WET, smooth(-3, 0, y)).lerp(SAND, smooth(0, 0.5, y));
+        layW(w, 2, 1); layW(w, 3, smooth(0.25, 0.5, slope) * smooth(0.5, 2, y)); layW(w, -1, smooth(-0.5, -2.5, y)); },
+        {}, 1400, low ? 220 : 320, terrainTextures(true));
       sheet(0, sea, 22);
+      // rocks along the shores, and a little green on the islets: bushes and grass where the sand is high and dry
+      const isle = (x, z, h) => h > 0.9 && pathD(x, z) > 4 && stationD(x, z) > 12 && steep(x, z) < 0.45 && inBounds(x, z);
+      modelBeds([
+        { names: ['rock1', 'rock2'], pts: scatter(low ? 70 : 160, 6000, (x, z, h) => h > -1.2 && h < 1.6 && pathD(x, z) > 5 && stationD(x, z) > 13 && inBounds(x, z)).map(([x, y, z]) => [x, y - 0.3, z]), size: () => 0.3 + Math.pow(R(), 2.2) * 1.8, cast: true, tint: () => C('#d8d0c4').lerp(C('#9a948a'), R()) },
+        { names: ['bush', 'plant_big'], pts: scatter(low ? 40 : 90, 6000, isle), size: () => 0.6 + R() * 0.5 },
+        { names: ['grass_wispy', 'grass_tall'], pts: scatter(low ? 120 : 300, 8000, isle), size: () => 0.55 + R() * 0.35 },
+      ], () => {});
       // lotus pads on the water near the causeway, a few flowers among them
       const pad = own(new THREE.CylinderGeometry(1, 1, 0.05, 20, 1, false, 0.25, 6.0)); pad.translate(0, 0.04, 0);
       instanced(pad, own(new THREE.MeshStandardMaterial({ color: C('#3f7a3a'), roughness: 0.5 })), scatter(low ? 200 : 520, 9000, (x, z, h) => h < -0.3 && pathD(x, z) > 5 && pathD(x, z) < 40).map(([x, , z]) => [x, 0, z]),
@@ -872,7 +939,7 @@ export function createReal(ctx) {
 
   const baseUpdate = update;
   return {
-    height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, get bloom() { return bloom; },
+    kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, get bloom() { return bloom; },
     // where the yatri's feet are: the ground, or a bridge deck over a river
     standHeight: (x, z) => (stand ? stand(x, z) : shape(x, z)),
     build: (curve) => build(curve), station: (s, g, kit) => station(s, g, kit),

@@ -452,11 +452,21 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // the inner enemies waiting between the places (Bhurloka first)
   const ripus = Y && RIPU_WORLDS[world.id] ? createRipus({
     scene, own, time, renderer, camera, glowTex, Y, lamp: Y.lamp, container, onOvercome, onEncounter, sfx: (n, v, o) => sound?.play(n, v, o),
-    ids: RIPU_WORLDS[world.id], places: ripuPlaces(RIPU_WORLDS[world.id].length, Y.trail, Y.spots),
+    ids: RIPU_WORLDS[world.id], places: ripuPlaces(RIPU_WORLDS[world.id].length, Y.trail, Y.spots, Y.pos),
     ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
   }) : null;
-  // ---- sound (Bhurloka first): ambience that follows the land, bells at the shrines ----
-  const sound = Y && world.id === 'bhur' ? createSound(['river', 'waterfall', 'birds', 'wind', 'waves', 'fire', 'drone', 'shankh', 'ghanta', 'found', 'dissolve', 'coin'],
+  // ---- sound: ambience that follows the land, bells at the shrines ----
+  // each kind of world has its own mix: the earth's birds and rivers, wind high over the heavens' cloud,
+  // dripping stillness and underground water in the caverns, fire in Pitriloka, the open sea round Ananta
+  const kind = real?.kind, isBhur = world.id === 'bhur';
+  const MIX = {
+    earth: { birds: 0.32, wind: 0.1, river: 0.5, drone: 0 },
+    heaven: { birds: world.id === 'dhruvaloka' ? 0 : 0.2, wind: 0.26, river: 0, drone: 0.05 },
+    cavern: { birds: 0, wind: 0.07, river: 0.45, drone: 0.14 },
+    naraka: { birds: 0, wind: 0.2, river: 0, drone: 0.2, fire: 0.3 },
+    ocean: { birds: 0.05, wind: 0.16, river: 0, drone: 0, sea: 0.4 },
+  }[kind] || { birds: 0, wind: 0.1, river: 0, drone: 0 };
+  const sound = Y && real ? createSound(['river', 'waterfall', 'birds', 'wind', 'waves', 'fire', 'drone', 'shankh', 'ghanta', 'found', 'dissolve', 'coin'],
     ['river', 'waterfall', 'birds', 'wind', 'waves', 'fire', 'drone']) : null;
   sound?.soon('shankh', 0.55); // the conch sounds as the yatri enters
   const ear = stations.map((st) => ({ x: st.g.position.x, z: st.g.position.z, fall: st.s.kind === 'story' && /ganga/i.test(st.s.title), sea: st.s.kind === 'story' && /varaha/i.test(st.s.title), fire: st.s.kind === 'light' ? 1 : st.s.kind === 'beings' ? 0.45 : 0 }));
@@ -467,17 +477,20 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // water within earshot: how much of a ring round the yatri lies below the water line
     let wet = 0; for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283; for (const r of [8, 20]) if (real.height(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r) < real.waterLevel) wet++; }
     wet = clamp((wet / 24) * 2.4);
-    const coast = clamp((Math.hypot(p.x, p.z) - 285) / 30); // the ocean round Jambudvipa, not a river
+    // the ocean round Jambudvipa (not a river); Ananta and Garbhodaka are all ocean
+    const coast = isBhur ? clamp((Math.hypot(p.x, p.z) - 285) / 30) : kind === 'ocean' ? 1 : 0;
     let fall = 0, sea = 0, fire = 0;
     ear.forEach((e) => { const d = Math.hypot(p.x - e.x, p.z - e.z); if (e.fall) fall = Math.max(fall, 1 - d / 55); if (e.sea) sea = Math.max(sea, 1 - d / 70); if (e.fire) fire = Math.max(fire, (1 - d / 32) * e.fire); });
     const near = ripus ? clamp(1 - ripus.near / 45) : 0, met = ripus?.active ? 1 : 0;
-    sound.level('river', wet * (1 - coast) * 0.5);
-    sound.level('waves', Math.max(clamp(sea) * 0.75, coast * wet * 0.6));
+    // in Pitriloka what lies below the "water" line is a river of fire
+    const lava = kind === 'naraka' ? wet : 0, water = kind === 'naraka' ? 0 : wet;
+    sound.level('river', water * (1 - coast) * MIX.river);
+    sound.level('waves', Math.max(clamp(sea) * 0.75, coast * (isBhur ? wet * 0.6 : (MIX.sea || 0) + wet * 0.35)));
     sound.level('waterfall', clamp(fall) * 0.85);
-    sound.level('fire', clamp(fire) * 0.7);
-    sound.level('drone', Math.max(near * 0.45, met * 0.75));
-    sound.level('birds', 0.32 * (1 - met * 0.8) * (1 - clamp(fall) * 0.5) * (1 - coast * 0.6));
-    sound.level('wind', 0.1 + clamp((p.y - 4) / 30) * 0.45 + coast * 0.1);
+    sound.level('fire', Math.max(clamp(fire) * 0.7, (MIX.fire || 0) + lava * 0.45));
+    sound.level('drone', Math.max(MIX.drone, near * 0.45, met * 0.75));
+    sound.level('birds', MIX.birds * (1 - met * 0.8) * (1 - clamp(fall) * 0.5) * (1 - (isBhur ? coast : 0) * 0.6));
+    sound.level('wind', MIX.wind + (isBhur ? clamp((p.y - 4) / 30) * 0.45 + coast * 0.1 : 0));
   }
   const WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', shift: 'run' };
   const onWalkKey = (e) => {

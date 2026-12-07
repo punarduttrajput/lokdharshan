@@ -35,5 +35,8 @@ export const RIPUS = [
     source: 'Yoga Sutra 1.33' },
 ];
 export const ripuById = (id) => RIPUS.find((r) => r.id === id);
-// which enemies wait in which world (Bhurloka first: karma-bhumi, where all six are met)
-export const RIPU_WORLDS = { bhur: ['kama', 'krodha', 'lobha', 'moha', 'mada', 'matsarya'] };
+// which enemies wait in which world: all six in every world that can be walked. They are met first in
+// Bhurloka, the karma-bhumi, and they follow the yatri up and down the egg, as they do.
+const SIX = ['kama', 'krodha', 'lobha', 'moha', 'mada', 'matsarya'];
+export const RIPU_WORLDS = Object.fromEntries(['bhur', 'bhuvar', 'svar', 'mahar', 'jana', 'tapa', 'satya', 'dhruvaloka', 'vaikuntha',
+  'atala', 'vitala', 'sutala', 'talatala', 'mahatala', 'rasatala', 'patala', 'pitriloka', 'ananta', 'garbhodaka'].map((id) => [id, SIX]));

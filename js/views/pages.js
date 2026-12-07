@@ -310,11 +310,19 @@ export function aboutView() {
     <h2>All sources</h2><ul class="sources">${Object.values(SOURCES).map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.title)}</a> — ${esc(s.note)}</li>`).join('')}</ul>
     <h2>Sounds of the walks</h2><p>The sounds heard in the 3D worlds are field recordings shared on <a href="https://freesound.org" target="_blank" rel="noopener">Freesound</a> under CC0 (public domain). With thanks to the recordists:</p>
     <ul class="sources">${SOUND_CREDITS.map(([what, title, who, id]) => `<li>${esc(what)}: <a href="https://freesound.org/s/${id}/" target="_blank" rel="noopener">${esc(title)}</a> by ${esc(who)}</li>`).join('')}</ul>
-    <p>The ground of Bhurloka uses photographed surfaces from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>, also CC0:</p>
+    <p>The ground of the walks uses photographed surfaces from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>, also CC0, toned to each world’s own colours:</p>
     <ul class="sources">${[['Grass', 'leafy_grass', 'Charlotte Baglioni'], ['Earth and paths', 'forrest_ground_01', 'Rob Tuytel'], ['Sand', 'coast_sand_01', 'Rob Tuytel'], ['Rock', 'rock_face_03', 'Dario Barresi and Rico Cilliers']]
       .map(([what, id, who]) => `<li>${what}: <a href="https://polyhaven.com/a/${id}" target="_blank" rel="noopener">${id}</a> by ${who}</li>`).join('')}</ul>
-    <p>Its trees, pines, bushes, ferns, flowers, grasses and rocks are from the <a href="https://quaternius.com" target="_blank" rel="noopener">Stylized Nature MegaKit</a> by Quaternius, through <a href="https://poly.pizza" target="_blank" rel="noopener">Poly Pizza</a>, also CC0. Their textures were resized and recompressed for the web.</p>
-    <p>Its sky is the photographed <a href="https://polyhaven.com/a/kloppenheim_06_puresky" target="_blank" rel="noopener">Kloppenheim 06 (Pure Sky)</a> by Greg Zaal and Jarod Guest, from Poly Haven (CC0), which also lights the world.</p>
+    <p>The trees, pines, bushes, ferns, flowers, grasses and rocks are from the <a href="https://quaternius.com" target="_blank" rel="noopener">Stylized Nature MegaKit</a> by Quaternius, through <a href="https://poly.pizza" target="_blank" rel="noopener">Poly Pizza</a>, also CC0. Their textures were resized and recompressed for the web; in the heavens and caverns their leaves take each world’s colour.</p>
+    <p>The skies are photographed skies from Poly Haven (CC0), each turned so its sun stands where the world’s does, colour-graded to the world, and used to light it as well:</p>
+    <ul class="sources">${[['Bhurloka', 'kloppenheim_06_puresky', 'Kloppenheim 06', 'Greg Zaal and Jarod Guest'], ['Bhuvarloka', 'kloofendal_38d_partly_cloudy_puresky', 'Kloofendal 38d Partly Cloudy', 'Greg Zaal and Jarod Guest'],
+      ['Svarloka', 'kloofendal_48d_partly_cloudy_puresky', 'Kloofendal 48d Partly Cloudy', 'Greg Zaal and Jarod Guest'], ['Maharloka', 'kloofendal_misty_morning_puresky', 'Kloofendal Misty Morning', 'Greg Zaal'],
+      ['Janaloka', 'qwantani_dusk_2_puresky', 'Qwantani Dusk 2', 'Greg Zaal and Jarod Guest'], ['Tapoloka', 'industrial_sunset_puresky', 'Industrial Sunset', 'Jarod Guest and Sergej Majboroda'],
+      ['Satyaloka', 'qwantani_late_afternoon_puresky', 'Qwantani Late Afternoon', 'Greg Zaal and Jarod Guest'], ['Dhruvaloka', 'qwantani_night_puresky', 'Qwantani Night', 'Greg Zaal and Jarod Guest'],
+      ['Vaikuntha', 'kloofendal_43d_clear_puresky', 'Kloofendal 43d Clear', 'Greg Zaal'], ['Pitriloka', 'wasteland_clouds_puresky', 'Wasteland Clouds', 'Jarod Guest and Sergej Majboroda'],
+      ['Ananta Shesha', 'qwantani_dusk_1_puresky', 'Qwantani Dusk 1', 'Greg Zaal and Jarod Guest'], ['Garbhodaka', 'rosendal_park_sunset_puresky', 'Rosendal Park Sunset', 'Dimitrios Savva and Jarod Guest']]
+      .map(([where, id, name, who]) => `<li>${where}: <a href="https://polyhaven.com/a/${id}" target="_blank" rel="noopener">${name} (Pure Sky)</a> by ${who}</li>`).join('')}</ul>
+    <p>The caverns of the lower worlds have no sky: they are lit by the jewels in their vaults.</p>
     <p>The pilgrim you walk as is Quaternius's animated <a href="https://poly.pizza/m/HMnuH5geEG" target="_blank" rel="noopener">Man</a> or <a href="https://poly.pizza/m/9kF7eTDbhO" target="_blank" rel="noopener">Woman</a> (CC0), re-dressed in saffron and cream.</p>
     <p class="note">Lokdharshan is a learning tool. For practice and interpretation, consult a teacher of your own tradition.</p></div>`;
 }

@@ -338,16 +338,37 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
 }
 
 // Where the enemies wait: between consecutive places along the path, spread over its length, and clear of
-// every place's own ground.
-export function ripuPlaces(n, trail, spots) {
+// every place's own ground. None waits within reach of where the yatri arrives (`start`), so a short first
+// leg does not set an enemy on them before they have taken a step: it waits further along the way instead.
+export function ripuPlaces(n, trail, spots, start = null, clear = 40) {
+  const away = (p) => !start || Math.hypot(p[0] - start.x, p[1] - start.z) > clear;
   const order = [...spots].sort((a, b) => a.at - b.at), legs = order.length - 1, out = [];
+  // each enemy's leg of the path; where a short world has fewer legs than enemies, those sharing a leg
+  // stand spaced along it rather than all at its middle
+  const legOf = Array.from({ length: n }, (_, k) => Math.min(legs - 1, Math.floor(((k + 0.5) * legs) / n)));
   for (let k = 0; k < n && legs > 0; k++) {
-    const leg = Math.min(legs - 1, Math.floor(((k + 0.5) * legs) / n)), a = order[leg].at, b = order[leg + 1].at, mid = Math.round((a + b) / 2);
+    const leg = legOf[k], same = legOf.filter((l) => l === leg).length, j = legOf.slice(0, k).filter((l) => l === leg).length;
+    const a = order[leg].at, b = order[leg + 1].at, mid = Math.round(a + (b - a) * ((j + 1) / (same + 1)));
     let best = null;
-    for (let off = 0; off < Math.abs(b - a) / 2 && !best; off += 2) for (const i of [mid + off, mid - off]) {
+    for (let off = 0; off < Math.abs(b - a) / (2 * same) && !best; off += 2) for (const i of [mid + off, mid - off]) {
       const p = trail[i]; if (!p) continue;
-      if (spots.every((s) => Math.hypot(p[0] - s.x, p[1] - s.z) > s.open + 12)) { best = p; break; }
+      if (away(p) && spots.every((s) => Math.hypot(p[0] - s.x, p[1] - s.z) > s.open + 12)) { best = p; break; }
     }
+    if (!best) return evenly(n, trail, spots, away);
+    out.push(best);
+  }
+  return out;
+}
+// A compact world (places a few dozen metres apart) has no room between its places for six enemies each
+// clear of a place's whole ground: there they wait spaced evenly along the path past the arrival, kept only
+// off each place's solid core, and are met one after another.
+function evenly(n, trail, spots, away) {
+  let from = 0; while (from < trail.length - 1 && !away(trail[from])) from++;
+  const free = (p) => spots.every((s) => Math.hypot(p[0] - s.x, p[1] - s.z) > s.r + 5), out = [];
+  for (let k = 0; k < n; k++) {
+    const mid = Math.round(from + ((trail.length - 1 - from) * (k + 0.5)) / n);
+    let best = null;
+    for (let off = 0; off < 40 && !best; off += 1) for (const i of [mid + off, mid - off]) { const p = trail[i]; if (p && i >= from && free(p)) { best = p; break; } }
     out.push(best || trail[mid]);
   }
   return out;
