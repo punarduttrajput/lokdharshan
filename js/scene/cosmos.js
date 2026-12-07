@@ -468,7 +468,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   const top = (el) => el.getBoundingClientRect().top - (parseFloat(el.style.marginTop) || 0);
   function declutter() {
     const box = container.getBoundingClientRect();
-    const placed = [...document.querySelectorAll('.cosmos-ui .intro h1, .cosmos-ui .intro p, .cosmos-ui .ladder, .cosmos-ui .zoom-ctl, .cosmos-ui .focus-card.show, .cosmos-ui .yatra-welcome')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    const placed = [...document.querySelectorAll('.cosmos-ui .intro h1, .cosmos-ui .intro p, .cosmos-ui .zoom-ctl, .cosmos-ui .focus-card.show, .cosmos-ui .yatra-welcome')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
     const els = [...labels.domElement.querySelectorAll('.cosmos-label')].filter((el) => el.style.display !== 'none' && !el.closest('.far .minor'));
     els.sort((a, b) => rank(a) - rank(b) || top(a) - top(b));
     const free = (r, [dx, dy]) => {

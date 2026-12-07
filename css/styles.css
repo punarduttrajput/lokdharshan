@@ -72,11 +72,6 @@ h3 { font-size: 24px; }
 .cosmos-label.other-eggs:hover { background: rgba(7, 11, 26, .55); color: var(--gold-hi); }
 .cosmos-label { transition: opacity .3s, background .2s, color .2s; }
 .cosmos-label.clash { opacity: 0; pointer-events: none; }
-.ladder { position: absolute; left: 24px; top: 300px; bottom: 24px; display: flex; flex-direction: column; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; backdrop-filter: blur(10px); overflow: auto; width: 190px; }
-.ladder button { display: flex; align-items: center; gap: 10px; background: none; border: 0; text-align: left; padding: 5px 10px; border-radius: 8px; cursor: pointer; color: var(--muted); font-size: 13px; }
-.ladder button i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.ladder button:hover, .ladder button.on { background: rgba(242, 181, 68, .14); color: var(--ink); }
-.ladder .sep { height: 1px; background: var(--line); margin: 4px 6px; }
 .focus-card { position: absolute; right: 24px; top: 24px; width: min(400px, calc(100vw - 48px)); background: var(--panel); border: 1px solid var(--line2); border-radius: 18px; padding: 22px; backdrop-filter: blur(14px); box-shadow: var(--shadow); transform: translateX(16px); opacity: 0; transition: .35s ease; pointer-events: none; }
 .focus-card.show { transform: none; opacity: 1; pointer-events: auto; }
 .focus-card .sa { color: var(--gold); font-size: 20px; }
@@ -457,11 +452,6 @@ h3 { font-size: 24px; }
   .intro h1 { font-size: 34px; }
   /* the intro keeps a short line on phones, so a first-time visitor knows what they are looking at */
   .intro p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; margin-top: 6px; }
-  /* the world list becomes a swipeable strip above the controls */
-  .ladder { top: auto; bottom: 74px; left: 12px; right: 12px; width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 6px; gap: 4px; scrollbar-width: none; }
-  .ladder::-webkit-scrollbar { display: none; }
-  .ladder button { white-space: nowrap; flex: none; padding: 7px 10px; }
-  .ladder .sep { width: 1px; height: auto; margin: 4px 2px; }
   .focus-card { right: 12px; left: 12px; top: auto; bottom: 130px; width: auto; padding: 18px; }
   .focus-card h2 { font-size: 32px; }
   .focus-card p + p { display: none; }
@@ -625,8 +615,6 @@ body.in-world { overflow: hidden; }
 .yatra-mark svg { width: 20px; height: 20px; opacity: .55; }
 .yatra-mark.lit svg { width: 24px; height: 24px; opacity: 1; }
 .yatra-mark:not(.lit) svg .flame { fill: var(--dim); filter: none; }
-.ladder button.walked i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--gold), 0 0 12px var(--gold); }
-.ladder button.walked::after { content: '✦'; margin-left: auto; color: var(--gold); font-size: 11px; }
 .cosmos-label.walked { border-color: var(--gold); color: var(--gold-hi); box-shadow: 0 0 0 1px var(--gold), 0 0 18px rgba(242, 181, 68, .7); }
 .cosmos-label.walked::before { content: '✦'; color: var(--gold); margin-right: 5px; }
 .devata-card.met::after { content: 'Darshan'; position: absolute; top: 14px; right: 14px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-hi); border: 1px solid rgba(242, 181, 68, .5); border-radius: 999px; padding: 2px 8px; }

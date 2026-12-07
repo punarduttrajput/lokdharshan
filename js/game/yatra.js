@@ -143,7 +143,7 @@ export function decorate(root = document) {
     if (!isOpen(id)) a.insertAdjacentHTML('beforeend', `<span class="yatra-mark closed" title="Walk not yet open">${lockIcon}</span>`);
     else if (k) a.insertAdjacentHTML('beforeend', `<span class="yatra-mark ${k === n ? 'lit' : ''}" title="${k === n ? 'Yatra complete' : `${k} of ${n} stations walked`}">${diya}${k === n ? '' : `<small>${k}/${n}</small>`}</span>`);
   });
-  root.querySelectorAll('.ladder [data-focus], .cosmos-label[data-id]').forEach((b) => b.classList.toggle('walked', isWalked(b.dataset.focus || b.dataset.id)));
+  root.querySelectorAll('.cosmos-label[data-id]').forEach((b) => b.classList.toggle('walked', isWalked(b.dataset.id)));
   // buttons into a closed walk still lead to it (it explains itself), but say they are closed
   root.querySelectorAll('a.btn[href^="#/explore/"]').forEach((a) => {
     const shut = !isOpen(a.getAttribute('href').slice(10));

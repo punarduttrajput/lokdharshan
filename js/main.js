@@ -118,7 +118,7 @@ function mountParticles(id) {
 function ensureCosmos() {
   if (cosmos) return Promise.resolve(cosmos);
   cosmosLoading ??= import('./scene/cosmos.js').then(({ mountCosmos }) => {
-    cosmos = mountCosmos(cosmosEl, { onFocus: (id) => { const c = document.getElementById('focusCard'); if (!c) return; c.innerHTML = focusCard(id); yatra.decorate(c); c.classList.toggle('show', !!id); document.body.classList.toggle('cosmos-focused', !!id); document.querySelectorAll('.ladder button').forEach((b) => b.classList.toggle('on', b.dataset.focus === id)); } });
+    cosmos = mountCosmos(cosmosEl, { onFocus: (id) => { const c = document.getElementById('focusCard'); if (!c) return; c.innerHTML = focusCard(id); yatra.decorate(c); c.classList.toggle('show', !!id); document.body.classList.toggle('cosmos-focused', !!id); } });
     return cosmos;
   }).catch((err) => {
     console.error(err);
