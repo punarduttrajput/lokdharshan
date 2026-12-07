@@ -1,4 +1,5 @@
-import { summary } from '../game/yatra.js';
+import { summary, today, streak } from '../game/yatra.js';
+import { emblem } from '../art/emblems.js';
 import { esc } from './pages.js';
 
 // The title screen: the entry to the game, over the slowly turning Brahmanda. The yatri's standing, the
@@ -25,7 +26,7 @@ const egg = `<svg viewBox="0 0 120 150" aria-hidden="true"><defs>
 </svg>`;
 
 export function titleView() {
-  const Y = summary();
+  const Y = summary(), T = today(), S = streak();
   const item = (href, label, sub, attrs = '') => `<li><a class="tm-item" href="${href}" ${attrs}><span class="tm-mark" aria-hidden="true"></span><span class="tm-label">${label}</span>${sub ? `<small>${sub}</small>` : ''}</a></li>`;
   const go = Y.go;
   const first = !Y.started ? item('#/explore/bhur', 'Begin yatra', 'Start on the earth, at the foot of Meru', 'data-primary')
@@ -40,11 +41,17 @@ export function titleView() {
         <div><small>${Y.started ? 'You dwell in' : 'Your yatra begins in'}</small><b>${esc(Y.rank.name)} <span class="sa">${Y.rank.sa}</span></b>
           <div class="ts-punya"><span class="ts-bar" role="progressbar" aria-valuenow="${Y.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${Y.next ? `Toward ${esc(Y.next.name)}` : 'Summit reached'}"><i style="width:${Y.pct}%"></i></span><span><b>${Y.punya}</b> punya${Y.next ? ` · ${Y.toNext} to ${esc(Y.next.name)}` : ''}</span></div></div>
       </div>
-      <dl class="ts-stats">
+      <div class="ts-right"><dl class="ts-stats">
         <div><dt>Worlds</dt><dd>${Y.worlds}<small>/${Y.worldsTotal}</small></dd></div>
         <div><dt>Darshans</dt><dd>${Y.met}<small>/${Y.metTotal}</small></dd></div>
         <div><dt>Enemies</dt><dd>${Y.enemies}<small>/${Y.enemiesTotal}</small></dd></div>
+        ${S > 0 ? `<div class="ts-streak" title="Days in a row with punya gathered"><dt>Streak</dt><dd><span class="ts-flame" aria-hidden="true"></span>${S}<small> ${S === 1 ? 'day' : 'days'}</small></dd></div>` : ''}
       </dl>
+      <a class="ts-today ${T.done ? 'done' : ''}" href="#/devata/${T.id}" style="--c:${T.devata.glow || '#F2B544'}">
+        <span class="ts-today-em" aria-hidden="true">${emblem(T.devata.emblem)}</span>
+        <span><small>Today · ${esc(T.why)}</small><b>${T.done ? 'Darshan done:' : 'Darshan of'} ${esc(T.devata.name)} <span class="sa">${T.devata.sa}</span></b></span>
+        <span class="ts-today-p">${T.done ? '✓' : '+10'}</span>
+      </a></div>
     </header>
     <div class="ts-main">
       <div class="ts-title">
@@ -58,6 +65,7 @@ export function titleView() {
         ${item('#/worlds', 'Choose a world', 'Nineteen worlds: walk the open ones, unlock the rest')}
         ${item('#/?explore', 'Explore the Brahmanda', 'The cosmic egg in 3D, to turn and fly through', 'data-explore')}
         ${item('#/prashna', 'Prashna', 'Questions and orderings, for punya')}
+        ${item('#/cards', 'Darshan cards', `Your collection: ${Y.met} of ${Y.metTotal} devatas met`)}
         ${item('#/lila', 'Lila', 'Three short journeys: Meru, Dhruva, the egg')}
         ${item('#/lokas', 'Library', 'Every loka, graha and devata to read')}
       </ul></nav>

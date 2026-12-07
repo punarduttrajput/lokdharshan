@@ -8,11 +8,12 @@ import { worldFor } from '../data/worlds.js';
 import { RIPUS, ripuById } from '../data/ripus.js';
 import { emblem } from '../art/emblems.js';
 import { esc } from '../views/pages.js';
+import { featured } from './panchanga.js';
 
 const KEY = 'lokdharshan.yatra.v1';
 // A darshan met on a walk is worth the full measure; opening a devata's page records the darshan but
 // gives little, so the walks cannot be opened by clicking through the Devatas page.
-const PUNYA = { station: 5, world: 25, darshan: 10, darshanPage: 2, read: 3, ripu: 8 };
+const PUNYA = { station: 5, world: 25, darshan: 10, darshanPage: 2, read: 3, ripu: 8, daily: 10 };
 // The narakas are a place of purification, not a sight to collect: their station and pits earn nothing
 // and a walk through Pitriloka is complete without them.
 const counts = (s) => s.kind !== 'narakas';
@@ -53,7 +54,7 @@ const need = (w) => w.stations.filter(counts).map((s) => s.id);
 const DARSHAN = DEVATAS; // every being on the Devatas page can be met
 
 // ---- storage ----
-const blank = () => ({ walked: {}, darshan: {}, read: {}, known: {}, overcome: {}, punya: 0, since: new Date().toISOString() });
+const blank = () => ({ walked: {}, darshan: {}, read: {}, known: {}, overcome: {}, punya: 0, since: new Date().toISOString(), days: { last: null, streak: 0, best: 0 }, daily: {} });
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return { ...blank(), ...s }; } catch { /* storage blocked or corrupt */ }
   return blank();
@@ -66,6 +67,7 @@ function gain(n, toasts, apply = () => {}) {
   const before = rankFor(S.punya), was = openSet();
   apply();
   S.punya += n;
+  if (n > 0) markDay();
   const after = rankFor(S.punya);
   save();
   toasts.forEach(toast);
@@ -84,8 +86,26 @@ export function walkStation(worldId, i) {
   if (all) { n += PUNYA.world; toasts.push({ title: `Yatra of ${W.name} complete`, sa: W.sa, text: 'Every station on the path walked.', punya: PUNYA.station + PUNYA.world }); }
   gain(n, toasts, () => { S.walked[worldId] = now; });
 }
+// ---- the days: a streak of days with some punya gathered, and the devata whose day it is ----
+// The streak is only ever shown going up: a day missed starts it again quietly, with no message.
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); };
+function markDay() {
+  const D = S.days ||= { last: null, streak: 0, best: 0 }, today = dayKey();
+  if (D.last === today) return;
+  D.streak = D.last === yesterday() ? D.streak + 1 : 1; D.best = Math.max(D.best || 0, D.streak); D.last = today;
+}
+export const streak = () => { const D = S.days || {}; return D.last === dayKey() || D.last === yesterday() ? D.streak : 0; };
+export const today = () => { const f = featured(new Date(), DEVATAS.filter((d) => d.id !== 'dikpalas').map((d) => d.id)); return { ...f, devata: devataById(f.id), done: (S.daily || {})[dayKey()] === f.id }; };
+// the devata whose day it is, met on a walk or on their page: once a day, a bonus on top of any darshan
+function dailyDarshan(id) {
+  const t = today(); if (t.id !== id || t.done) return;
+  gain(PUNYA.daily, [{ title: `Today’s darshan: ${t.devata.name}`, sa: t.devata.sa, text: t.why, punya: PUNYA.daily, em: t.devata.emblem }], () => { (S.daily ||= {})[dayKey()] = id; });
+}
+
 export function darshan(id, where, onWalk = false) {
   const d = devataById(id); if (!d) return;
+  dailyDarshan(id);
   const had = S.darshan[id];
   if (had && (had.walk || !onWalk)) return;
   // meeting on a walk someone first seen on their page tops the darshan up to its full measure
@@ -101,7 +121,8 @@ export function overcome(worldId, ripuId) {
   gain(PUNYA.ripu, [{ title: `${r.name} dissolved · ${r.virtue}`, sa: r.virtueSa, text: `${r.meaning} overcome by ${r.virtueMeaning}.`, punya: PUNYA.ripu }],
     () => { S.overcome[key] = new Date().toISOString(); });
 }
-export const overcomeIn = (worldId) => Object.keys(S.overcome).filter((k) => k.startsWith(worldId + ':')).map((k) => k.slice(worldId.length + 1));
+export const darshanOf = (id) => S.darshan[id] || null;
+export const overcomeIn =(worldId) => Object.keys(S.overcome).filter((k) => k.startsWith(worldId + ':')).map((k) => k.slice(worldId.length + 1));
 // sitting with a page adds a little punya quietly; no announcement interrupts the reading
 export function read(key) {
   if (S.read[key]) return;

@@ -14,6 +14,7 @@ import { prashnaView, mountPrashna } from './game/prashna.js';
 import { titleView, mountTitle } from './views/titleView.js';
 import { createCosmicSound } from './scene/cosmicSound.js';
 import { worldSelectView } from './views/worldSelect.js';
+import { cardsView, mountCards } from './views/cardsView.js';
 import { startTutorial, tutorialDone } from './game/tutorial.js';
 import { soundOn } from './scene/sound.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
@@ -158,7 +159,7 @@ function render() {
   // the bare home route is the game's title screen; #/?explore (or a focused world) is the free Brahmanda
   const titled = isHome && !q.has('explore') && !q.get('focus');
   document.body.classList.toggle('title-on', titled);
-  document.body.classList.toggle('select-on', a === 'worlds'); // the world select is a game screen too: no site menu
+  document.body.classList.toggle('select-on', a === 'worlds' || a === 'cards'); // the world select is a game screen too: no site menu
   view.classList.toggle('over-cosmos', isHome);
   cosmosEl.classList.toggle('off', !isHome);
   cosmos?.setActive(isHome);
@@ -177,6 +178,7 @@ function render() {
     case 'explore': html = worldFor(b) && !yatra.isOpen(b) ? yatra.lockedView(b) : exploreView(b); break;
     case 'yatra': html = yatra.yatraView(); break;
     case 'worlds': html = worldSelectView(); break;
+    case 'cards': html = cardsView(); break;
     case 'prashna': html = prashnaView(); break;
     case 'lila': html = lilaView(); break;
     default: html = notFound();
@@ -197,6 +199,7 @@ function render() {
   if (inWorld) mountWorld(b);
   if (a === 'prashna') mountPrashna(view.querySelector('.prashna-page'));
   if (a === 'lila') mountLila(view.querySelector('.lila-page'));
+  if (a === 'cards') mountCards(view.querySelector('.cards-page'));
   if (a === 'yatra') yatra.mountYatra(view.querySelector('.yatra-page'), render);
   if (isHome && !titled) view.querySelector('.cosmos-ui')?.insertAdjacentHTML('beforeend', yatra.welcome());
   if (titled) mountTitle(view.querySelector('.title-screen'), { onSound: (on) => cosmic?.setOn(on), onMove: () => cosmic?.tick(), onExplore: () => {
@@ -209,7 +212,7 @@ function render() {
   } });
   trackVisit(a, b);
   yatra.decorate(view);
-  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', worlds: 'yatra' }[a] ?? a)));
+  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
   document.title = (a && b ? view.querySelector('h1')?.firstChild?.textContent.trim() : titleFor(a, b)) + ' — Lokdharshan';
   if (isHome) {
     ensureCosmos().then((c) => { if (!c) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
@@ -232,7 +235,7 @@ function trackVisit(a, b) {
   if (d) timers.push(setTimeout(() => yatra.darshan(d.id, 'On their own page'), 3000));
   if ((a === 'loka' && lokaById(b)) || (a === 'graha' && grahaById(b))) timers.push(setTimeout(() => yatra.read(`${a}:${b}`), 8000));
 }
-const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', worlds: 'Choose a world', prashna: 'Prashna', lila: 'Lila' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
+const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', worlds: 'Choose a world', cards: 'Darshan cards', prashna: 'Prashna', lila: 'Lila' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
 addEventListener('hashchange', render);
 
 // ---- interactions inside views (event delegation) ----

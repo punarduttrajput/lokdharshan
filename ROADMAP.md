@@ -50,7 +50,19 @@ skipping the HDR environment map. Revisit after measuring on a real low-end phon
 
 ---
 
-## Phase 2: reasons to come back
+## Phase 2: reasons to come back. **Done**
+
+All three items shipped:
+- **Daily darshan** is `js/game/panchanga.js`. It computes the tithi at 6am and the amanta month (Lahiri, sidereal),
+  then picks the day's devata: Navaratri gives the three Devis, then Ekadashi gives Vishnu, Shivaratri and Pradosha give
+  Shiva, Chaturthi gives Ganesha, Shukla Shashthi gives Kartikeya, Purnima gives Chandra, Amavasya gives Yama. On other
+  days Sunday gives Surya and Monday gives Shiva, and the rest rotate. Checked against real festival dates for 2024-26.
+  The first darshan of that devata each day gives **+10 punya** instead of double, so it can't be farmed. The title
+  HUD shows it as a "Today" card.
+- **The streak** counts days with any punya gained. It shows as a flame on the title HUD only while above zero, with
+  no penalty messages.
+- **Darshan cards** are at `#/cards`. All 33 devatas appear, and unmet ones show as silhouettes with the world they
+  dwell in. A met card flips to show a line about them, the sources, and where and when you met.
 
 ### 3. Daily darshan, tied to the Hindu calendar
 **Why:** a small daily goal brings players back, and festivals are when Indian players think of these stories.
