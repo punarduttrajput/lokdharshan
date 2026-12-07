@@ -11,6 +11,7 @@ import { lokaById } from './data/lokas.js';
 import { grahaById } from './data/grahas.js';
 import * as yatra from './game/yatra.js';
 import { prashnaView, mountPrashna } from './game/prashna.js';
+import { titleView, mountTitle } from './views/titleView.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
 
 const view = document.getElementById('view');
@@ -135,12 +136,15 @@ function render() {
   const { parts, q } = parse();
   const [a, b] = parts;
   const isHome = !a;
+  // the bare home route is the game's title screen; #/?explore (or a focused world) is the free Brahmanda
+  const titled = isHome && !q.has('explore') && !q.get('focus');
+  document.body.classList.toggle('title-on', titled);
   view.classList.toggle('over-cosmos', isHome);
   cosmosEl.classList.toggle('off', !isHome);
   cosmos?.setActive(isHome);
   let html;
   switch (a) {
-    case undefined: html = cosmosOverlay(); break;
+    case undefined: html = (titled ? titleView() : '') + cosmosOverlay(); break;
     case 'lokas': html = lokasView(); break;
     case 'loka': html = lokaView(b); break;
     case 'grahas': html = grahasView(); break;
@@ -170,7 +174,15 @@ function render() {
   if (a === 'prashna') mountPrashna(view.querySelector('.prashna-page'));
   if (a === 'lila') mountLila(view.querySelector('.lila-page'));
   if (a === 'yatra') yatra.mountYatra(view.querySelector('.yatra-page'), render);
-  if (isHome) view.querySelector('.cosmos-ui')?.insertAdjacentHTML('beforeend', yatra.welcome());
+  if (isHome && !titled) view.querySelector('.cosmos-ui')?.insertAdjacentHTML('beforeend', yatra.welcome());
+  if (titled) mountTitle(view.querySelector('.title-screen'), { onExplore: () => {
+    // lift the title off the Brahmanda already turning behind it, without reloading anything
+    history.replaceState(null, '', '#/?explore');
+    const ts = view.querySelector('.title-screen'); ts?.classList.add('leaving');
+    document.body.classList.remove('title-on');
+    setTimeout(() => ts?.remove(), 500);
+    document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === 'cosmos'));
+  } });
   trackVisit(a, b);
   yatra.decorate(view);
   document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra' }[a] ?? a)));

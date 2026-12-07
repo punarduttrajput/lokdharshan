@@ -160,6 +160,26 @@ export function decorate(root = document) {
   });
 }
 
+// ---- where the yatri stands, for the title screen: rank, progress, and the walk to continue ----
+export function summary() {
+  const r = rankFor(S.punya), i = ASCENT.indexOf(r), next = ASCENT[i + 1];
+  const count = (w) => walkedIn(w.id).filter((id) => need(w).includes(id)).length;
+  // continue: a walk begun but not finished, else the first open world not yet walked, else Bhurloka
+  const open = WORLDS.filter((w) => isOpen(w.id) && !isWalked(w.id));
+  const go = open.find((w) => count(w) > 0) || open[0];
+  // every open walk done: point to the nearest closed world and what opens it
+  const shut = go ? null : WORLDS.find((w) => !isOpen(w.id));
+  return {
+    started: started(), punya: S.punya, rank: r.loka, line: r.line, next: next?.loka || null, toNext: next ? next.at - S.punya : 0,
+    pct: next ? Math.round(((S.punya - r.at) / (next.at - r.at)) * 100) : 100,
+    worlds: WORLDS.filter((w) => isWalked(w.id)).length, worldsTotal: WORLDS.length,
+    met: DARSHAN.filter((d) => S.darshan[d.id]).length, metTotal: DARSHAN.length,
+    enemies: new Set(Object.keys(S.overcome).map((k) => k.split(':')[1])).size, enemiesTotal: RIPUS.length,
+    go: go && { id: go.id, name: go.name, sa: go.sa, k: count(go), n: need(go).length, color: lokaById(go.id)?.colors[0] },
+    shut: shut && { id: shut.id, name: shut.name, sa: shut.sa, why: gate(shut.id).why },
+  };
+}
+
 // ---- the Yatra page (#/yatra) ----
 export function yatraView() {
   const r = rankFor(S.punya), i = ASCENT.indexOf(r), next = ASCENT[i + 1];
@@ -189,7 +209,7 @@ export function yatraView() {
       </section>
       <ol class="ascent" aria-label="The seven upper worlds">${ladder}</ol>
     </div>
-    ${started() ? '' : `<div class="yatra-begin"><p>Your yatra has not begun. Start where the Puranas start, on the earth, and walk upward.</p><div class="row"><a class="btn gold" href="#/explore/bhur">Walk through Bhurloka</a><a class="btn" href="#/">Open the Brahmanda</a></div></div>`}
+    ${started() ? '' : `<div class="yatra-begin"><p>Your yatra has not begun. Start where the Puranas start, on the earth, and walk upward.</p><div class="row"><a class="btn gold" href="#/explore/bhur">Walk through Bhurloka</a><a class="btn" href="#/?explore">Open the Brahmanda</a></div></div>`}
     <section><h2>The worlds</h2><p class="muted">Walk every station of a world in 3D to light its lamp on the Brahmanda.</p><div class="yatra-worlds">${WORLDS.map(world).join('')}</div></section>
     <section><h2>The six enemies</h2><p class="muted">Met on the walks, between the places of a world. Each is dissolved by its own virtue, as Narada teaches in the Bhagavata (7.15).</p>
       <div class="ripu-album">${RIPUS.map((r) => { const won = Object.keys(S.overcome).find((k) => k.endsWith(':' + r.id));
