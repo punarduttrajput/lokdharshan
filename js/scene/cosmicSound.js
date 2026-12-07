@@ -1,0 +1,86 @@
+// The sound of the Brahmanda, heard on the title screen and the free view of the egg: no new recordings, but
+// the walks' own (audio/, CC0) changed into something vaster, and a drone made here.
+//   a deep hum: the low drone slowed to half speed, its top rolled off
+//   wind between the worlds: the wind loop, slowed and muffled
+//   a tanpura-like drone on Sa and Pa (with the octave), breathing slowly, made with oscillators
+//   now and then a singing bowl, pitched low and left to ring out in a long made reverb
+// It follows the Sound setting (lokdharshan.sound), and like all sound in a browser it waits for a first
+// tap or key press, then fades in.
+import { soundOn } from './sound.js';
+
+export function createCosmicSound() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  const ctx = new AC(), master = ctx.createGain(), bus = ctx.createGain();
+  master.gain.value = 0; master.connect(ctx.destination); bus.connect(master);
+  let closed = false, began = false;
+  const LEVEL = 0.8;
+
+  // a long reverb, made from decaying noise: the space the bowls ring in
+  const verb = ctx.createConvolver(), wet = ctx.createGain(); wet.gain.value = 0.55;
+  { const len = ctx.sampleRate * 7, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+    verb.buffer = ir; }
+  verb.connect(wet); wet.connect(bus);
+
+  // the drone of Sa and Pa: three voices a little detuned, their loudness slowly breathing
+  const SA = 65.4; // C2
+  const pad = ctx.createGain(); pad.gain.value = 0; pad.connect(bus);
+  const padTone = ctx.createBiquadFilter(); padTone.type = 'lowpass'; padTone.frequency.value = 700; padTone.Q.value = 0.4; padTone.connect(pad);
+  const voices = [[SA, 0.5], [SA * 1.5, 0.28], [SA * 2, 0.32], [SA * 3, 0.08]].flatMap(([f, v]) => [-4, 4].map((det) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; g.gain.value = v * 0.14;
+    o.connect(g); g.connect(padTone); return o; }));
+  const breath = ctx.createOscillator(), depth = ctx.createGain(); breath.frequency.value = 0.07; depth.gain.value = 0.05; breath.connect(depth); depth.connect(pad.gain);
+  // and the filter opens and closes slower still, like a cloud passing
+  const sweep = ctx.createOscillator(), sweepD = ctx.createGain(); sweep.frequency.value = 0.023; sweepD.gain.value = 260; sweep.connect(sweepD); sweepD.connect(padTone.frequency);
+
+  // recordings: the drone and wind as slow, dark loops; the bowl kept for its strikes
+  const buf = {};
+  const loop = (name, rate, cutoff, v) => {
+    if (!buf[name]) return;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = buf[name]; s.loop = true; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = cutoff; g.gain.value = v;
+    s.connect(f); f.connect(g); g.connect(bus); g.connect(verb); s.start(0, Math.random() * buf[name].duration);
+  };
+  const loaded = Promise.all(['drone', 'wind', 'found'].map((n) => fetch(`audio/${n}.mp3`).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { buf[n] = b; }).catch(() => { /* a missing sound is simply silent */ })));
+
+  // a singing bowl struck somewhere far off: low, soft, ringing into the reverb
+  function bowl(v = 0.22, rate) {
+    if (!buf.found || ctx.state !== 'running') return;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner?.();
+    s.buffer = buf.found; s.playbackRate.value = rate ?? [0.5, 0.5625, 0.667, 0.75][Math.floor(Math.random() * 4)]; g.gain.value = v;
+    s.connect(g); if (p) { p.pan.value = Math.random() * 1.4 - 0.7; g.connect(p); p.connect(bus); p.connect(verb); } else { g.connect(bus); g.connect(verb); }
+    s.start();
+  }
+  let bowlT = null;
+  const nextBowl = () => { bowlT = setTimeout(() => { bowl(); nextBowl(); }, 14000 + Math.random() * 16000); };
+
+  // everything starts together once the browser allows sound, and fades in over a few seconds
+  function begin() {
+    if (began || closed || ctx.state !== 'running') return; began = true;
+    loaded.then(() => {
+      if (closed) return;
+      loop('drone', 0.5, 520, 0.5); loop('wind', 0.6, 900, 0.22);
+      [...voices, breath, sweep].forEach((o) => o.start());
+      pad.gain.setTargetAtTime(0.18, ctx.currentTime, 3);
+      master.gain.setTargetAtTime(soundOn() ? LEVEL : 0, ctx.currentTime, 1.6);
+      setTimeout(() => bowl(0.26, 0.5), 2500); nextBowl();
+    });
+  }
+  const unlock = () => { if (ctx.state === 'suspended') ctx.resume().then(begin); else begin(); };
+  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+  if (ctx.state === 'running') begin();
+
+  return {
+    get waiting() { return ctx.state !== 'running'; },
+    // a soft high chime as the menu selection moves
+    tick() { if (began && soundOn()) bowl(0.06, 2 + Math.random() * 0.2); },
+    setOn(on) { master.gain.setTargetAtTime(on && began ? LEVEL : 0, ctx.currentTime, 0.4); if (on) unlock(); },
+    // fade out, then let go of everything
+    dispose() {
+      if (closed) return; closed = true; clearTimeout(bowlT);
+      removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock);
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.35);
+      setTimeout(() => ctx.close().catch(() => {}), 1600);
+    },
+  };
+}

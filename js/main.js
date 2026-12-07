@@ -12,6 +12,7 @@ import { grahaById } from './data/grahas.js';
 import * as yatra from './game/yatra.js';
 import { prashnaView, mountPrashna } from './game/prashna.js';
 import { titleView, mountTitle } from './views/titleView.js';
+import { createCosmicSound } from './scene/cosmicSound.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
 
 const view = document.getElementById('view');
@@ -132,6 +133,7 @@ function parse() {
   const [path, qs] = raw.split('?');
   return { parts: path.split('/').filter(Boolean), q: new URLSearchParams(qs || '') };
 }
+let cosmic = null;
 function render() {
   const { parts, q } = parse();
   const [a, b] = parts;
@@ -162,6 +164,8 @@ function render() {
   }
   timers.forEach(clearTimeout); timers = []; clearTimeout(darshanT);
   closeLila(true);
+  // the hum of the Brahmanda plays on the title screen and the free egg, and fades as soon as you leave them
+  if (isHome) cosmic ??= createCosmicSound(); else { cosmic?.dispose(); cosmic = null; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   particles?.dispose(); particles = null;
   world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk', 'ripu-on');
@@ -175,7 +179,7 @@ function render() {
   if (a === 'lila') mountLila(view.querySelector('.lila-page'));
   if (a === 'yatra') yatra.mountYatra(view.querySelector('.yatra-page'), render);
   if (isHome && !titled) view.querySelector('.cosmos-ui')?.insertAdjacentHTML('beforeend', yatra.welcome());
-  if (titled) mountTitle(view.querySelector('.title-screen'), { onExplore: () => {
+  if (titled) mountTitle(view.querySelector('.title-screen'), { onSound: (on) => cosmic?.setOn(on), onMove: () => cosmic?.tick(), onExplore: () => {
     // lift the title off the Brahmanda already turning behind it, without reloading anything
     history.replaceState(null, '', '#/?explore');
     const ts = view.querySelector('.title-screen'); ts?.classList.add('leaving');

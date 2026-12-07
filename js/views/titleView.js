@@ -61,7 +61,7 @@ export function titleView() {
       </ul></nav>
       <div class="ts-settings" role="group" aria-label="Settings">
         <button data-ts="pilgrim" aria-label="Walk as">Pilgrim <b>${setting.pilgrim()}</b></button>
-        <button data-ts="sound" aria-label="Sound in the worlds">Sound <b>${setting.sound()}</b></button>
+        <button data-ts="sound" aria-label="Sound">Sound <b>${setting.sound()}</b></button>
         <button data-ts="narrate" aria-label="Narration of each place">Narration <b>${setting.narrate()}</b></button>
       </div>
     </div>
@@ -70,11 +70,15 @@ export function titleView() {
 }
 
 // the title screen's own controls: settings, Explore (lifts the screen off the Brahmanda), keyboard menu
-export function mountTitle(root, { onExplore }) {
+export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () => {} }) {
   if (!root) return () => {};
   const items = [...root.querySelectorAll('.tm-item')];
   let at = 0;
-  const mark = (i, focus = true) => { at = (i + items.length) % items.length; items.forEach((a, k) => a.classList.toggle('sel', k === at)); if (focus) items[at].focus({ preventScroll: true }); };
+  const mark = (i, focus = true) => {
+    const was = at; at = (i + items.length) % items.length;
+    if (at !== was) onMove(); // a soft chime as the selection moves
+    items.forEach((a, k) => a.classList.toggle('sel', k === at)); if (focus) items[at].focus({ preventScroll: true });
+  };
   mark(0, false);
   items.forEach((a, k) => a.addEventListener('pointerenter', () => mark(k, false)));
   items.forEach((a, k) => a.addEventListener('focus', () => mark(k, false)));
@@ -82,7 +86,7 @@ export function mountTitle(root, { onExplore }) {
     const s = e.target.closest('[data-ts]');
     if (s) {
       const k = s.dataset.ts;
-      if (k === 'sound') set('sound', setting.sound() === 'On' ? '0' : '1');
+      if (k === 'sound') { set('sound', setting.sound() === 'On' ? '0' : '1'); onSound(setting.sound() === 'On'); }
       if (k === 'pilgrim') set('pilgrim', setting.pilgrim() === 'Man' ? 'woman' : 'man');
       if (k === 'narrate') set('narrate', setting.narrate() === 'On' ? '0' : '1');
       s.querySelector('b').textContent = setting[k]();
