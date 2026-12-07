@@ -623,6 +623,9 @@ export function createReal(ctx) {
         const pool = new THREE.Mesh(own(new THREE.CylinderGeometry(6.5, 6.5, 0.3, 40)), water); pool.position.set(0, 0.2, -4); pool.receiveShadow = true; g.add(pool);
         cyl(g, 7.1, 7.3, 0.5, stone, 0, -0.05, -4, 40); // the pool's stone rim, just below the water
         const spray = halo('#eef6ff', 7, 0.5); spray.position.set(0, 1.2, -6.5); g.add(spray); anims.push((t) => { spray.scale.setScalar(6.5 + Math.sin(t * 3) * 0.6); });
+        // Ganga herself, on a rock in the pool before the falls
+        if (kit?.statue) { cyl(g, 1.5, 1.9, 1, stone, 0, 0.4, -3.6, 24); const holder = new THREE.Group(); holder.position.set(0, 0.9, -3.6); g.add(holder);
+          kit.statue({ ...s, image: 'img/devatas/art/ganga.webp', optional: true, color: '#9fd4ff' }, holder, { H: 7.5 }); }
         return { look: 6, dist: 24, height: 2, r: 7.5 };
       }
       // Varaha raises the Earth from the waters (SB 3.13): steps down into the ocean, and the Earth rising
@@ -660,6 +663,9 @@ export function createReal(ctx) {
           const rp = ((c - 1) / 7); ring.scale.setScalar(4 + Math.max(0, rp) * 22); ring.material.opacity = c > 1 && c < 8 ? (1 - rp) * 0.55 : 0;
           glowB.material.opacity = up * 0.75;
         });
+        // Varaha himself, beside the way down to the water (shown once img/devatas/art/varaha.webp exists)
+        if (kit?.statue) { const ped = box(g, 3, 1, 3, stone, -8.5, baseY + 0.5, -Math.max(1, shoreD - 4) * 0.45); const holder = new THREE.Group(); holder.position.set(ped.position.x, baseY + 1, ped.position.z); holder.rotation.y = 0.35; g.add(holder);
+          kit.statue({ ...s, image: 'img/devatas/art/varaha.webp', optional: true, color: '#e8c070' }, holder, { H: 8.5 }); }
         // the yatri stands at the station and looks out to where the Earth rises
         const look = g.position.clone().addScaledVector(seaDir, -EZ);
         return { look: 3, dist: 22, height: 3, r: 4, toward: [look.x, look.z], face: [look.x, look.z] };

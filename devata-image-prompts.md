@@ -43,3 +43,28 @@ Every prompt ends with the same style line, so the figures match:
 | `bhrigu` | the sage Bhrigu, an elderly rishi with a long white beard and a hair bun, seated in meditation, holding a water pot and a staff |
 | `narada` | the sage Narada, a wandering rishi standing and playing a veena lute, long beard, topknot, flower garland |
 | `dhruva` | the child Dhruva, a five-year-old boy standing on one leg in deep meditation with hands joined, a bright star shining above his head |
+
+### Colourful style line (use instead of the golden one)
+
+> rendered as a single hand-painted temple statue in rich traditional colours: deep blue, emerald, saffron and crimson
+> clothing and jewellery, natural skin tones (blue skin for Vishnu, Krishna and their avatars), gold only on crowns and
+> ornaments, glossy enamel finish, soft studio lighting, full figure from head to feet with space around it, centered,
+> front view, isolated on a pure black background, no text, no border, no frame
+
+## Story figures (for the story stations in the worlds)
+
+Same style line at the end. Save into `img\devatas\ai\` with the file name shown; each one appears at its story station once it is added.
+
+| File | Station | Prompt |
+|---|---|---|
+| `varaha` | Bhurloka: Varaha lifts the Earth | Varaha, the boar avatar of Vishnu: a mighty four-armed deity with a man's body and a wild boar's head, standing tall, lifting the small round Earth (with Bhumi Devi seated on it) on his raised tusk, holding a discus and a conch in two hands, crown, garland |
+| `ganga` | Bhurloka: The descent of the Ganga | the river goddess Ganga standing on a makara (crocodile-headed sea creature), holding a water pot and a lotus, flowing water falling from her raised hand, crown |
+| `mohini` | Svarloka: The churning of the ocean | Mohini, the enchantress form of Vishnu, standing gracefully holding a golden pot of nectar (amrita), crown, jewellery, flowing silk sari |
+| `rahu` | Bhuvarloka: Rahu's grudge | Rahu, the severed head of an asura: a fierce crowned head with flowing hair and a serpent's coiling tail below it, riding a dark lion, holding a sword |
+| `tripurantaka` | Talatala: The fall of Tripura | Shiva as Tripurantaka, standing in a warrior stance drawing a great bow, an arrow aimed upward, matted hair with a crescent moon, three small floating cities above |
+| `kaliya-krishna` | Mahatala: Kaliya and the Yamuna | the boy Krishna dancing on the spread hoods of the many-headed serpent Kaliya, one leg raised, holding the serpent's tail, peacock feather in his hair |
+| `sarama` | Rasatala: Sarama and the Panis | Sarama, the divine hound of Indra: a noble dog standing alert with a jewelled collar, head raised |
+| `ulupi` | Patala: Ulupi and Arjuna | Ulupi, a Naga princess: a graceful woman with a small cobra hood rising behind her head, standing, holding a glowing jewel, crown |
+| `balarama` | Ananta: Balarama | Balarama, elder brother of Krishna: a strong fair youth standing, holding a plough over one shoulder and a pestle-club, a cobra hood canopy behind his head, crown |
+| `chitragupta` | Pitriloka: Chitragupta's ledger | Chitragupta, the divine record-keeper of Yama, seated cross-legged writing in a great open palm-leaf ledger with a reed pen, crown |
+| `jaya-vijaya` | Jana: The curse at Vaikuntha's gate | Jaya and Vijaya, the two four-armed doorkeepers of Vaikuntha, standing either side of a doorway holding maces, crowns |

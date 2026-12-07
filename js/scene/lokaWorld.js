@@ -20,6 +20,10 @@ import { createSound } from './sound.js';
 
 // ---- small helpers ----
 const C = (h) => new THREE.Color(h);
+// story stations and the statue that tells each one (img/devatas/art/<id>.webp; prompts in devata-image-prompts.md)
+const STORY_FIGURES = [[/churning/i, 'mohini'], [/rahu/i, 'rahu'], [/three steps/i, 'vamana'], [/tripura/i, 'tripurantaka'],
+  [/kaliya/i, 'kaliya-krishna'], [/sarama/i, 'sarama'], [/ulupi/i, 'ulupi'], [/narada/i, 'narada'], [/balarama/i, 'balarama'],
+  [/would not move/i, 'dhruva'], [/vaikuntha/i, 'jaya-vijaya']];
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
 function vnoise(x, z) { const X = Math.floor(x), Z = Math.floor(z), u = x - X, v = z - Z, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
   return (hash(X, Z) * (1 - a) + hash(X + 1, Z) * a) * (1 - b) + (hash(X, Z + 1) * (1 - a) + hash(X + 1, Z + 1) * a) * b; }
@@ -242,6 +246,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const pageM = trimFor(s.color, 1.3);
       for (const sd of [-1, 1]) { const pg = box(1.7, 0.08, 2.2, pageM); pg.position.set(sd * 0.88, 2.42, 0); pg.rotation.z = -sd * 0.12; g.add(pg); }
       const sh = glow(s.color, 6, 0.6); sh.position.y = 3; g.add(sh);
+      // Chitragupta at his ledger, seated behind the desk
+      if (/chitragupta/i.test(s.title)) { const holder = new THREE.Group(); holder.position.set(0, 0.4, -2.2); g.add(holder);
+        statues.push(makeStatue({ ...s, image: 'img/devatas/art/chitragupta.webp', optional: true }, holder, { H: 5.6 })); }
       // the record rising off the pages as motes of script
       g.add(cloud(260, (i, c) => { c.set(s.color); return { p: [(Math.random() - 0.5) * 3, Math.random() * 14, (Math.random() - 0.5) * 2], s: 0.7 + Math.random() }; }, pointsMat(0.9, 14)));
       // tall shelves of record behind
@@ -325,6 +332,11 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const ins = box(2.6, 4.2, 0.1, trimFor(s.color, 0.9)); ins.position.set(0, 3.3, 0.42); g.add(ins);
       const top = new THREE.Mesh(own(new THREE.ConeGeometry(2.1, 1.4, 4)), stone); top.position.y = 6.7; top.rotation.y = Math.PI / 4; top.scale.z = 0.35; g.add(top);
       const gl = glow(s.color, 8, 0.45); gl.position.set(0, 3.3, 1); g.add(gl);
+      // the story's own figure stands before the stele, once its statue art exists
+      const fig = STORY_FIGURES.find(([re]) => re.test(s.title))?.[1];
+      if (fig) { const ped = cyl(1.2, 1.4, 0.6, stone, 24); ped.position.set(0, 0.3, 2.4); g.add(ped);
+        const holder = new THREE.Group(); holder.position.set(0, 0.6, 2.4); g.add(holder);
+        statues.push(makeStatue({ ...s, image: `img/devatas/art/${fig}.webp`, optional: true }, holder, { H: 5.4 })); }
       return { look: 3.5, dist: 13, height: 1.5 };
     },
   };
@@ -336,7 +348,10 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const st = { s, holder, ready: false, start: -1, points: null, plane: null, U: null, delay };
     (async () => {
       let img = null, used = null, emb = false;
-      if (d?.image) { try { img = await loadImage(d.image); used = d.image; } catch { img = null; } }
+      // a story figure brings its own image (s.image); `optional` ones stay away until their art exists
+      const src = s.image || d?.image;
+      if (src) { try { img = await loadImage(src); used = src; } catch { img = null; } }
+      if (!img && s.optional) return;
       if (!img) { img = await emblemImage(emblemSvg(d?.emblem || 'lotus'), s.color); emb = true; }
       if (disposed) return;
       const S = sample(img, { emblem: emb, step: emb ? 2 : 1, tint: s.color, maxH });
