@@ -53,7 +53,7 @@ export function titleView() {
       </div>
       <nav class="ts-menu" aria-label="Main menu"><ul>
         ${first}
-        ${item('#/yatra', 'Choose a world', 'Nineteen worlds: walk the open ones, unlock the rest')}
+        ${item('#/worlds', 'Choose a world', 'Nineteen worlds: walk the open ones, unlock the rest')}
         ${item('#/?explore', 'Explore the Brahmanda', 'The cosmic egg in 3D, to turn and fly through', 'data-explore')}
         ${item('#/prashna', 'Prashna', 'Questions and orderings, for punya')}
         ${item('#/lila', 'Lila', 'Three short journeys: Meru, Dhruva, the egg')}

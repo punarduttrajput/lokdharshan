@@ -180,6 +180,14 @@ export function summary() {
   };
 }
 
+// ---- one world's standing, for the world select: stations walked, open or closed, and what opens it ----
+export function worldState(id) {
+  const W = worldFor(id); if (!W) return null;
+  const n = need(W).length, k = walkedIn(id).filter((s) => need(W).includes(s)).length, open = isOpen(id), g = gate(id);
+  const state = !open ? (g.walk && !isWalked(g.walk) ? `Walk ${worldFor(g.walk).name} first` : `Opens at ${g.punya} punya`) : k === n ? 'Complete' : k ? `${k} of ${n} found` : 'Open';
+  return { id, name: W.name, sa: W.sa, n, k, open, done: open && k === n, state, enemies: overcomeIn(id).length };
+}
+
 // ---- the Yatra page (#/yatra) ----
 export function yatraView() {
   const r = rankFor(S.punya), i = ASCENT.indexOf(r), next = ASCENT[i + 1];

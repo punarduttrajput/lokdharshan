@@ -500,20 +500,36 @@ body.in-world { overflow: hidden; }
 .ws-x:hover { border-color: var(--gold); color: var(--gold-hi); }
 .world-card.show ~ .world-strip { width: min(680px, calc(100vw - 500px)); left: calc(50% - 220px); }
 .world-tools { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.world-found { font-size: 13px; color: var(--gold-hi); background: rgba(7, 11, 26, .6); border: 1px solid var(--line2); padding: 4px 11px; border-radius: 999px; }
+.world-found { white-space: nowrap; font-size: 13px; color: var(--gold-hi); background: rgba(7, 11, 26, .6); border: 1px solid var(--line2); padding: 4px 11px; border-radius: 999px; }
 .world-found:empty { display: none; }
 .world-narrate { font: 600 12.5px var(--sans); color: var(--ink); background: rgba(7, 11, 26, .6); border: 1px solid var(--line2); padding: 5px 12px 5px 28px; border-radius: 999px; cursor: pointer; position: relative; }
 .world-narrate::before { content: ''; position: absolute; left: 11px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; border: 1.5px solid var(--muted); }
 .world-pilgrim { padding-left: 12px; } .world-pilgrim::before { display: none; }
 .world-narrate.on { border-color: var(--gold); color: var(--gold-hi); }
 .world-narrate.on::before { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px var(--gold); }
-.free-walk .station-label { cursor: default; }
 .world-card.show ~ .world-hint { opacity: 0; }
+/* inside a world the site's menu steps aside: the game's own head (Leave, the counts, settings) is all that shows */
+body.in-world { --top: 0px; }
+body.in-world .topbar { display: none; }
+/* the way on: a compass to the next place not yet found */
+.yatri-guide { position: absolute; left: 50%; bottom: 112px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; border-radius: 999px;
+  background: rgba(7, 11, 26, .74); border: 1px solid rgba(242, 181, 68, .45); box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 24px rgba(242, 181, 68, .12); backdrop-filter: blur(10px);
+  transform: translate(-50%, 10px); opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; }
+.yatri-guide.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.yg-arrow { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, rgba(242, 181, 68, .3), transparent 70%); transition: transform .25s; }
+.yg-arrow svg { width: 20px; height: 20px; fill: var(--gold-hi); filter: drop-shadow(0 0 6px var(--gold)); }
+.yg-text { display: grid; line-height: 1.2; min-width: 0; }
+.yg-text small { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.yg-text b { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.yg-go { font: 600 13px var(--sans); color: #1a1000; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+.yg-go kbd { font: 600 10.5px var(--sans); margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: rgba(0, 0, 0, .18); }
+.ripu-on .yatri-guide, .ripu-on .world-card { opacity: 0 !important; pointer-events: none !important; }
+@media (pointer: coarse) { .yg-go kbd { display: none; } }
 /* an inner enemy met on the walk: its panel, top centre, in its own colour */
-.ripu-hud { position: absolute; left: 50%; top: 20px; z-index: 4; width: min(520px, calc(100vw - 40px)); padding: 12px 16px 14px; border-radius: 16px;
+.ripu-hud { position: absolute; right: 20px; top: 20px; z-index: 4; width: min(480px, calc(100vw - 600px)); min-width: 340px; padding: 12px 16px 14px; border-radius: 16px;
   background: rgba(10, 7, 16, .82); border: 1px solid color-mix(in srgb, var(--rc, #f2b544) 55%, transparent); box-shadow: 0 0 30px color-mix(in srgb, var(--rc, #f2b544) 25%, transparent), var(--shadow);
-  backdrop-filter: blur(12px); transform: translate(-50%, -10px); opacity: 0; transition: opacity .35s, transform .35s; }
-.ripu-hud.in { opacity: 1; transform: translate(-50%, 0); }
+  backdrop-filter: blur(12px); transform: translateY(-10px); opacity: 0; transition: opacity .35s, transform .35s; }
+.ripu-hud.in { opacity: 1; transform: none; }
 .rh-top { display: flex; align-items: baseline; gap: 8px; }
 .rh-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 10px var(--rc); align-self: center; }
 .rh-name { font-family: var(--display); font-size: 22px; color: var(--ink); }
@@ -575,14 +591,23 @@ body.in-world { overflow: hidden; }
   .world-card { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 68%; padding: 16px 18px; transform: translateY(24px); }
   .world-card h2 { font-size: 27px; }
   .world-card p { font-size: 14px; }
-  .world-strip { top: 124px; bottom: auto; width: calc(100vw - 24px); padding: 10px 10px 10px 14px; gap: 10px; transform: translate(-50%, -10px); }
+  .world-strip { top: 150px; bottom: auto; width: calc(100vw - 24px); padding: 10px 10px 10px 14px; gap: 10px; transform: translate(-50%, -10px); }
   .world-card.show ~ .world-strip { width: calc(100vw - 24px); left: 50%; }
   .world-strip h2 { font-size: 19px; }
-  .world-tools { margin-top: 4px; }
+  .world-tools { margin-top: 4px; flex-wrap: wrap; gap: 6px; }
+  .world-strip .kicker { display: none; }
   .world-hint { display: none; }
+  .yatri-guide { left: auto; right: 10px; bottom: 16px; transform: translateY(10px); max-width: calc(100vw - 150px); gap: 8px; padding: 6px 6px 6px 8px; }
+  .yatri-guide.show { transform: none; }
+  .yg-text b { font-size: 12.5px; max-width: 100%; }
+  .yg-text small { display: none; }
+  .yg-go span, .yg-go kbd { display: none; } .yg-go::after { content: 'Go ›'; }
+  .yg-go { padding: 7px 11px; }
   .pit-grid { grid-template-columns: repeat(7, 1fr); }
 }
 .world-label.far { opacity: 0; pointer-events: none !important; }
+/* a narrow window with a mouse has no thumb-stick: keep the keys' hint, small, at the foot */
+@media (max-width: 720px) and (pointer: fine) { .world-hint { display: block; top: auto; bottom: 16px; left: 12px; right: auto; font-size: 11px; max-width: 40vw; border-radius: 12px; } }
 .world-head::before { content: ""; position: absolute; inset: -50px -110px -40px -60px; z-index: -1; pointer-events: none; background: radial-gradient(60% 60% at 30% 45%, rgba(2, 3, 10, .7), rgba(2, 3, 10, .3) 60%, transparent); }
 
 /* ---------- yatra: punya, darshan and the ascent ---------- */
@@ -930,4 +955,49 @@ body.title-on .cosmos-ui, body.title-on .cosmos-label { visibility: hidden; }
   .ts-dev { font-size: 22px; }
   .ts-menu ul { margin-top: 22px; }
   .tm-label { font-size: 24px; }
+}
+
+/* ---------- the world select (#/worlds): a game screen, the worlds laid out as the egg stands ---------- */
+body.select-on .topbar { display: none; }
+body.select-on { --top: 0px; background: radial-gradient(120% 80% at 50% 0%, #1c1640 0%, #0a0c22 45%, #04050f 100%) fixed; }
+.world-select { max-width: 1180px; margin: 0 auto; padding: 28px 28px 60px; }
+.wsl-head { display: flex; align-items: center; gap: 22px; margin-bottom: 18px; }
+.wsl-head h1 { font-size: clamp(34px, 4.4vw, 54px); margin: 0; line-height: 1; }
+.wsl-head .kicker { margin: 0 0 6px; }
+.wsl-back { font-size: 14px; color: var(--muted); padding: 8px 14px; border: 1px solid var(--line2); border-radius: 999px; background: rgba(7, 11, 26, .5); }
+.wsl-back:hover { color: var(--gold-hi); border-color: var(--gold); }
+.wsl-punya { margin-left: auto; display: grid; justify-items: end; font-size: 14px; color: var(--muted); }
+.wsl-punya b { font: 600 30px var(--sans); color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.wsl-punya small { color: var(--dim); }
+.wsl-band { margin-top: 22px; }
+.wsl-band h2 { font-size: 24px; margin: 0 0 10px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.wsl-band h2 small { font: 400 13px var(--sans); color: var(--dim); }
+.wsl-band ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.wsel { position: relative; display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 14px; border-radius: 16px; text-decoration: none !important;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 16%, rgba(14, 18, 44, .9)), rgba(10, 12, 30, .92)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+  transition: transform .2s, box-shadow .2s, border-color .2s; }
+.wsel:hover, .wsel:focus-visible { transform: translateY(-3px); border-color: var(--c); box-shadow: 0 12px 30px rgba(0, 0, 0, .45), 0 0 26px color-mix(in srgb, var(--c) 30%, transparent); }
+.wsel-orb { grid-row: span 2; position: relative; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--gold) calc(var(--p) * 1%), rgba(255, 255, 255, .1) 0); }
+.wsel-orb i { position: absolute; inset: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--c) 45%, color-mix(in srgb, var(--c) 40%, #000) 100%); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 60%, transparent); }
+.wsel-orb svg { position: relative; width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2; filter: drop-shadow(0 1px 3px #000); }
+.wsel-name { font-family: var(--display); font-size: 21px; color: var(--ink); line-height: 1.1; align-self: end; }
+.wsel-name .sa { display: block; font-family: var(--deva); font-size: 13px; color: var(--gold); }
+.wsel-state { font-size: 12.5px; color: var(--muted); align-self: start; margin-top: 3px; }
+.wsel.done .wsel-state { color: var(--gold-hi); }
+.wsel.closed { filter: saturate(.35); opacity: .72; }
+.wsel.closed .wsel-orb i { opacity: .55; }
+.wsel.closed:hover { opacity: 1; filter: none; }
+.wsel.next { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 30px rgba(242, 181, 68, .25); }
+.wsel-tag { position: absolute; top: -9px; right: 12px; font: 700 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #1a1000; background: var(--gold); padding: 3px 9px; border-radius: 999px; }
+.wsl-foot { margin-top: 30px; text-align: center; font-size: 14px; }
+@media (max-width: 720px) {
+  .world-select { padding: 16px 14px 40px; }
+  .wsl-head { flex-wrap: wrap; gap: 12px; }
+  .wsl-head > div:nth-child(2) { order: 3; width: 100%; }
+  .wsl-band ul { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wsel { grid-template-columns: 40px 1fr; padding: 11px; column-gap: 10px; }
+  .wsel-orb { width: 40px; height: 40px; }
+  .wsel-name { font-size: 17px; }
+  .wsel-state { font-size: 11.5px; }
 }

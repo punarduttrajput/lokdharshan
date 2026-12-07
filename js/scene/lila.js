@@ -80,15 +80,19 @@ export function meru(container, hud) {
   const sun = new THREE.DirectionalLight(C('#ffe7b0'), 1.5); sun.position.set(40, 60, 25); scene.add(sun);
   scene.add(starField(1400, 900, 1.6, tex, (d) => d.y > -0.05));
 
+  // the same photographed ground the walks use (img/terrain, CC0), so this journey looks of a piece with them
+  const loader = new THREE.TextureLoader();
+  const tiled = (name, rx, ry = rx, srgb = false) => { const t = loader.load(`img/terrain/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; S.cleanup(() => t.dispose()); return t; };
   // the land of Ilavrita around the mountain
-  const land = new THREE.Mesh(new THREE.CircleGeometry(160, 72), new THREE.MeshStandardMaterial({ color: C('#1b3418'), roughness: 1 }));
+  const land = new THREE.Mesh(new THREE.CircleGeometry(160, 72), new THREE.MeshStandardMaterial({ color: C('#6f8a5c'), map: tiled('grass_diff', 70, 70, true), normalMap: tiled('grass_nor', 70), roughness: 1 }));
   land.rotation.x = -Math.PI / 2; scene.add(land);
-  const ilavrita = new THREE.Mesh(new THREE.CircleGeometry(34, 72), new THREE.MeshStandardMaterial({ color: C('#2c5226'), roughness: 1 }));
+  const ilavrita = new THREE.Mesh(new THREE.CircleGeometry(34, 72), new THREE.MeshStandardMaterial({ color: C('#a6c487'), map: tiled('grass_diff', 16, 16, true), normalMap: tiled('grass_nor', 16), roughness: 1 }));
   ilavrita.rotation.x = -Math.PI / 2; ilavrita.position.y = 0.02; scene.add(ilavrita);
 
   // Meru: golden, wider at the summit (32,000 yojanas) than at the foot (16,000), in stepped tiers
-  // no environment map to reflect, so a mostly diffuse gold with its own glow reads better than a metal
-  const gold = new THREE.MeshStandardMaterial({ color: C('#f2c25a'), metalness: 0.25, roughness: 0.45, emissive: C('#a8640e'), emissiveIntensity: 0.55 });
+  // no environment map to reflect, so a mostly diffuse gold with its own glow reads better than a metal; a carved
+  // stone grain keeps it from looking like plastic
+  const gold = new THREE.MeshStandardMaterial({ color: C('#f2c25a'), metalness: 0.25, roughness: 0.5, emissive: C('#a8640e'), emissiveIntensity: 0.5, normalMap: tiled('rock_nor', 4, 1), normalScale: new THREE.Vector2(0.6, 0.6) });
   const TIERS = 7, H = 26;
   for (let i = 0; i < TIERS; i++) {
     const r0 = 4 + i * 0.62, r1 = 4 + (i + 1) * 0.62, h = H / TIERS;
@@ -101,14 +105,23 @@ export function meru(container, hud) {
   // the four buttresses with their trees, and the four rivers flowing from them
   const DIRS = { East: 0, South: Math.PI / 2, West: Math.PI, North: Math.PI * 1.5 };
   const VARSHA = { East: 'bhadrashva', South: 'bharata', West: 'ketumala', North: 'uttarakuru' };
-  const hill = new THREE.MeshStandardMaterial({ color: C('#5d6b4a'), roughness: 0.95 });
+  const hill = new THREE.MeshStandardMaterial({ color: C('#a0a48c'), map: tiled('rock_diff', 2, 2, true), normalMap: tiled('rock_nor', 2), roughness: 0.95 });
+  // each buttress's great tree: a trunk and a crown of clustered leaves, not a single ball
+  const bark = new THREE.MeshStandardMaterial({ color: C('#5a4030'), roughness: 0.9 });
+  const leaf = new THREE.MeshStandardMaterial({ color: C('#3f8a3a'), emissive: C('#1d4a18'), emissiveIntensity: 0.35, roughness: 0.85, flatShading: true });
+  const greatTree = (x, z) => {
+    const g = new THREE.Group(); g.position.set(x, 8.6, z);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 2.4, 8), bark); trunk.position.y = 0.8; g.add(trunk);
+    [[0, 2.6, 0, 1.5], [1.1, 2.2, 0.4, 1.05], [-1, 2.3, -0.3, 1.1], [0.3, 2.1, -1.1, 1], [-0.4, 2.2, 1.1, 1], [0.1, 3.4, 0.1, 1]].forEach(([px, py, pz, r]) => {
+      const c = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leaf); c.position.set(px, py, pz); c.scale.y = 0.8; g.add(c); });
+    scene.add(g); return g;
+  };
   const river = new THREE.MeshBasicMaterial({ color: C('#7fc4ff'), transparent: true, opacity: 0.55, depthWrite: false });
   const buttresses = MERU.buttresses.map((b) => {
     const a = DIRS[b.dir], x = Math.cos(a), z = Math.sin(a);
     const cone = new THREE.Mesh(new THREE.ConeGeometry(4, 9, 7), hill); cone.position.set(x * 9.5, 4.5, z * 9.5); scene.add(cone);
-    const tree = new THREE.Mesh(new THREE.SphereGeometry(1.8, 14, 10), new THREE.MeshStandardMaterial({ color: C('#3f8a3a'), emissive: C('#1d4a18'), emissiveIntensity: 0.5 }));
-    tree.position.set(x * 9.5, 9.6, z * 9.5); scene.add(tree);
-    const lab = S.label(`${b.name} <small>${b.dir}</small>`, 'minor'); lab.position.set(x * 9.5, 13, z * 9.5); scene.add(lab);
+    greatTree(x * 9.5, z * 9.5);
+    const lab = S.label(`${b.name} <small>${b.dir}</small>`, 'minor'); lab.position.set(x * 9.5, 14.2, z * 9.5); scene.add(lab);
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(70, 1.4), river); strip.rotation.x = -Math.PI / 2; strip.rotation.z = -a; strip.position.set(x * 46, 0.05, z * 46); scene.add(strip);
     const rv = MERU.rivers.find((r) => r.toLowerCase().includes(b.dir.toLowerCase())) || '';
     return { ...b, a, lab, river: rv.replace(/\s*\(.*\)$/, ''), riverNote: rv, varsha: VARSHAS.find((v) => v.id === VARSHA[b.dir]) };

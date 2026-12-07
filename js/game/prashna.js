@@ -51,7 +51,7 @@ function build() {
     const R = (L.rulers || []).map(devataById).filter(Boolean);
     if (R.length) add({ id: 'ruler:' + L.id, ask: `Who rules or dwells as lord in ${L.name}?`, answer: R[0].name, choices: options(R[0].name, DEVATAS.filter((x) => !R.includes(x) && !x.abode.includes(L.id)).map((x) => x.name)), learn: `${L.name} is the realm of ${R.map((r) => r.name).join(', ')}.`, href: '#/loka/' + L.id });
   }
-  LOKAS.forEach((L, i) => { const up = LOKAS[i - 1]; if (up) add({ id: 'above:' + L.id, ask: `Which world lies directly above ${L.name}?`, answer: up.name, choices: options(up.name, LOKAS.filter((x) => x !== L).map((x) => x.name)), learn: `Going up from ${L.name}, the next world is ${up.name}.`, href: '#/lokas' }); });
+  LOKAS.forEach((L, i) => { const up = LOKAS[i - 1]; if (up) add({ id: 'above:' + L.id, ask: `Which world lies directly above ${L.name}?`, answer: up.name, choices: options(up.name, LOKAS.filter((x, j) => x !== L && Math.abs(j - i) <= 4).map((x) => x.name)), learn: `Going up from ${L.name}, the next world is ${up.name}.`, href: '#/lokas' }); });
   for (const G of ALL_GRAHAS) {
     if (has(G.day)) add({ id: 'day:' + G.id, ask: `Which day belongs to ${G.name}?`, answer: G.day, choices: options(G.day, ALL_GRAHAS.map((x) => x.day).filter(has)), learn: `${G.name}’s day is ${G.day}.`, href: '#/graha/' + G.id });
     if (has(G.gem)) add({ id: 'gem:' + G.id, ask: `Which gem is worn for ${G.name}?`, answer: G.gem, choices: options(G.gem, ALL_GRAHAS.map((x) => x.gem).filter(has)), learn: `${G.name}’s gem is ${G.gem}.`, href: '#/graha/' + G.id });

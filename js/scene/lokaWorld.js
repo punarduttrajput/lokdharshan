@@ -34,7 +34,7 @@ const GLSL_NOISE = `float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)
   float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 3.1; a *= .5; } return s; }`;
 const canvasTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter } = {}) {
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, startAt = 0, nextPlace } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -404,7 +404,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (real) g.traverse((o) => { if (o.isMesh && !o.material.transparent && o.material.isMeshStandardMaterial) { o.castShadow = true; o.receiveShadow = true; } });
     const hit = new THREE.Mesh(own(new THREE.CylinderGeometry(5, 5, 12, 10)), own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })));
     hit.position.y = 6; hit.userData = { station: i }; if (s.kind !== 'narakas' && s.kind !== 'river') { g.add(hit); pickables.push(hit); }
-    const lb = label(s.title.length > 34 ? s.title.slice(0, 32) + '…' : s.title, s.sa, 'station-label', () => { if (!free) go(i); }); // walking freely, places are found on foot lb.position.set(0, s.kind === 'narakas' ? 18 : s.kind === 'light' ? 13 : 15, 0); g.add(lb);
+    // a place's name floats above it; clicking it walks there (freely walking, the yatri sets off on foot)
+    const lb = label(s.title.length > 34 ? s.title.slice(0, 32) + '…' : s.title, s.sa, 'station-label', () => go(i));
+    lb.position.set(0, s.kind === 'narakas' ? 18 : s.kind === 'light' ? 13 : 15, 0); g.add(lb);
     // each station carries its own light so its stonework reads against the dark (at most eight lights in all)
     if (i < 8 && !real) { const pl = new THREE.PointLight(C(s.color || T.accent), 60, 45, 1.6); pl.position.set(0, (view.look || 4) + 3, 6); g.add(pl); }
     scene.add(g); stations.push({ s, g, view, label: lb });
@@ -417,24 +419,27 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // where each station can be stood beside: its solid core (walked around) and the ring at which it opens
     const R0 = { gate: 0, river: 0, devata: 5.4, record: 3, ancestors: 2.5, narakas: 0, light: 0, beings: 3.4, landmark: 7, story: 2.4 };
     const spots = stations.map((st) => { const r = st.view.r ?? (st.s.ring ? 11.6 : R0[st.s.kind] ?? 3); return { x: st.g.position.x, z: st.g.position.z, r, open: st.s.kind === 'narakas' && pits.length ? Math.max(...pits.map((p) => Math.hypot(p.x, p.z))) + 6 : r + 9.5 }; }); // the narakas stay open all round their ring of pits
-    // the yatri starts at the first place (the way in), on the side the path comes from, so it greets them
-    const start = curve.getPointAt(0), s0 = spots[0];
+    // the path sampled finely, and where along it each station lies: a walk to a station follows the path
+    const trail = curve.getSpacedPoints(Math.max(480, Math.round(curve.getLength() / 1.5))).map((p) => [p.x, p.z]); // a point every metre and a half
+    const nearestOnTrail = (x, z) => { let b = 0, m = 1e9; trail.forEach(([px, pz], k) => { const q = (x - px) ** 2 + (z - pz) ** 2; if (q < m) { m = q; b = k; } }); return b; };
+    spots.forEach((s) => { s.at = nearestOnTrail(s.x, s.z); });
+    // the yatri starts at the first place (the way in), on the side the path comes from, so it greets them; coming
+    // back to a world part-walked, they start instead at the last place they reached, on the path just before it
+    const si = Math.max(0, Math.min(spots.length - 1, startAt | 0)), s0 = spots[si];
+    const start = si ? (() => { const [x, z] = trail[Math.max(0, s0.at - 4)]; return new THREE.Vector3(x, 0, z); })() : curve.getPointAt(0);
     if (s0) {
       let dx = start.x - s0.x, dz = start.z - s0.z, d = Math.hypot(dx, dz); if (d < 0.5) { dx = 0; dz = 1; d = 1; }
       const k = Math.max(s0.r + 1.5, Math.min(Math.hypot(start.x - s0.x, start.z - s0.z), s0.open - 2.5)); start.x = s0.x + (dx / d) * k; start.z = s0.z + (dz / d) * k;
     }
     const pos = new THREE.Vector3(start.x, heightAt(start.x, start.z), start.z);
-    y.root.position.copy(pos); y.root.rotation.y = Math.PI; scene.add(y.root);
-    // the path sampled finely, and where along it each station lies: a walk to a station follows the path
-    const trail = curve.getSpacedPoints(Math.max(480, Math.round(curve.getLength() / 1.5))).map((p) => [p.x, p.z]); // a point every metre and a half
-    const nearestOnTrail = (x, z) => { let b = 0, m = 1e9; trail.forEach(([px, pz], k) => { const q = (x - px) ** 2 + (z - pz) ** 2; if (q < m) { m = q; b = k; } }); return b; };
-    spots.forEach((s) => { s.at = nearestOnTrail(s.x, s.z); });
-    return { y, lamp, spots, pos, heading: Math.PI, speed: 0, auto: null, keys: new Set(), joy: { x: 0, y: 0 }, dragging: false, lastInput: -9, trail, nearestOnTrail };
+    const heading = si && s0 ? Math.atan2(s0.x - pos.x, s0.z - pos.z) : Math.PI;
+    y.root.position.copy(pos); y.root.rotation.y = heading; scene.add(y.root);
+    return { y, lamp, spots, pos, heading, speed: 0, auto: null, keys: new Set(), joy: { x: 0, y: 0 }, dragging: false, lastInput: -9, trail, nearestOnTrail };
   })() : null;
   if (Y) {
     // camera starts behind the yatri, looking up the valley
     controls.minDistance = 5; controls.maxDistance = 42; controls.maxPolarAngle = 1.42; controls.enablePan = false;
-    controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z); camera.position.set(Y.pos.x, Y.pos.y + 7, Y.pos.z + 15);
+    controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z); camera.position.set(Y.pos.x - Math.sin(Y.heading) * 15, Y.pos.y + 7, Y.pos.z - Math.cos(Y.heading) * 15);
     // a thumb-stick for touch screens
     if (matchMedia('(pointer: coarse)').matches) {
       const joy = document.createElement('div'); joy.className = 'yatri-joy'; joy.innerHTML = '<span></span>'; container.appendChild(joy);
@@ -451,7 +456,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   }
   // the inner enemies waiting between the places (Bhurloka first)
   const ripus = Y && RIPU_WORLDS[world.id] ? createRipus({
-    scene, own, time, renderer, camera, glowTex, Y, lamp: Y.lamp, container, onOvercome, onEncounter, sfx: (n, v, o) => sound?.play(n, v, o),
+    scene, own, time, renderer, camera, glowTex, Y, lamp: Y.lamp, container, onOvercome,
+    // an enemy met stops a walk set going by a click: the visitor faces it themselves, never passes it on autopilot
+    onEncounter: (r) => { if (r) Y.auto = null; onEncounter?.(r); }, sfx: (n, v, o) => sound?.play(n, v, o),
     ids: RIPU_WORLDS[world.id], places: ripuPlaces(RIPU_WORLDS[world.id].length, Y.trail, Y.spots, Y.pos),
     ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
   }) : null;
@@ -584,6 +591,57 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     else if (near < 0 && current >= 0 && !(Y.auto && Y.auto.i === current)) { /* not while still on the way to it */ const s = Y.spots[current]; if (Math.hypot(Y.pos.x - s.x, Y.pos.z - s.z) > s.open + 5) { current = -1; stations.forEach((st) => st.label.element.classList.remove('here')); onLeave?.(); } }
   }
 
+  // ---- the way on: a compass to the next place not yet found, a line of small diyas on the path toward it,
+  // and E (or the compass's button) to walk there ----
+  const DIYAS = 12, diyas = [], camDir = new THREE.Vector3();
+  let guideI = -1, guideT = -1, guideEl = null;
+  if (Y && nextPlace) {
+    // drawn over, not added to, the scene's light: an additive glow vanishes on a sunlit path
+    // a flame: a teardrop of orange round a white-gold heart, with a soft halo
+    const flameTex = own(canvasTex(128, (g, s) => {
+      const halo = g.createRadialGradient(s / 2, s * 0.6, 0, s / 2, s * 0.6, s / 2); halo.addColorStop(0, 'rgba(255,170,60,.55)'); halo.addColorStop(1, 'rgba(255,140,40,0)');
+      g.fillStyle = halo; g.fillRect(0, 0, s, s);
+      const drop = (w, h, col) => { g.beginPath(); g.moveTo(s / 2, s * 0.6 - h); g.bezierCurveTo(s / 2 + w, s * 0.6 - h * 0.35, s / 2 + w, s * 0.6 + w * 0.9, s / 2, s * 0.6 + w * 0.9); g.bezierCurveTo(s / 2 - w, s * 0.6 + w * 0.9, s / 2 - w, s * 0.6 - h * 0.35, s / 2, s * 0.6 - h); g.fillStyle = col; g.fill(); };
+      drop(s * 0.16, s * 0.42, '#ff8a1c'); drop(s * 0.1, s * 0.28, '#ffd36a'); drop(s * 0.05, s * 0.14, '#fffbe8');
+    }));
+    const diyaMat = own(new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+    for (let k = 0; k < DIYAS; k++) { const d = new THREE.Sprite(own(diyaMat.clone())); d.scale.set(1.6, 1.6, 1); d.visible = false; scene.add(d); diyas.push(d); }
+    guideEl = document.createElement('div'); guideEl.className = 'yatri-guide';
+    guideEl.innerHTML = '<span class="yg-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 16-7-4-7 4z"/></svg></span><span class="yg-text"><small>Next place</small><b></b></span><button type="button" class="yg-go" aria-label="Walk there"><span>Walk there</span> <kbd>E</kbd></button>';
+    guideEl.querySelector('.yg-go').addEventListener('click', (e) => { e.stopPropagation(); if (guideI >= 0) go(guideI); });
+    container.appendChild(guideEl);
+  }
+  const onGuideKey = (e) => {
+    if (e.repeat || e.key.toLowerCase() !== 'e' || guideI < 0 || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
+    go(guideI);
+  };
+  if (guideEl) addEventListener('keydown', onGuideKey);
+  function guide(t) {
+    if (!guideEl) return;
+    // the diyas flicker every frame; the way itself is worked out four times a second
+    diyas.forEach((d, k) => { if (d.visible) d.material.opacity = 0.8 + 0.2 * Math.sin(t * 5 + k * 1.3); });
+    if (t - guideT < 0.25) return; guideT = t;
+    const want = nextPlace(), show = want >= 0 && want !== current && !ripus?.active;
+    guideI = show ? want : -1;
+    guideEl.classList.toggle('show', show);
+    if (!show) { diyas.forEach((d) => { d.visible = false; }); return; }
+    const s = Y.spots[want], dx = s.x - Y.pos.x, dz = s.z - Y.pos.z, dist = Math.hypot(dx, dz);
+    // the arrow turns with the camera: straight up means straight ahead on screen
+    camera.getWorldDirection(camDir);
+    let rel = Math.atan2(dx, dz) - Math.atan2(camDir.x, camDir.z); rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    guideEl.querySelector('.yg-arrow').style.transform = `rotate(${-rel}rad)`;
+    const title = stations[want].s.title;
+    guideEl.querySelector('b').textContent = `${title.length > 30 ? title.slice(0, 28) + '…' : title} · ${dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km'}`;
+    // the diyas: every few metres along the path, from where the yatri stands toward the place
+    const from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), step = s.at >= from ? 1 : -1;
+    diyas.forEach((d, k) => {
+      const at = from + step * (4 + k * 4);
+      const past = step > 0 ? at >= s.at - 3 : at <= s.at + 3;
+      if (past || at < 0 || at >= Y.trail.length) { d.visible = false; return; }
+      const [x, z] = Y.trail[at]; d.position.set(x, real.standHeight(x, z) + 1, z); d.visible = true;
+    });
+  }
+
   // ---- post-processing: a soft bloom on everything that glows ----
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -631,6 +689,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     i = Math.max(0, Math.min(stations.length - 1, i));
     // walking freely: the yatri sets off toward the station and it opens on arrival
     if (Y) {
+      if (ripus?.active) return; // an enemy in the way is faced first
       // along the path: waypoints from where the yatri stands toward the station, ending at its edge
       const s = Y.spots[i], from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), step = s.at >= from ? 2 : -2, way = [];
       for (let k = from; step > 0 ? k <= s.at : k >= s.at; k += step) {
@@ -695,7 +754,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       controls.target.lerpVectors(flight.t0, flight.t1, e);
       if (k >= 1) { const f = flight; flight = null; f.then?.(); }
     }
-    if (Y) walk(Math.min(0.05, t - lastT), t);
+    if (Y) { walk(Math.min(0.05, t - lastT), t); guide(t); }
     lastT = t;
     controls.update();
     for (const st of statues) {
@@ -749,7 +808,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
       disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); sound?.dispose(); Y?.y.dispose();
-      removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey);
+      removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('keydown', onGuideKey);
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);
       disposables.forEach((x) => x.dispose?.()); composer.dispose?.(); bloom.dispose?.();

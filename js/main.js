@@ -13,6 +13,7 @@ import * as yatra from './game/yatra.js';
 import { prashnaView, mountPrashna } from './game/prashna.js';
 import { titleView, mountTitle } from './views/titleView.js';
 import { createCosmicSound } from './scene/cosmicSound.js';
+import { worldSelectView } from './views/worldSelect.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
 
 const view = document.getElementById('view');
@@ -62,7 +63,12 @@ function mountWorld(id) {
   const nb = document.querySelector('[data-narrate]'); if (nb) { if (!('speechSynthesis' in window)) nb.hidden = true; nb.setAttribute('aria-pressed', String(narrateOn())); nb.classList.toggle('on', narrateOn()); }
   import('./scene/lokaWorld.js').then(({ mountLokaWorld }) => {
     if (!stage.isConnected) return;
+    // coming back to a world part-walked starts at the furthest place reached; the guide points to the first place not yet found
+    const reached = W.stations.reduce((m, s, i) => (walked.has(s.id) ? i : m), 0);
+    const allFound = () => W.stations.every((s) => walked.has(s.id));
     const w = mountLokaWorld(stage, W, {
+      startAt: allFound() ? 0 : reached,
+      nextPlace: () => W.stations.findIndex((s) => !walked.has(s.id)),
       onStation: (i) => {
         worldUI.at = i;
         strip.innerHTML = stationStrip(id, i); strip.classList.add('show');
@@ -141,6 +147,7 @@ function render() {
   // the bare home route is the game's title screen; #/?explore (or a focused world) is the free Brahmanda
   const titled = isHome && !q.has('explore') && !q.get('focus');
   document.body.classList.toggle('title-on', titled);
+  document.body.classList.toggle('select-on', a === 'worlds'); // the world select is a game screen too: no site menu
   view.classList.toggle('over-cosmos', isHome);
   cosmosEl.classList.toggle('off', !isHome);
   cosmos?.setActive(isHome);
@@ -158,6 +165,7 @@ function render() {
     case 'about': html = aboutView(); break;
     case 'explore': html = worldFor(b) && !yatra.isOpen(b) ? yatra.lockedView(b) : exploreView(b); break;
     case 'yatra': html = yatra.yatraView(); break;
+    case 'worlds': html = worldSelectView(); break;
     case 'prashna': html = prashnaView(); break;
     case 'lila': html = lilaView(); break;
     default: html = notFound();
@@ -189,7 +197,7 @@ function render() {
   } });
   trackVisit(a, b);
   yatra.decorate(view);
-  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra' }[a] ?? a)));
+  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', worlds: 'yatra' }[a] ?? a)));
   document.title = (a && b ? view.querySelector('h1')?.firstChild?.textContent.trim() : titleFor(a, b)) + ' — Lokdharshan';
   if (isHome) {
     ensureCosmos().then((c) => { if (!c) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
@@ -197,6 +205,8 @@ function render() {
     scrollTo(0, 0);
     view.focus({ preventScroll: true });
   }
+  // on a short screen the world to continue in may sit below the heavens: bring it into view
+  if (a === 'worlds') requestAnimationFrame(() => { const n = view.querySelector('.wsel.next'); if (n && n.getBoundingClientRect().bottom > innerHeight) n.scrollIntoView({ block: 'center' }); });
   if (a === 'bhumandala') {
     if (q.get('ring')) selectRing(q.get('ring'), 'land');
     if (q.get('varsha')) selectVarsha(q.get('varsha'));
@@ -210,7 +220,7 @@ function trackVisit(a, b) {
   if (d) timers.push(setTimeout(() => yatra.darshan(d.id, 'On their own page'), 3000));
   if ((a === 'loka' && lokaById(b)) || (a === 'graha' && grahaById(b))) timers.push(setTimeout(() => yatra.read(`${a}:${b}`), 8000));
 }
-const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', prashna: 'Prashna', lila: 'Lila' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
+const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', worlds: 'Choose a world', prashna: 'Prashna', lila: 'Lila' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
 addEventListener('hashchange', render);
 
 // ---- interactions inside views (event delegation) ----

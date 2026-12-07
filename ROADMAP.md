@@ -1,0 +1,132 @@
+# Lokdharshan roadmap: suggestions from the playtest
+
+The playtest of December 2026 (a fresh yatra on desktop and phone) found ten problems. All of them are fixed: place labels, the
+compass and diya trail, the hidden site menu inside worlds, the enemy panel, enemies no longer passed on autopilot, resuming
+where you left off, the world select screen, the phone layout, Lila's Meru, and better quiz options.
+
+This file plans the seven suggestions that came with it. They are ordered by value for effort; each phase stands on its own
+and can ship by itself.
+
+---
+
+## Phase 1: first two minutes (small, highest value)
+
+### 1. Narada's welcome: a guided first walk
+**Why:** a new player still has to discover WASD, the compass and the Read button on their own.
+**What:**
+- On the first visit to Bhurloka only, Narada (a statue built with the shared statue maker, or a portrait card) greets the
+  yatri at the gate with three short steps, each waiting for the player to do it:
+  1. "Walk with W A S D or the stick." Done once they have moved 5 m.
+  2. "Follow the diyas, or press E to walk to the next place." Done on reaching Bhumi Devi.
+  3. "Read to learn more about each place." Done when the strip's Read is pressed, or after 20 s.
+- Each step is shown in the compass bar's place, then the compass returns.
+- It can be skipped and is remembered in localStorage (`lokdharshan.tutorial`).
+- Narration on by default only during the tutorial.
+
+**Files:** `js/main.js` (mountWorld), new `js/game/tutorial.js`, `css/styles.css`.
+**Effort:** about 1 day.
+
+### 2. Low graphics mode
+**Why:** many players are on budget Android phones; Bhurloka takes about 5 s to settle and runs warm.
+**What:**
+- A **Graphics: Auto / Low / High** setting on the title screen, next to Sound and Narration (`lokdharshan.gfx`).
+- *Low* means: pixel ratio 1, no shadows, half the trees and grass instances, no bloom, a shorter far plane and denser
+  fog, and the photographed sky without the HDR environment map.
+- *Auto* starts on High and drops to Low if the adaptive-resolution probe (already in `lokaWorld.js`) still measures under
+  30 fps at pixel ratio 1.
+
+**Files:** `js/views/titleView.js`, `js/scene/lokaWorld.js`, `js/scene/realWorlds.js` (instance counts, env map).
+**Effort:** 1 to 2 days, mostly checking each world kind on a low-end device.
+
+---
+
+## Phase 2: reasons to come back
+
+### 3. Daily darshan, tied to the Hindu calendar
+**Why:** a small daily goal brings players back, and festivals are when Indian players think of these stories.
+**What:**
+- Each day one devata is *featured*: their darshan that day gives double punya, shown on the title screen
+  ("Today: Vishnu, Ekadashi").
+- The featured devata follows the calendar where it can: Ekadashi gives Vishnu, Pradosha and Shivaratri give Shiva,
+  both Chaturthis (Vinayaka and Sankashti) give Ganesha, Purnima gives Satyanarayana or Chandra, Amavasya gives the Pitris
+  (Pitriloka), Navaratri gives the Devis, and Saturday gives Shani or Hanuman. Other days rotate through all devatas.
+- Tithi is computed in the browser from the Sun and Moon longitudes. A simple algorithm, accurate to the day for
+  1900 to 2100, needs no server.
+- A **streak** counts consecutive days with at least one darshan or station. It shows as a small flame on the title HUD,
+  never as a penalty (no "you lost your streak" messages).
+
+**Files:** new `js/game/panchanga.js` (tithi), `js/game/yatra.js` (featured bonus, streak in the save), `js/views/titleView.js`.
+**Effort:** 2 days, including checking the tithi calculation against a published panchanga for a few months.
+
+### 4. Devata cards: a collection
+**Why:** collecting is a strong motivator, and the darshans are already recorded.
+**What:**
+- Each darshan on a walk unlocks a **card**: the devata's art (`img/devatas/art`), name in Devanagari, their emblem,
+  one line of who they are, and where you met them.
+- A gallery (`#/cards`) shows owned cards bright and missing ones as outlines, with "Dwells in Svarloka" as the hint.
+- Each card flips for a short story and its source (Purana and chapter).
+- It replaces the current seal grid on the Yatra page, so the data model is unchanged.
+
+**Files:** new `js/views/cardsView.js`, `css/styles.css`, link from the title menu and the world select.
+**Effort:** 1 to 2 days, plus art for devatas who don't have it yet.
+
+---
+
+## Phase 3: reach
+
+### 5. Hindi and Tamil: subtitles first, then voice
+**Why:** most Indian players are more at home in their own language. The Devanagari names are already there.
+**What:**
+1. **Interface strings** move into `js/i18n/{en,hi,ta}.js`, chosen with a language setting on the title screen.
+   This covers about 150 strings: menus, HUD, compass, enemy panels and toasts.
+2. **Content** (station titles, one-line summaries, enemy instructions) goes in the same files, about 600 short strings.
+   Long reading pages stay English at first and are marked as such.
+3. **Narration** uses the browser's speech voices in the chosen language when available (`hi-IN` and `ta-IN` exist on
+   Android and Windows). Recorded voice-over can come later if the project has a budget for voice artists.
+
+Translations need a native speaker's review before they ship. Machine translation is fine for a draft only.
+
+**Files:** new `js/i18n/`, nearly every view (text calls go through `t()`), `js/main.js` (narration voice).
+**Effort:** 3 to 4 days of engineering, plus translation and review time.
+
+### 6. Shareable rank cards
+**Why:** players in India share achievements on WhatsApp and Instagram, which is how a game like this travels.
+**What:**
+- On rising to a new loka, completing a world, or dissolving all six enemies, the toast offers **Share**.
+- Share draws a 1080×1350 image on a canvas: the loka's colours and name in both scripts, the yatri's punya, worlds
+  walked and darshans, the egg emblem and the site address.
+- It opens the system share sheet with `navigator.share({ files })` where supported (Android Chrome, iOS Safari) and
+  downloads the image otherwise.
+- Nothing is uploaded; the image is made on the device.
+
+**Files:** new `js/game/shareCard.js`, `js/game/yatra.js` (toast button).
+**Effort:** 1 day.
+
+---
+
+## Phase 4: art consistency (larger, optional)
+
+### 7. One look across every 3D scene
+The walks are now photographic (textured terrain, real tree models, photographed skies). Lila's Meru was moved toward
+them in this round (terrain textures, carved gold, proper trees), but Lila's other two journeys and the Brahmanda are still
+stylised. Two ways forward:
+- **(a) Make Lila photographic too.** Reuse `realWorlds.js` helpers (terrain textures, `modelBeds`, `photoSky`) in
+  `js/scene/lila.js`: a daylit Ilavrita for the circuit, and a real night sky photograph for Dhruva darshan.
+  About 3 days.
+- **(b) Embrace two styles on purpose.** Keep Lila and the Brahmanda as a luminous "cosmic diagram" style, and make
+  that difference read as a choice: the same gold line work, the same fonts and a short title card. About 1 day.
+
+**Recommendation:** (b) now, since it's cheap and coherent, and (a) for the circuit of Meru only, as the one Lila journey
+set on the ground.
+
+---
+
+## Order and rough total
+| Phase | Items | Effort |
+|---|---|---|
+| 1 | Guided first walk, low graphics mode | 2 to 3 days |
+| 2 | Daily darshan and streak, devata cards | 3 to 4 days |
+| 3 | Hindi and Tamil, share cards | 4 to 5 days, plus translation |
+| 4 | Art consistency | 1 to 4 days |
+
+About three working weeks in all. Phase 1 is worth doing before anything else.
