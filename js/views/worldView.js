@@ -1,17 +1,18 @@
 import { worldFor, NARAKAS } from '../data/worlds.js';
 import { esc, notFound } from './pages.js';
+import { t } from '../i18n/index.js';
 
 // The overlay on a walkable world: where you are, the card for the station in front of you, and the path.
 export function exploreView(id) {
   const W = worldFor(id); if (!W) return notFound();
   return `<div class="world-stage" id="worldStage" aria-hidden="true"></div>
   <div class="world-ui">
-    <div class="world-head"><a class="world-back" href="${W.back}">‹ Leave ${esc(W.name)}</a><p class="kicker">Loka yatra · find the sacred places</p><h1>${esc(W.name)} <span class="sa">${W.sa}</span></h1>
-      <div class="world-tools"><span class="world-found" id="worldFound"></span><button class="world-narrate" data-narrate aria-pressed="false" title="Read each place aloud as you reach it">Narrate</button><button class="world-narrate" data-sound aria-pressed="false" title="Sounds of the world" hidden>Sound</button><button class="world-narrate world-pilgrim" data-pilgrim title="Walk as a man or a woman" hidden></button></div></div>
-    <section class="world-card" id="worldCard" aria-label="About this place"></section>
+    <div class="world-head"><a class="world-back" href="${W.back}">‹ ${esc(t('Leave {name}', { name: W.name }))}</a><p class="kicker">${t('Loka yatra · find the sacred places')}</p><h1>${esc(W.name)} <span class="sa">${W.sa}</span></h1>
+      <div class="world-tools"><span class="world-found" id="worldFound"></span><button class="world-narrate" data-narrate aria-pressed="false" title="${t('Read each place aloud as you reach it')}">${t('Narrate')}</button><button class="world-narrate" data-sound aria-pressed="false" title="${t('Sounds of the world')}" hidden>${t('Sound')}</button><button class="world-narrate world-pilgrim" data-pilgrim title="${t('Walk as a man or a woman')}" hidden></button></div></div>
+    <section class="world-card" id="worldCard" aria-label="${t('About this place')}"></section>
     <section class="world-strip" id="worldStrip" aria-live="polite"></section>
-    <p class="world-hint">Drag to look around · scroll or pinch to zoom</p>
-    <div class="world-loading" id="worldLoading"><span class="spin"></span>Entering ${esc(W.name)}…</div>
+    <p class="world-hint">${t('Drag to look around · scroll or pinch to zoom')}</p>
+    <div class="world-loading" id="worldLoading"><span class="spin"></span>${esc(t('Entering {name}…', { name: W.name }))}</div>
   </div>`;
 }
 
@@ -32,7 +33,7 @@ export function stationStrip(id, i) {
   return `<div class="ws-text"><p class="kicker">${esc(s.kicker)}</p>
     <h2>${esc(s.title)}${s.sa ? ` <span class="sa">${s.sa}</span>` : ''}</h2>
     <p class="ws-line" id="wsLine">${esc(first.trim())}</p></div>
-    <div class="ws-act"><button class="btn gold" data-wread>Read</button><button class="ws-x" data-wclose aria-label="Dismiss">×</button></div>`;
+    <div class="ws-act"><button class="btn gold" data-wread>${t('Read')}</button><button class="ws-x" data-wclose aria-label="${t('Dismiss')}">×</button></div>`;
 }
 
 // Everything the narrator reads at a place, sentence by sentence.

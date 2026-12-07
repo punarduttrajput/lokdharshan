@@ -9,6 +9,7 @@ import { RIPUS, ripuById } from '../data/ripus.js';
 import { emblem } from '../art/emblems.js';
 import { esc } from '../views/pages.js';
 import { featured } from './panchanga.js';
+import { t, t as translate } from '../i18n/index.js'; // translate: for toast(), whose argument is named t
 
 const KEY = 'lokdharshan.yatra.v1';
 // A darshan met on a walk is worth the full measure; opening a devata's page records the darshan but
@@ -71,8 +72,8 @@ function gain(n, toasts, apply = () => {}) {
   const after = rankFor(S.punya);
   save();
   toasts.forEach(toast);
-  if (after !== before) toast({ rise: true, title: `You rise to ${after.loka.name}`, sa: after.loka.sa, text: after.line });
-  WORLDS.filter((w) => !was.has(w.id) && isOpen(w.id)).forEach((w) => toast({ rise: true, open: w.id, title: `The way to ${w.name} opens`, sa: w.sa, text: 'Its path can now be walked in 3D.' }));
+  if (after !== before) toast({ rise: true, title: t('You rise to {name}', { name: after.loka.name }), sa: after.loka.sa, text: t(after.line), share: () => riseCard(after) });
+  WORLDS.filter((w) => !was.has(w.id) && isOpen(w.id)).forEach((w) => toast({ rise: true, open: w.id, title: t('The way to {name} opens', { name: w.name }), sa: w.sa, text: t('Its path can now be walked in 3D.') }));
 }
 
 // ---- events from the app ----
@@ -83,7 +84,8 @@ export function walkStation(worldId, i) {
   const now = [...done, s.id], toasts = [], all = need(W).every((id) => now.includes(id));
   let n = PUNYA.station;
   // each station is marked by its lit dot on the path; only a completed path is announced
-  if (all) { n += PUNYA.world; toasts.push({ title: `Yatra of ${W.name} complete`, sa: W.sa, text: 'Every station on the path walked.', punya: PUNYA.station + PUNYA.world }); }
+  if (all) { n += PUNYA.world; toasts.push({ title: t('Yatra of {name} complete', { name: W.name }), sa: W.sa, text: t('Every station on the path walked.'), punya: PUNYA.station + PUNYA.world,
+    share: () => ({ kicker: 'I walked all of', title: W.name, sa: W.sa, line: `Every station on the path of ${W.name}, walked in 3D.`, colors: lokaById(worldId)?.colors, stats: cardStats() }) }); }
   gain(n, toasts, () => { S.walked[worldId] = now; });
 }
 // ---- the days: a streak of days with some punya gathered, and the devata whose day it is ----
@@ -99,8 +101,8 @@ export const streak = () => { const D = S.days || {}; return D.last === dayKey()
 export const today = () => { const f = featured(new Date(), DEVATAS.filter((d) => d.id !== 'dikpalas').map((d) => d.id)); return { ...f, devata: devataById(f.id), done: (S.daily || {})[dayKey()] === f.id }; };
 // the devata whose day it is, met on a walk or on their page: once a day, a bonus on top of any darshan
 function dailyDarshan(id) {
-  const t = today(); if (t.id !== id || t.done) return;
-  gain(PUNYA.daily, [{ title: `Today’s darshan: ${t.devata.name}`, sa: t.devata.sa, text: t.why, punya: PUNYA.daily, em: t.devata.emblem }], () => { (S.daily ||= {})[dayKey()] = id; });
+  const T = today(); if (T.id !== id || T.done) return;
+  gain(PUNYA.daily, [{ title: t('Today’s darshan: {name}', { name: T.devata.name }), sa: T.devata.sa, text: t(T.whyKey, T.whyVars), punya: PUNYA.daily, em: T.devata.emblem }], () => { (S.daily ||= {})[dayKey()] = id; });
 }
 
 export function darshan(id, where, onWalk = false) {
@@ -110,16 +112,31 @@ export function darshan(id, where, onWalk = false) {
   if (had && (had.walk || !onWalk)) return;
   // meeting on a walk someone first seen on their page tops the darshan up to its full measure
   const n = onWalk ? PUNYA.darshan - (had ? PUNYA.darshanPage : 0) : PUNYA.darshanPage;
-  gain(n, [{ quiet: !onWalk, title: `Darshan of ${d.name}`, sa: d.sa, text: onWalk ? d.role : '', punya: n, em: d.emblem }],
+  gain(n, [{ quiet: !onWalk, title: t('Darshan of {name}', { name: d.name }), sa: d.sa, text: onWalk ? d.role : '', punya: n, em: d.emblem }],
     () => { S.darshan[id] = { at: had?.at || new Date().toISOString(), where: onWalk ? where : had?.where || where, walk: onWalk }; });
 }
 // an inner enemy dissolved on a walk: punya the first time in each world, and its virtue kept in the album
 // (the enemies wait again on every walk: they return, as they do)
 export function overcome(worldId, ripuId) {
   const r = ripuById(ripuId), key = `${worldId}:${ripuId}`; if (!r) return;
-  if (S.overcome[key]) { toast({ quiet: true, title: `${r.name} dissolved again`, sa: r.sa, text: `${r.virtue}: ${r.virtueMeaning}` }); return; }
-  gain(PUNYA.ripu, [{ title: `${r.name} dissolved · ${r.virtue}`, sa: r.virtueSa, text: `${r.meaning} overcome by ${r.virtueMeaning}.`, punya: PUNYA.ripu }],
+  if (S.overcome[key]) { toast({ quiet: true, title: t('{name} dissolved again', { name: r.name }), sa: r.sa, text: `${r.virtue}: ${t(r.virtueMeaning)}` }); return; }
+  const firstHere = !Object.keys(S.overcome).some((k) => k.endsWith(':' + ripuId));
+  gain(PUNYA.ripu, [{ title: t('{name} dissolved · {virtue}', { name: r.name, virtue: r.virtue }), sa: r.virtueSa, text: t('{meaning} overcome by {virtue}.', { meaning: r.meaning, virtue: r.virtueMeaning }), punya: PUNYA.ripu }],
     () => { S.overcome[key] = new Date().toISOString(); });
+  // the last of the six, met for the first time anywhere: a moment worth sharing
+  if (firstHere && summary().enemies === RIPUS.length) toast({ rise: true, title: t('All six enemies dissolved'), sa: 'षड्रिपु', text: t('Each one overcome by its own virtue.'), share: enemiesCard });
+}
+// ---- cards to share: drawn by shareCard.js from these few words and numbers ----
+const cardStats = () => { const s = summary(); return [[S.punya, t('punya')], [`${s.worlds}/${s.worldsTotal}`, t('worlds walked')], [`${s.met}/${s.metTotal}`, t('darshans')]]; };
+const riseCard = (r) => ({ kicker: t('I rose to'), title: r.loka.name, sa: r.loka.sa, line: t(r.line), colors: r.loka.colors, stats: cardStats() });
+const enemiesCard = () => ({ kicker: t('I dissolved'), title: t('All six enemies'), sa: 'षड्रिपु', line: t('{list}: each overcome by its own virtue.', { list: RIPUS.map((x) => x.name).join(', ') }), colors: ['#FFE7A8', '#C0662A'], stats: cardStats() });
+export const yatraCard = () => ({ ...riseCard(rankFor(S.punya)), kicker: t('On my yatra I dwell in') });
+async function share(card, btn) {
+  const { shareCard } = await import('./shareCard.js');
+  if (btn) { btn.disabled = true; btn.textContent = t('Drawing…'); }
+  const how = await shareCard(card).catch(() => 'failed');
+  if (btn) { btn.disabled = false; btn.textContent = t(how === 'saved' ? 'Saved ✓' : how === 'failed' ? 'Could not draw' : 'Share ›'); }
+  return how;
 }
 export const darshanOf = (id) => S.darshan[id] || null;
 export const overcomeIn =(worldId) => Object.keys(S.overcome).filter((k) => k.startsWith(worldId + ':')).map((k) => k.slice(worldId.length + 1));
@@ -143,15 +160,18 @@ export const isWalked = (worldId) => { const W = worldFor(worldId); return !!W &
 // ---- toasts: a small lamp in the corner, gone in a few seconds ----
 let tray;
 function toast(t) {
+  const tr = (s) => translate(s);
   if (!tray) { tray = document.createElement('div'); tray.className = 'yatra-toasts'; tray.setAttribute('aria-live', 'polite'); document.body.appendChild(tray); }
   // a notice, not a link: a stray tap must never pull the reader away; only a newly opened way offers a button
   const el = document.createElement('div');
   el.className = 'yatra-toast' + (t.quiet ? ' quiet' : '') + (t.rise ? ' rise' : '');
-  el.innerHTML = `<span class="yt-icon">${t.em ? emblem(t.em) : diya}</span><span class="yt-body"><b>${esc(t.title)}${t.sa ? ` <span class="sa">${t.sa}</span>` : ''}</b>${t.text ? `<small>${esc(t.text)}</small>` : ''}${t.open ? `<a class="yt-go" href="#/explore/${t.open}">Walk now ›</a>` : ''}</span>${t.punya ? `<span class="yt-punya">+${t.punya}<small>punya</small></span>` : ''}`;
+  el.innerHTML = `<span class="yt-icon">${t.em ? emblem(t.em) : diya}</span><span class="yt-body"><b>${esc(t.title)}${t.sa ? ` <span class="sa">${t.sa}</span>` : ''}</b>${t.text ? `<small>${esc(t.text)}</small>` : ''}${t.open ? `<a class="yt-go" href="#/explore/${t.open}">${tr('Walk now ›')}</a>` : ''}${t.share ? `<button class="yt-go yt-share" type="button">${tr('Share ›')}</button>` : ''}</span>${t.punya ? `<span class="yt-punya">+${t.punya}<small>${tr('punya')}</small></span>` : ''}`;
+  if (t.share) el.querySelector('.yt-share').onclick = (e) => { clearTimeout(el._gone); share(t.share(), e.currentTarget).then(() => { el._gone = setTimeout(leave, 2500); }); };
   tray.appendChild(el);
-  while (tray.children.length > 2) tray.firstChild.remove();
+  while (tray.children.length > 3) tray.firstChild.remove();
   requestAnimationFrame(() => el.classList.add('in'));
-  setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 500); }, t.quiet ? 2400 : t.open ? 7000 : 4800);
+  const leave = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 500); };
+  el._gone = setTimeout(leave, t.quiet ? 2400 : t.open || t.share ? 9000 : 4800);
 }
 const diya = `<svg viewBox="0 0 64 64" aria-hidden="true"><path class="flame" d="M32 8c6 9 8 14 8 19a8 8 0 0 1-16 0c0-5 2-10 8-19z"/><path class="bowl" d="M8 38h48c-2 10-11 16-24 16S10 48 8 38z"/></svg>`;
 
@@ -205,7 +225,7 @@ export function summary() {
 export function worldState(id) {
   const W = worldFor(id); if (!W) return null;
   const n = need(W).length, k = walkedIn(id).filter((s) => need(W).includes(s)).length, open = isOpen(id), g = gate(id);
-  const state = !open ? (g.walk && !isWalked(g.walk) ? `Walk ${worldFor(g.walk).name} first` : `Opens at ${g.punya} punya`) : k === n ? 'Complete' : k ? `${k} of ${n} found` : 'Open';
+  const state = !open ? (g.walk && !isWalked(g.walk) ? t('Walk {name} first', { name: worldFor(g.walk).name }) : t('Opens at {n} punya', { n: g.punya })) : t(k === n ? 'Complete' : k ? '{k} of {n} found' : 'Open', { k, n });
   return { id, name: W.name, sa: W.sa, n, k, open, done: open && k === n, state, enemies: overcomeIn(id).length };
 }
 
@@ -235,6 +255,7 @@ export function yatraView() {
         <div class="yr-punya"><b>${S.punya}</b> punya</div>
         ${next ? `<div class="yr-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Toward ${esc(next.loka.name)}"><i style="width:${pct}%"></i></div><small class="muted">${next.at - S.punya} more to rise to ${esc(next.loka.name)}</small>` : '<small class="muted">You have reached the summit of the egg.</small>'}
         <div class="yr-stats"><div><b>${complete}<small>/${WORLDS.length}</small></b>worlds walked</div><div><b>${walked}<small>/${stations}</small></b>stations</div><div><b>${met}<small>/${DARSHAN.length}</small></b>darshans</div></div>
+        ${started() ? `<button class="btn yr-share" data-yshare type="button">Share your yatra</button>` : ''}
       </section>
       <ol class="ascent" aria-label="The seven upper worlds">${ladder}</ol>
     </div>
@@ -283,6 +304,8 @@ export function mountYatra(root, rerender) {
   const $ = (s) => root.querySelector(s), msg = (t) => { const m = $('.yatra-msg'); if (m) m.textContent = t; };
   const file = $('[data-yfile]');
   root.addEventListener('click', (e) => {
+    const sh = e.target.closest('[data-yshare]');
+    if (sh) { msg(t('Drawing…')); share(yatraCard()).then((how) => msg(t({ shared: 'Your yatra card was shared.', saved: 'Your yatra card was saved to your downloads.', cancelled: '', failed: 'The card could not be drawn in this browser.' }[how]))); return; }
     const t = e.target.closest('[data-ysave],[data-yload],[data-yreset],[data-yreset-yes],[data-yreset-no]'); if (!t) return;
     if (t.hasAttribute('data-ysave')) {
       const a = document.createElement('a');

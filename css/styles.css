@@ -601,7 +601,7 @@ body.in-world .topbar { display: none; }
   .yatri-guide.show { transform: none; }
   .yg-text b { font-size: 12.5px; max-width: 100%; }
   .yg-text small { display: none; }
-  .yg-go span, .yg-go kbd { display: none; } .yg-go::after { content: 'Go ›'; }
+  .yg-go span, .yg-go kbd { display: none; } .yg-go::after { content: attr(data-go); }
   .yg-go { padding: 7px 11px; }
   .pit-grid { grid-template-columns: repeat(7, 1fr); }
 }
@@ -1090,3 +1090,17 @@ body.select-on { --top: 0px; background: radial-gradient(120% 80% at 50% 0%, #1c
   .dc-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .dc-name { font-size: 16px; }
 }
+
+/* Phase 3: share cards */
+.yt-share { background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--sans); text-align: left; }
+.yt-share:disabled { opacity: .7; cursor: default; }
+.yr-share { margin-top: 14px; }
+
+/* Phase 3: Hindi and Tamil. The Latin faces stay first, so names in English keep their look; Indic letters fall
+   through to Noto, loaded by js/i18n only when the language is chosen. Spaced-out capitals suit Latin only:
+   letter-spacing breaks joined Devanagari and Tamil letters, and they have no capitals. */
+html[lang="hi"] { --sans: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif; --display: 'Cormorant Garamond', 'Noto Sans Devanagari', Georgia, serif; }
+html[lang="ta"] { --sans: 'Inter', 'Noto Sans Tamil', system-ui, sans-serif; --display: 'Cormorant Garamond', 'Noto Serif Tamil', Georgia, serif; }
+html[lang="hi"] body *:not(.sa):not([lang="sa"]), html[lang="ta"] body *:not(.sa):not([lang="sa"]) { letter-spacing: 0 !important; text-transform: none !important; }
+html[lang="ta"] .tm-label, html[lang="ta"] .ts-today b { font-size: .86em; line-height: 1.25; }
+html[lang="hi"] .tm-item small, html[lang="ta"] .tm-item small, html[lang="hi"] .coach p, html[lang="ta"] .coach p { line-height: 1.55; }

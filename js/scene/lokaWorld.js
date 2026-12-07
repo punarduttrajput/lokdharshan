@@ -18,6 +18,7 @@ import { createRipus, ripuPlaces } from './ripu.js';
 import { RIPU_WORLDS } from '../data/ripus.js';
 import { createSound } from './sound.js';
 import { gfxChoice, gfxLow } from './gfx.js';
+import { t } from '../i18n/index.js';
 
 // ---- small helpers ----
 const C = (h) => new THREE.Color(h);
@@ -610,7 +611,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const diyaMat = own(new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     for (let k = 0; k < DIYAS; k++) { const d = new THREE.Sprite(own(diyaMat.clone())); d.scale.set(1.6, 1.6, 1); d.visible = false; scene.add(d); diyas.push(d); }
     guideEl = document.createElement('div'); guideEl.className = 'yatri-guide';
-    guideEl.innerHTML = '<span class="yg-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 16-7-4-7 4z"/></svg></span><span class="yg-text"><small>Next place</small><b></b></span><button type="button" class="yg-go" aria-label="Walk there"><span>Walk there</span> <kbd>E</kbd></button>';
+    guideEl.innerHTML = `<span class="yg-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 16-7-4-7 4z"/></svg></span><span class="yg-text"><small>${t('Next place')}</small><b></b></span><button type="button" class="yg-go" aria-label="${t('Walk there')}" data-go="${t('Go ›')}"><span>${t('Walk there')}</span> <kbd>E</kbd></button>`;
     guideEl.querySelector('.yg-go').addEventListener('click', (e) => { e.stopPropagation(); if (guideI >= 0) go(guideI); });
     container.appendChild(guideEl);
   }

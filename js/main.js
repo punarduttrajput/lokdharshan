@@ -18,6 +18,7 @@ import { cardsView, mountCards } from './views/cardsView.js';
 import { startTutorial, tutorialDone } from './game/tutorial.js';
 import { soundOn } from './scene/sound.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
+import { t, applyLang, lang, speechLang, voiceFor } from './i18n/index.js';
 
 const view = document.getElementById('view');
 const cosmosEl = document.getElementById('cosmos');
@@ -59,14 +60,16 @@ function openPanel() {
 let coach = null;
 function speakCoach(text) {
   if (!soundOn() || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; u.rate = 0.95; speechSynthesis.speak(u);
+  // in Hindi or Tamil only where the device has a voice for it; an English voice cannot read those scripts
+  const v = voiceFor(); if (lang() !== 'en' && !v) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = speechLang(); if (v) u.voice = v; u.rate = 0.95; speechSynthesis.speak(u);
 }
 function mountWorld(id) {
   const stage = document.getElementById('worldStage'), card = document.getElementById('worldCard'), strip = document.getElementById('worldStrip'), W = worldFor(id); if (!stage || !W) return;
   // places found on an earlier yatra count from the start
   const walked = new Set(yatra.walkedIn(id));
   const enemies = RIPU_WORLDS[id]?.length || 0;
-  const found = () => { const f = document.getElementById('worldFound'); if (f) f.textContent = `${W.stations.filter((s) => walked.has(s.id)).length} of ${W.stations.length} found` + (enemies ? ` · ${yatra.overcomeIn(id).length} of ${enemies} enemies` : ''); };
+  const found = () => { const f = document.getElementById('worldFound'); if (f) f.textContent = t('{k} of {n} found', { k: W.stations.filter((s) => walked.has(s.id)).length, n: W.stations.length }) + (enemies ? ` · ${t('{k} of {n} enemies', { k: yatra.overcomeIn(id).length, n: enemies })}` : ''); };
   found();
   worldUI = { id, at: -1 };
   const nb = document.querySelector('[data-narrate]'); if (nb) { if (!('speechSynthesis' in window)) nb.hidden = true; nb.setAttribute('aria-pressed', String(narrateOn())); nb.classList.toggle('on', narrateOn()); }
@@ -108,9 +111,9 @@ function mountWorld(id) {
     const sb = document.querySelector('[data-sound]');
     if (sb && w.sound) { sb.hidden = false; sb.setAttribute('aria-pressed', String(w.sound.on)); sb.classList.toggle('on', w.sound.on); }
     const pb = document.querySelector('[data-pilgrim]');
-    if (pb && w.pilgrim) { pb.hidden = false; pb.textContent = w.pilgrim.choice() === 'woman' ? 'Woman' : 'Man'; }
+    if (pb && w.pilgrim) { pb.hidden = false; pb.textContent = t(w.pilgrim.choice() === 'woman' ? 'Woman' : 'Man'); }
     if (w.free) {
-      const hint = document.querySelector('.world-hint'); if (hint) hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Use the stick to walk · drag to look around' : 'W A S D or arrows to walk · Shift to run · drag to look around';
+      const hint = document.querySelector('.world-hint'); if (hint) hint.textContent = t(matchMedia('(pointer: coarse)').matches ? 'Use the stick to walk · drag to look around' : 'W A S D or arrows to walk · Shift to run · drag to look around');
       document.body.classList.add('free-walk');
     }
   }).catch((err) => {
@@ -202,7 +205,7 @@ function render() {
   if (a === 'cards') mountCards(view.querySelector('.cards-page'));
   if (a === 'yatra') yatra.mountYatra(view.querySelector('.yatra-page'), render);
   if (isHome && !titled) view.querySelector('.cosmos-ui')?.insertAdjacentHTML('beforeend', yatra.welcome());
-  if (titled) mountTitle(view.querySelector('.title-screen'), { onSound: (on) => cosmic?.setOn(on), onMove: () => cosmic?.tick(), onExplore: () => {
+  if (titled) mountTitle(view.querySelector('.title-screen'), { onLang: render, onSound: (on) => cosmic?.setOn(on), onMove: () => cosmic?.tick(), onExplore: () => {
     // lift the title off the Brahmanda already turning behind it, without reloading anything
     history.replaceState(null, '', '#/?explore');
     const ts = view.querySelector('.title-screen'); ts?.classList.add('leaving');
@@ -213,7 +216,7 @@ function render() {
   trackVisit(a, b);
   yatra.decorate(view);
   document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
-  document.title = (a && b ? view.querySelector('h1')?.firstChild?.textContent.trim() : titleFor(a, b)) + ' — Lokdharshan';
+  document.title = (a && b ? view.querySelector('h1')?.firstChild?.textContent.trim() : t(titleFor(a, b))) + ' — Lokdharshan';
   if (isHome) {
     ensureCosmos().then((c) => { if (!c) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
   } else {
@@ -257,7 +260,7 @@ view.addEventListener('click', (e) => {
   const sb = e.target.closest('[data-sound]');
   if (sb && world?.sound) { const on = !world.sound.on; world.sound.setOn(on); sb.setAttribute('aria-pressed', String(on)); sb.classList.toggle('on', on); return; }
   const pb = e.target.closest('[data-pilgrim]');
-  if (pb && world?.pilgrim) { const k = world.pilgrim.choice() === 'woman' ? 'man' : 'woman'; world.pilgrim.setKind(k); pb.textContent = k === 'woman' ? 'Woman' : 'Man'; return; }
+  if (pb && world?.pilgrim) { const k = world.pilgrim.choice() === 'woman' ? 'man' : 'woman'; world.pilgrim.setKind(k); pb.textContent = t(k === 'woman' ? 'Woman' : 'Man'); return; }
   if (e.target.closest('[data-wread]')) { openPanel(); coach?.event('read'); return; }
   const t = e.target.closest('[data-focus],[data-reset],[data-zoom],[data-filter],[data-tab],[data-ring],[data-varsha],[data-yuga],[data-iast],[data-speak],[data-reform],[data-naraka],[data-pitstep],[data-wpits]');
   if (!t) return;
@@ -333,6 +336,7 @@ input.addEventListener('keydown', (e) => {
 results.addEventListener('click', (e) => { if (e.target.closest('a')) dlg.close(); });
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
+applyLang();
 render();
 
 // offline and faster repeat visits (see sw.js); left off on a local preview so edits always show at once

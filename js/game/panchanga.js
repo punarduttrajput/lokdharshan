@@ -41,23 +41,24 @@ export function panchanga(day = new Date(), hour = 6) {
 // whose day it is, and why: festivals and vratas first, then the weekday, then each devata in turn
 export function featured(day = new Date(), ids = []) {
   const p = panchanga(day), t = p.tithi, k = ((t - 1) % 15) + 1, wd = day.getDay();
-  const pick = (id, why) => ({ id, why, ...p });
+  // why: in English; whyKey and whyVars: the same, for the interface to translate (js/i18n)
+  const pick = (id, whyKey, whyVars = {}) => ({ id, why: whyKey.replace(/\{(\w+)\}/g, (_, x) => whyVars[x]), whyKey, whyVars, ...p });
+  const paksha = p.shukla ? 'Shukla' : 'Krishna';
   if (p.shukla && t <= 9 && (p.month === 6 || p.month === 0)) {
-    const nav = p.month === 6 ? 'Sharad Navaratri' : 'Chaitra Navaratri';
-    return pick(t <= 3 ? 'parvati' : t <= 6 ? 'lakshmi' : 'sarasvati', `${nav}, day ${t}`);
+    return pick(t <= 3 ? 'parvati' : t <= 6 ? 'lakshmi' : 'sarasvati', '{fest}, day {n}', { fest: p.month === 6 ? 'Sharad Navaratri' : 'Chaitra Navaratri', n: t });
   }
-  if (k === 11) return pick('vishnu', `${p.shukla ? 'Shukla' : 'Krishna'} Ekadashi, Vishnu’s fast`);
+  if (k === 11) return pick('vishnu', '{paksha} Ekadashi, Vishnu’s fast', { paksha });
   // Shivaratri is kept on the night the dark fourteenth holds at midnight
   const night = panchanga(day, 23.5);
   if (t === 29 || night.tithi === 29) return pick('shiva', night.month === 10 ? 'Maha Shivaratri' : 'Masik Shivaratri');
   if (k === 13) return pick('shiva', 'Pradosha, the twilight of Shiva');
   if (k === 4) return pick('ganesha', p.shukla ? 'Vinayaka Chaturthi' : 'Sankashti Chaturthi');
   if (t === 6) return pick('kartikeya', 'Skanda Shashthi');
-  if (t === 15) return pick('chandra-deva', `${p.monthName} Purnima, the full moon`);
+  if (t === 15) return pick('chandra-deva', '{month} Purnima, the full moon', { month: p.monthName });
   if (t === 30) return pick('yama', 'Amavasya, the day of the ancestors');
   if (wd === 0) return pick('surya-deva', 'Ravivara, the Sun’s day');
   if (wd === 1) return pick('shiva', 'Somavara, Monday, kept for Shiva');
   // any other day: each devata in turn
   const n = Math.floor(new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime() / 86400000);
-  return pick(ids.length ? ids[n % ids.length] : 'vishnu', `${p.name} in ${p.monthName}`);
+  return pick(ids.length ? ids[n % ids.length] : 'vishnu', '{paksha} {tithi} in {month}', { paksha, tithi: TITHIS[k - 1], month: p.monthName });
 }

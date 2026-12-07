@@ -94,7 +94,22 @@ All three items shipped:
 
 ---
 
-## Phase 3: reach
+## Phase 3: reach. **Done (translations are drafts)**
+
+Both items shipped:
+- **Hindi and Tamil** live in `js/i18n/`: `index.js` (`t()`, the language setting, Noto fonts loaded only when chosen,
+  the speech voice) and `hi.js` / `ta.js`, keyed by the English text so a missing string stays English. The title
+  screen has a **Language** setting (English, हिन्दी, தமிழ்). Translated: the title screen, the top bar, the world
+  select, the overlay inside a world (compass, counters, hints, Read), the six enemies' names, instructions and
+  notes, Narada's guide (spoken in hi-IN or ta-IN where the device has that voice, otherwise silent), the toasts,
+  the share cards, the cards page and the day's devata with its tithi and month. About 200 strings each.
+  **Not yet translated:** station texts, devata and loka pages, the Yatra page, Prashna and Lila (step 2 of the plan).
+  **Both dictionaries are drafts written without a native speaker; they need review before they are final.**
+  Tamil reviewers: the months are the lunar amanta months, transliterated, not the Tamil solar months.
+- **Share cards** are `js/game/shareCard.js`: a 1080×1350 image drawn on the device, offered from the toast on rising
+  to a loka, completing a world, or dissolving the last of the six enemies, and from **Share your yatra** on the
+  Yatra page. It uses the system share sheet where files can be shared and downloads the PNG otherwise. Cards follow
+  the chosen language.
 
 ### 5. Hindi and Tamil: subtitles first, then voice
 **Why:** most Indian players are more at home in their own language. The Devanagari names are already there.

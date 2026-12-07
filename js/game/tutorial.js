@@ -1,4 +1,5 @@
 import { esc } from '../views/pages.js';
+import { t } from '../i18n/index.js';
 
 // Narada's welcome: the first walk through Bhurloka, guided in four short steps. Each waits for the yatri to do
 // it (walk a few steps, reach the next place, open a place's story), then the last one sends them on their way.
@@ -24,11 +25,11 @@ export function startTutorial(host, { moved, speak } = {}) {
   function show(k) {
     clearTimeout(timer); at = k;
     if (k >= STEPS.length) { end(); return; }
-    const s = STEPS[k], text = coarse && s.touch ? s.touch : s.say, last = k === STEPS.length - 1;
+    const s = STEPS[k], text = t(coarse && s.touch ? s.touch : s.say), last = k === STEPS.length - 1;
     el.innerHTML = `<img class="coach-face" src="img/devatas/art/narada.webp" alt="">
-      <div class="coach-body"><b>Narada <span class="sa">नारद</span></b><p>${esc(text)}</p>
-        <div class="coach-foot"><span class="coach-dots" aria-label="Step ${k + 1} of ${STEPS.length}">${STEPS.map((_, j) => `<i class="${j <= k ? 'on' : ''}"></i>`).join('')}</span>
-        <button type="button" class="coach-skip">${last ? 'Begin the yatra' : 'Skip'}</button></div></div>`;
+      <div class="coach-body"><b>${t('Narada')} <span class="sa">नारद</span></b><p>${esc(text)}</p>
+        <div class="coach-foot"><span class="coach-dots" aria-label="${t('Step {k} of {n}', { k: k + 1, n: STEPS.length })}">${STEPS.map((_, j) => `<i class="${j <= k ? 'on' : ''}"></i>`).join('')}</span>
+        <button type="button" class="coach-skip">${t(last ? 'Begin the yatra' : 'Skip')}</button></div></div>`;
     el.classList.remove('show'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
     el.querySelector('.coach-skip').addEventListener('click', end);
     speak?.(text);

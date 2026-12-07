@@ -22,7 +22,7 @@
   </script>
 </head>
 <body>
-  <a class="skip" href="#view">Skip to content</a>
+  <a class="skip" href="#view" data-i18n>Skip to content</a>
   <header class="topbar">
     <a class="brand" href="#/" aria-label="Lokdharshan home">
       <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF4D6"/><stop offset=".5" stop-color="#F2B544"/><stop offset="1" stop-color="#B9771F"/></linearGradient></defs><path d="M32 4C18 4 10 22 10 36s10 24 22 24 22-10 22-24S46 4 32 4z" fill="none" stroke="url(#bg)" stroke-width="4"/><path d="M14 36h36M17 26h30M17 46h30" stroke="#F2B544" stroke-width="1.6" opacity=".7"/></svg>
@@ -30,17 +30,18 @@
       <span class="brand-dev" lang="sa">लोकदर्शन</span>
     </a>
     <nav class="nav" aria-label="Main">
-      <a href="#/?explore" data-nav="cosmos">Brahmanda</a>
-      <a href="#/lokas" data-nav="lokas">Lokas</a>
-      <a href="#/grahas" data-nav="grahas">Grahas</a>
-      <a href="#/devatas" data-nav="devatas">Devatas</a>      <a href="#/bhumandala" data-nav="bhumandala">Bhu-mandala</a>
-      <a href="#/kala" data-nav="kala">Kala</a>
-      <a href="#/yatra" data-nav="yatra">Yatra</a>
-      <a href="#/about" data-nav="about">About</a>
+      <a href="#/?explore" data-nav="cosmos" data-i18n>Brahmanda</a>
+      <a href="#/lokas" data-nav="lokas" data-i18n>Lokas</a>
+      <a href="#/grahas" data-nav="grahas" data-i18n>Grahas</a>
+      <a href="#/devatas" data-nav="devatas" data-i18n>Devatas</a>
+      <a href="#/bhumandala" data-nav="bhumandala" data-i18n>Bhu-mandala</a>
+      <a href="#/kala" data-nav="kala" data-i18n>Kala</a>
+      <a href="#/yatra" data-nav="yatra" data-i18n>Yatra</a>
+      <a href="#/about" data-nav="about" data-i18n>About</a>
     </nav>
     <button class="search-btn" id="searchBtn" aria-label="Search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <span>Search</span><kbd>Ctrl K</kbd>
+      <span data-i18n>Search</span><kbd>Ctrl K</kbd>
     </button>
     <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
   </header>
@@ -51,7 +52,7 @@
   <dialog id="search" class="search">
     <form method="dialog" class="search-box">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input id="searchInput" type="search" placeholder="Search lokas, grahas, devatas, places…" autocomplete="off" aria-label="Search">
+      <input id="searchInput" type="search" placeholder="Search lokas, grahas, devatas, places…" data-i18n-ph autocomplete="off" aria-label="Search">
       <button value="close" class="search-close" aria-label="Close search">Esc</button>
     </form>
     <ul id="searchResults" class="search-results" role="listbox"></ul>
