@@ -4,13 +4,15 @@ import { esc } from './pages.js';
 // The title screen: the entry to the game, over the slowly turning Brahmanda. The yatri's standing, the
 // main menu (continue the walk, choose a world, explore the egg freely, the games, the library) and a few
 // settings. The menu is driven by mouse, touch or keyboard (arrows and Enter).
-const KEYS = { sound: 'lokdharshan.sound', pilgrim: 'lokdharshan.pilgrim', narrate: 'lokdharshan.narrate' };
+const KEYS = { sound: 'lokdharshan.sound', pilgrim: 'lokdharshan.pilgrim', narrate: 'lokdharshan.narrate', gfx: 'lokdharshan.gfx' };
+const GFX = ['auto', 'low', 'high'];
 const get = (k) => { try { return localStorage.getItem(KEYS[k]); } catch { return null; } };
 const set = (k, v) => { try { localStorage.setItem(KEYS[k], v); } catch { /* the choice lasts this visit */ } };
 const setting = {
   sound: () => (get('sound') === '0' ? 'Off' : 'On'),
   pilgrim: () => (get('pilgrim') === 'woman' ? 'Woman' : 'Man'),
   narrate: () => (get('narrate') === '1' ? 'On' : 'Off'),
+  gfx: () => ({ low: 'Low', high: 'High' }[get('gfx')] || 'Auto'),
 };
 const egg = `<svg viewBox="0 0 120 150" aria-hidden="true"><defs>
   <linearGradient id="tEgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF4D6"/><stop offset=".5" stop-color="#F2B544"/><stop offset="1" stop-color="#9C5F14"/></linearGradient>
@@ -63,6 +65,7 @@ export function titleView() {
         <button data-ts="pilgrim" aria-label="Walk as">Pilgrim <b>${setting.pilgrim()}</b></button>
         <button data-ts="sound" aria-label="Sound">Sound <b>${setting.sound()}</b></button>
         <button data-ts="narrate" aria-label="Narration of each place">Narration <b>${setting.narrate()}</b></button>
+        <button data-ts="gfx" aria-label="Graphics quality: Auto, Low for older phones, or High" title="Low: fewer trees, no shadows, for older phones">Graphics <b>${setting.gfx()}</b></button>
       </div>
     </div>
     <footer class="ts-foot"><span class="ts-press"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> select</span><a href="#/about">About &amp; credits</a></footer>
@@ -89,6 +92,7 @@ export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () =>
       if (k === 'sound') { set('sound', setting.sound() === 'On' ? '0' : '1'); onSound(setting.sound() === 'On'); }
       if (k === 'pilgrim') set('pilgrim', setting.pilgrim() === 'Man' ? 'woman' : 'man');
       if (k === 'narrate') set('narrate', setting.narrate() === 'On' ? '0' : '1');
+      if (k === 'gfx') set('gfx', GFX[(GFX.indexOf(setting.gfx().toLowerCase()) + 1) % GFX.length]);
       s.querySelector('b').textContent = setting[k]();
       return;
     }

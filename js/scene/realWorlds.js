@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { gfxLite, gfxLow } from './gfx.js';
 
 const C = (h) => new THREE.Color(h);
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -83,7 +84,7 @@ const HEAVEN = {
 
 export function createReal(ctx) {
   const { renderer, scene, time, own, centre, span, T, world, camera } = ctx;
-  const low = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+  const low = gfxLite(), noShadows = gfxLow(); // the Graphics setting (gfx.js)
   const kind = world.id === 'bhur' ? 'earth' : T.kind;
   const R = rng([...world.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7));
 
@@ -194,7 +195,7 @@ export function createReal(ctx) {
     if (!sunDir) return;
     const s = new THREE.DirectionalLight(C(sun), sunI);
     s.target.position.set(O.x, 0, O.y); s.position.copy(s.target.position).addScaledVector(sunDir.clone().setY(Math.max(0.12, sunDir.y)).normalize(), extent * 2.1);
-    if (shadows) {
+    if (shadows && !noShadows) {
       renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
       s.castShadow = true; s.shadow.mapSize.setScalar(map);
       Object.assign(s.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, near: 10, far: extent * 5 }); s.shadow.camera.updateProjectionMatrix();

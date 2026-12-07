@@ -1001,3 +1001,27 @@ body.select-on { --top: 0px; background: radial-gradient(120% 80% at 50% 0%, #1c
   .wsel-name { font-size: 17px; }
   .wsel-state { font-size: 11.5px; }
 }
+
+/* ---------- Narada's first-walk guide ---------- */
+.coach { position: absolute; left: 28px; top: 150px; z-index: 5; width: min(470px, calc(100vw - 40px)); display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px 12px 12px; border-radius: 18px;
+  background: linear-gradient(160deg, rgba(40, 28, 12, .94), rgba(14, 16, 40, .95)); border: 1px solid rgba(242, 181, 68, .55); box-shadow: 0 16px 40px rgba(0, 0, 0, .5), 0 0 30px rgba(242, 181, 68, .15);
+  backdrop-filter: blur(12px); opacity: 0; transform: translateX(-12px); transition: opacity .4s, transform .4s; pointer-events: none !important; }
+.coach.show { opacity: 1; transform: none; pointer-events: auto !important; }
+.coach-face { width: 62px; height: 62px; flex: none; border-radius: 50%; object-fit: cover; object-position: 50% 4%; background: radial-gradient(circle at 50% 35%, rgba(255, 220, 140, .45), rgba(60, 36, 8, .9)); border: 2px solid var(--gold); box-shadow: 0 0 16px rgba(242, 181, 68, .4); }
+.coach-body { flex: 1; min-width: 0; }
+.coach-body b { font-family: var(--display); font-size: 19px; color: var(--gold-hi); font-weight: 600; }
+.coach-body b .sa { font-family: var(--deva); font-size: 14px; color: var(--gold); margin-left: 6px; }
+.coach-body p { margin: 4px 0 8px; font-size: 14.5px; line-height: 1.45; color: var(--ink); }
+.coach-foot { display: flex; align-items: center; gap: 10px; }
+.coach-dots { display: flex; gap: 5px; }
+.coach-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .2); }
+.coach-dots i.on { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.coach-skip { margin-left: auto; font: 600 12.5px var(--sans); color: var(--muted); background: none; border: 1px solid var(--line2); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.coach-skip:hover { color: var(--gold-hi); border-color: var(--gold); }
+.ripu-on .coach { opacity: 0 !important; pointer-events: none !important; }
+@media (max-width: 720px) {
+  .coach { top: auto; bottom: 214px; left: 10px; left: 10px; right: 10px; width: auto; transform: translateY(10px); padding: 10px 12px 10px 10px; gap: 10px; }
+  .coach.show { transform: none; }
+  .coach-face { width: 48px; height: 48px; }
+  .coach-body b { font-size: 17px; } .coach-body p { font-size: 13.5px; margin: 2px 0 6px; }
+}

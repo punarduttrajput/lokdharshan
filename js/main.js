@@ -14,6 +14,8 @@ import { prashnaView, mountPrashna } from './game/prashna.js';
 import { titleView, mountTitle } from './views/titleView.js';
 import { createCosmicSound } from './scene/cosmicSound.js';
 import { worldSelectView } from './views/worldSelect.js';
+import { startTutorial, tutorialDone } from './game/tutorial.js';
+import { soundOn } from './scene/sound.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
 
 const view = document.getElementById('view');
@@ -52,6 +54,12 @@ function openPanel() {
   card.innerHTML = panelX + stationCard(worldUI.id, worldUI.at); card.classList.add('show'); card.scrollTop = 0;
 }
 
+// Narada's lines in the first-walk guide are spoken aloud when sound is on
+let coach = null;
+function speakCoach(text) {
+  if (!soundOn() || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; u.rate = 0.95; speechSynthesis.speak(u);
+}
 function mountWorld(id) {
   const stage = document.getElementById('worldStage'), card = document.getElementById('worldCard'), strip = document.getElementById('worldStrip'), W = worldFor(id); if (!stage || !W) return;
   // places found on an earlier yatra count from the start
@@ -79,6 +87,7 @@ function mountWorld(id) {
         if (isNew) document.getElementById('worldFound')?.animate([{ transform: 'scale(1.25)', color: '#ffd77a' }, { transform: 'none' }], { duration: 900, easing: 'ease-out' });
         if (narrateOn()) narrate(id, i);
         yatra.walkStation(id, i);
+        if (i > 0) coach?.event('arrived');
         // darshan is counted once the devata has gathered into form, if the yatri is still standing before them
         clearTimeout(darshanT);
         if (s.kind === 'devata' && s.devata) darshanT = setTimeout(() => { if (world === w && w.current === i) { const where = `On the walk through ${W.name}`; yatra.darshan(s.devata, where, true); (s.ring || []).forEach((d) => yatra.darshan(d, where)); } }, 3500); // a ring of guardians is one darshan in full; each guardian is recorded at the smaller measure
@@ -93,6 +102,8 @@ function mountWorld(id) {
     });
     if (!stage.isConnected) { w.dispose(); return; }
     world = w;
+    // a first walk through Bhurloka is guided by Narada (once; it can be skipped)
+    if (id === 'bhur' && !tutorialDone()) coach = startTutorial(document.querySelector('.world-ui') || stage, { moved: () => w.moved, speak: speakCoach });
     const sb = document.querySelector('[data-sound]');
     if (sb && w.sound) { sb.hidden = false; sb.setAttribute('aria-pressed', String(w.sound.on)); sb.classList.toggle('on', w.sound.on); }
     const pb = document.querySelector('[data-pilgrim]');
@@ -176,6 +187,7 @@ function render() {
   if (isHome) cosmic ??= createCosmicSound(); else { cosmic?.dispose(); cosmic = null; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   particles?.dispose(); particles = null;
+  coach?.dispose(); coach = null;
   world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk', 'ripu-on');
   const inWorld = a === 'explore' && !!worldFor(b) && yatra.isOpen(b);
   view.classList.toggle('over-world', inWorld); document.body.classList.toggle('in-world', inWorld);
@@ -243,7 +255,7 @@ view.addEventListener('click', (e) => {
   if (sb && world?.sound) { const on = !world.sound.on; world.sound.setOn(on); sb.setAttribute('aria-pressed', String(on)); sb.classList.toggle('on', on); return; }
   const pb = e.target.closest('[data-pilgrim]');
   if (pb && world?.pilgrim) { const k = world.pilgrim.choice() === 'woman' ? 'man' : 'woman'; world.pilgrim.setKind(k); pb.textContent = k === 'woman' ? 'Woman' : 'Man'; return; }
-  if (e.target.closest('[data-wread]')) { openPanel(); return; }
+  if (e.target.closest('[data-wread]')) { openPanel(); coach?.event('read'); return; }
   const t = e.target.closest('[data-focus],[data-reset],[data-zoom],[data-filter],[data-tab],[data-ring],[data-varsha],[data-yuga],[data-iast],[data-speak],[data-reform],[data-naraka],[data-pitstep],[data-wpits]');
   if (!t) return;
   if (t.dataset.naraka) world?.pickPit(+t.dataset.naraka);

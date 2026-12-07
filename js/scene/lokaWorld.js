@@ -17,6 +17,7 @@ import { createYatri } from './yatri.js';
 import { createRipus, ripuPlaces } from './ripu.js';
 import { RIPU_WORLDS } from '../data/ripus.js';
 import { createSound } from './sound.js';
+import { gfxChoice, gfxLow } from './gfx.js';
 
 // ---- small helpers ----
 const C = (h) => new THREE.Color(h);
@@ -37,7 +38,7 @@ const canvasTex = (size, draw) => { const c = document.createElement('canvas'); 
 export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, startAt = 0, nextPlace } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(gfxLow() ? 1 : Math.min(devicePixelRatio, 2)); // Graphics: Low draws no extra pixels
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
@@ -535,6 +536,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     Y.speed += (target - Y.speed) * Math.min(1, dt * 6);
     if (amount > 0.05) { mv.normalize(); const want = Math.atan2(mv.x, mv.z); let dh = want - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * Math.min(1, dt * 10); }
     const px = Y.pos.x, pz = Y.pos.z;
+    Y.moved ??= 0;
     if (Y.speed > 0.01) {
       nxt.set(Y.pos.x + Math.sin(Y.heading) * Y.speed * dt, 0, Y.pos.z + Math.cos(Y.heading) * Y.speed * dt);
       // walk around station cores: a step into one keeps only its sideways part, and a step straight at its
@@ -563,6 +565,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     Y.y.update(dt, Y.speed / 6.5, t, ripus?.bow || 0);
     // the camera travels with the yatri; while walking (and not being dragged) it swings gently back behind them
     const dx = Y.pos.x - px, dz = Y.pos.z - pz, dy = Y.pos.y + 2.4 - controls.target.y;
+    Y.moved += Math.hypot(dx, dz); // how far the yatri has walked in all (the first-walk guide waits for a few steps)
     camera.position.x += dx; camera.position.z += dz; camera.position.y += dy; controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z);
     // only when heading forward (or walking to a station): swinging behind a sidestep would turn it into a circle
     if (Y.speed > 0.5 && !Y.dragging && (iy > 0.3 || (Y.auto && amount > 0.05 && Math.abs(ix) + Math.abs(iy) < 0.05))) {
@@ -649,7 +652,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), real ? 0.32 : 0.75, real ? 0.4 : 0.55, real ? 0.92 : 0.78); composer.addPass(bloom);
   // a daylit world needs no bloom (its lamps and glows are additive sprites that glow on their own), and skipping
   // the pass saves a fifth of the frame on a mid-range GPU
-  bloom.enabled = !real || !!real.bloom;
+  bloom.enabled = (!real || !!real.bloom) && !gfxLow();
   // worlds lit by jewels, lava or stars keep a bloom of their own
   if (real?.bloom) [bloom.strength, bloom.radius, bloom.threshold] = real.bloom;
   composer.addPass(new OutputPass());
@@ -791,6 +794,11 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const next = Math.max(1, pr - (fps < 30 ? 0.5 : 0.25));
       renderer.setPixelRatio(next); composer.setPixelRatio(next); PR.value = next; resize();
       probe = { from: t + 1, frames: 0 }; // measure again at the new size
+    } else if (fps < 30 && gfxChoice() === 'auto' && !probe.lite) {
+      // Graphics: Auto, and still too slow at the screen's own size: the shadows and the bloom go
+      renderer.shadowMap.enabled = false; bloom.enabled = false;
+      scene.traverse((o) => [].concat(o.material || []).forEach((m) => { m.needsUpdate = true; }));
+      probe = { from: t + 1, frames: 0, lite: true, done: true };
     } else probe.done = true;
     if (probe.done) adapt = () => {};
   }
@@ -803,7 +811,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   return {
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
-    free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null,
+    free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null, get moved() { return Y?.moved || 0; },
     go, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {

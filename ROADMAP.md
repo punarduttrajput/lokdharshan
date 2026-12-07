@@ -9,7 +9,17 @@ and can ship by itself.
 
 ---
 
-## Phase 1: first two minutes (small, highest value)
+## Phase 1: first two minutes (small, highest value). **Done**
+
+Both items shipped:
+- **Narada's guide** is `js/game/tutorial.js`. It has four steps: walk, follow the diyas or press E, Read, and a word
+  on the enemies. Lines are spoken when sound is on.
+- **The Graphics setting** is `js/scene/gfx.js`, on the title screen. Low gives pixel ratio 1, no shadows, no bloom
+  and the lighter scenery. Auto uses the lighter scenery on phones, and if a world still runs under 30 fps at pixel
+  ratio 1, it drops shadows and bloom as it runs.
+
+Not done from the original plan: halving instance counts further on Low beyond the existing lighter scenery, and
+skipping the HDR environment map. Revisit after measuring on a real low-end phone.
 
 ### 1. Narada's welcome: a guided first walk
 **Why:** a new player still has to discover WASD, the compass and the Read button on their own.
