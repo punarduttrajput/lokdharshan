@@ -179,6 +179,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
 
   const pickables = [], stations = [], labelEls = [];
   const statues = [];
+  // a statue belongs to a station however deep it stands inside it (the Dikpalas each sit in a shrine of their own)
+  const within = (o, g) => { for (; o; o = o.parent) if (o === g) return true; return false; };
+  const yawAbove = (o) => { let y = 0; for (o = o.parent; o; o = o.parent) y += o.rotation.y; return y; };
   const label = (text, sa, cls, onClick) => {
     const el = document.createElement('button'); el.type = 'button'; el.className = 'world-label ' + (cls || ''); el.innerHTML = text + (sa ? `<small>${sa}</small>` : '');
     if (onClick) el.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
@@ -514,7 +517,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (stations[i].s.kind === 'devata') sound?.play('ghanta', 0.4, { dur: 7 }); // the shrine's bell
     // turn to what the station shows: the station itself, or what it looks out at (the sea, Meru)
     if (Y) { const v = stations[i].view, f = v.face || v.toward || [stations[i].g.position.x, stations[i].g.position.z]; Y.face = Math.atan2(f[0] - Y.pos.x, f[1] - Y.pos.z); } stations.forEach((st, k) => st.label.element.classList.toggle('here', k === i));
-    statues.filter((x) => x.holder.parent === stations[i].g).forEach((x) => { if (x.start < 0 && !x.wantStart) { if (x.ready) x.start = clock.getElapsedTime() + x.delay; else x.wantStart = true; } });
+    statues.filter((x) => within(x.holder, stations[i].g)).forEach((x) => { if (x.start < 0 && !x.wantStart) { if (x.ready) x.start = clock.getElapsedTime() + x.delay; else x.wantStart = true; } });
     onStation?.(i);
   }
   const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3(), nxt = new THREE.Vector3();
@@ -712,7 +715,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     container.classList.toggle('show-pits', stations[i].s.kind === 'narakas');
     stations.forEach((st, k) => st.label.element.classList.toggle('here', k === i));
     const { pos, target } = viewFor(i);
-    const here = statues.filter((x) => x.holder.parent === stations[i].g);
+    const here = statues.filter((x) => within(x.holder, stations[i].g));
     flyTo(pos, target, 2.4, () => here.forEach((x) => { if (x.start < 0 && !x.wantStart) { if (x.ready) x.start = clock.getElapsedTime() + x.delay; else x.wantStart = true; } }));
     onStation?.(i);
   }
@@ -764,7 +767,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     for (const st of statues) {
       if (!st.ready) continue;
       // turn the figure (and its statue) to face the visitor
-      const wp = st.holder.getWorldPosition(new THREE.Vector3()); st.fig.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z) - st.holder.parent.rotation.y;
+      const wp = st.holder.getWorldPosition(new THREE.Vector3()); st.fig.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z) - yawAbove(st.holder);
       st.U.uScale.value = scaleNow;
       if (st.start < 0 || t < st.start) { st.U.uForm.value = 0; st.U.uReveal.value = 0; st.points.visible = false; continue; }
       st.points.visible = true;
