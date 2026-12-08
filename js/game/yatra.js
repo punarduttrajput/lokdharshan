@@ -5,7 +5,7 @@
 import { ALL_REALMS, lokaById } from '../data/lokas.js';
 import { DEVATAS, GROUPS, devataById } from '../data/devatas.js';
 import { worldFor } from '../data/worlds.js';
-import { RIPUS, ripuById } from '../data/ripus.js';
+import { RIPUS, RIPU_WORLDS, ripuById } from '../data/ripus.js';
 import { emblem } from '../art/emblems.js';
 import { esc } from '../views/pages.js';
 import { featured } from './panchanga.js';
@@ -294,6 +294,30 @@ export function lockedView(id) {
       <li>Complete a journey in <a href="#/lila">Lila</a>: circle Meru, find Dhruva, rebuild the Brahmanda.</li></ul>
       ${next.length ? `<div class="row">${next.map((w) => `<a class="btn" href="#/explore/${w.id}">Walk through ${esc(w.name)}</a>`).join('')}</div>` : ''}</section>
     <div class="row"><a class="btn gold" href="#/loka/${id}">Read about ${esc(L.name)}</a><a class="btn" href="#/yatra">Your yatra</a></div>
+  </div>`;
+}
+// ---- inside a world whose path is fully walked: where the yatra goes from here ----
+// The worlds this walk has just opened come first, then any other open world not yet walked; then how far
+// the next rise is, and the ways punya can be gathered toward it.
+export function nextCard(id) {
+  const W = worldFor(id), opened = (w) => gate(w.id)?.walk === id;
+  const go = WORLDS.filter((w) => w.id !== id && isOpen(w.id) && !isWalked(w.id)).sort((a, b) => opened(b) - opened(a)).slice(0, 3);
+  const up = ASCENT.find((r) => r.at > S.punya), shut = !go.length && WORLDS.find((w) => !isOpen(w.id));
+  const left = (RIPU_WORLDS[id]?.length || 0) - overcomeIn(id).length, T = today();
+  const ways = [
+    left > 0 && `<li>${t('{n} inner enemies still wait along this path: walk it again to meet them', { n: left })} (+${PUNYA.ripu} ${t('each')})</li>`,
+    !T.done && `<li><a href="#/devata/${T.id}">${t('Today’s devata')}: ${esc(t(T.devata.name))}</a> (+${PUNYA.daily})</li>`,
+    `<li><a href="#/lila">${t('Lila')}</a>: ${t('circle Meru, find Dhruva, rebuild the Brahmanda')}</li>`,
+    `<li><a href="#/prashna">${t('Prashna')}</a>: ${t('answer questions on the worlds')}</li>`,
+  ].filter(Boolean);
+  return `<div class="world-next" style="--c:${lokaById(id)?.colors[0] || 'var(--gold)'}">
+    <p class="kicker">${t('Yatra of {name} complete', { name: W.name })}</p>
+    <h2>${t('What next?')}</h2>
+    ${go.length ? `<ul class="wn-go">${go.map((w) => `<li><a href="#/explore/${w.id}" style="--c:${lokaById(w.id)?.colors[0]}"><span class="sa">${w.sa}</span><b>${t('Walk through {name}', { name: w.name })} ›</b><small>${opened(w) ? t('Opened by your walk here') : t('Open, not yet walked')}</small></a></li>`).join('')}</ul>`
+      : shut ? `<p>${esc(t(gate(shut.id).why))}</p>` : `<p>${t('Every world of the Brahmanda has been walked. Return for each day’s devata, and for the enemies still waiting on the paths.')}</p>`}
+    ${up ? `<div class="wn-rise"><span>${t('Rise to {name}', { name: up.loka.name })}</span><span class="yr-bar"><i style="width:${Math.min(100, (S.punya / up.at) * 100)}%"></i></span><small>${t('{k} / {n} punya', { k: S.punya, n: up.at })}</small></div>` : ''}
+    <p class="wn-sub">${t('Ways to gather punya')}</p><ul class="wn-ways">${ways.join('')}</ul>
+    <div class="row"><a class="btn" href="#/worlds">${t('All worlds')}</a><a class="btn" href="#/yatra">${t('Your yatra')}</a></div>
   </div>`;
 }
 const lockIcon = `<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="14" y="28" width="36" height="26" rx="5"/><path d="M22 28v-7a10 10 0 0 1 20 0v7"/><circle cx="32" cy="40" r="3"/><path d="M32 43v5"/></svg>`;

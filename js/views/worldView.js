@@ -8,7 +8,7 @@ export function exploreView(id) {
   return `<div class="world-stage" id="worldStage" aria-hidden="true"></div>
   <div class="world-ui">
     <div class="world-head"><a class="world-back" href="${W.back}">‹ ${esc(t('Leave {name}', { name: W.name }))}</a><p class="kicker">${t('Loka yatra · find the sacred places')}</p><h1>${esc(W.name)} <span class="sa">${W.sa}</span></h1>
-      <div class="world-tools"><span class="world-found" id="worldFound"></span><button class="world-narrate" data-narrate aria-pressed="false" title="${t('Read each place aloud as you reach it')}">${t('Narrate')}</button><button class="world-narrate" data-sound aria-pressed="false" title="${t('Sounds of the world')}" hidden>${t('Sound')}</button><button class="world-narrate world-pilgrim" data-pilgrim title="${t('Walk as a man or a woman')}" hidden></button></div></div>
+      <div class="world-tools"><span class="world-found" id="worldFound"></span><button class="world-narrate world-next-btn" data-wnext hidden>${t('What next?')}</button><button class="world-narrate" data-narrate aria-pressed="false" title="${t('Read each place aloud as you reach it')}">${t('Narrate')}</button><button class="world-narrate" data-sound aria-pressed="false" title="${t('Sounds of the world')}" hidden>${t('Sound')}</button><button class="world-narrate world-pilgrim" data-pilgrim title="${t('Walk as a man or a woman')}" hidden></button></div></div>
     <section class="world-card" id="worldCard" aria-label="${t('About this place')}"></section>
     <section class="world-strip" id="worldStrip" aria-live="polite"></section>
     <p class="world-hint">${t('Drag to look around · scroll or pinch to zoom')}</p>

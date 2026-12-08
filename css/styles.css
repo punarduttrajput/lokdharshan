@@ -563,6 +563,22 @@ body.in-world .topbar { display: none; }
 .world-card .list { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
 .world-card .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 .world-card .vnote { font-size: 13px; color: var(--dim); }
+/* "What next?" once a world's path is walked: the worlds it opens, the next rise, the ways to gather punya */
+.world-next-btn { border-color: var(--gold); color: var(--gold-hi); }
+.world-next-btn::before { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px var(--gold); }
+.world-next .kicker { color: var(--gold); }
+.wn-go { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.wn-go a { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent), transparent); color: var(--ink); text-decoration: none; }
+.wn-go a:hover { border-color: var(--c); }
+.wn-go .sa { grid-row: span 2; font-size: 22px; color: var(--c); }
+.wn-go b { font: 600 16px var(--sans); }
+.wn-go small { color: var(--muted); font-size: 13px; }
+.wn-rise { margin-top: 16px; display: grid; gap: 4px; font-size: 14px; color: var(--ink); }
+.wn-rise small { color: var(--muted); }
+.wn-rise .yr-bar { margin: 0; }
+.world-card .wn-sub { margin-top: 16px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.wn-ways { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
 .naraka-facts { display: grid; gap: 10px; margin-top: 14px; }
 .naraka-facts div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
 .naraka-facts b { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }

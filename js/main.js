@@ -23,7 +23,7 @@ import { titleCard } from './views/titleCard.js';
 
 const view = document.getElementById('view');
 const cosmosEl = document.getElementById('cosmos');
-let cosmos = null, cosmosLoading = null, particles = null, world = null, darshanT;
+let cosmos = null, cosmosLoading = null, particles = null, world = null, darshanT, nextT;
 
 // ---- a walkable world (#/explore/:id), loaded only when entered ----
 // Reaching a place shows a slim strip (name + first line); Read opens the full text in a side panel (a sheet on
@@ -73,6 +73,10 @@ function mountWorld(id) {
   const found = () => { const f = document.getElementById('worldFound'); if (f) f.textContent = t('{k} of {n} found', { k: W.stations.filter((s) => walked.has(s.id)).length, n: W.stations.length }) + (enemies ? ` · ${t('{k} of {n} enemies', { k: yatra.overcomeIn(id).length, n: enemies })}` : ''); };
   found();
   worldUI = { id, at: -1 };
+  // once every place is found, "What next?" stays in the toolbar; it opens by itself the moment the path is completed
+  const nextBtn = document.querySelector('[data-wnext]');
+  const showNext = (open) => { if (nextBtn) nextBtn.hidden = false; if (open) { strip.classList.remove('show'); card.innerHTML = panelX + yatra.nextCard(id); card.classList.add('show'); card.scrollTop = 0; } };
+  if (yatra.isWalked(id)) showNext(false);
   const nb = document.querySelector('[data-narrate]'); if (nb) { if (!('speechSynthesis' in window)) nb.hidden = true; nb.setAttribute('aria-pressed', String(narrateOn())); nb.classList.toggle('on', narrateOn()); }
   import('./scene/lokaWorld.js').then(({ mountLokaWorld }) => {
     if (!stage.isConnected) return;
@@ -91,7 +95,9 @@ function mountWorld(id) {
         if (isNew) world?.sound?.play('found', 0.5, { dur: 9 });
         if (isNew) document.getElementById('worldFound')?.animate([{ transform: 'scale(1.25)', color: '#ffd77a' }, { transform: 'none' }], { duration: 900, easing: 'ease-out' });
         if (narrateOn()) narrate(id, i);
+        const wasWalked = yatra.isWalked(id);
         yatra.walkStation(id, i);
+        if (!wasWalked && yatra.isWalked(id)) { clearTimeout(nextT); nextT = setTimeout(() => { if (world === w) showNext(true); }, 4500); } // after the place itself has been seen
         if (i > 0) coach?.event('arrived');
         // darshan is counted once the devata has gathered into form, if the yatri is still standing before them
         clearTimeout(darshanT);
@@ -258,6 +264,7 @@ function selectVarsha(id) {
 view.addEventListener('click', (e) => {
   if (e.target.closest('[data-welcomed]')) yatra.dismissWelcome(); // the links still navigate
   if (e.target.closest('[data-wclose]')) { document.getElementById('worldStrip')?.classList.remove('show'); document.getElementById('worldCard')?.classList.remove('show'); stopNarration(); return; }
+  if (e.target.closest('[data-wnext]') && worldUI) { const c = document.getElementById('worldCard'); if (c) { c.innerHTML = panelX + yatra.nextCard(worldUI.id); c.classList.add('show'); c.scrollTop = 0; } return; }
   if (e.target.closest('[data-wpanelx]')) { document.getElementById('worldCard')?.classList.remove('show'); return; }
   if (e.target.closest('[data-narrate]')) { setNarrate(!narrateOn()); return; }
   const sb = e.target.closest('[data-sound]');

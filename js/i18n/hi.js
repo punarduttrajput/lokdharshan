@@ -215,4 +215,10 @@ export default {
   'Explore': 'दर्शन करें',
   'The cosmic egg of the Puranas: fourteen worlds strung on the axis of Meru.': 'पुराणों का ब्रह्माण्ड: मेरु की धुरी पर पिरोए चौदह लोक।',
   'The fourteen lokas': 'चौदह लोक', 'Cosmic time': 'ब्रह्माण्डीय काल', 'Not found': 'नहीं मिला',
+  // "What next?" after a world is walked
+  'What next?': 'आगे क्या?', 'Walk through {name}': '{name} की यात्रा करें', 'Opened by your walk here': 'यहाँ की यात्रा से खुला', 'Open, not yet walked': 'खुला, अभी यात्रा नहीं की',
+  'Rise to {name}': '{name} तक उठें', '{k} / {n} punya': '{k} / {n} पुण्य', 'Ways to gather punya': 'पुण्य अर्जित करने के उपाय',
+  '{n} inner enemies still wait along this path: walk it again to meet them': 'इस पथ पर अभी {n} आन्तरिक शत्रु प्रतीक्षा में हैं: उनसे मिलने के लिए फिर चलें', 'each': 'प्रत्येक',
+  'Today’s devata': 'आज के देवता', 'circle Meru, find Dhruva, rebuild the Brahmanda': 'मेरु की परिक्रमा, ध्रुव की खोज, ब्रह्माण्ड का पुनर्निर्माण', 'answer questions on the worlds': 'लोकों पर प्रश्नों के उत्तर दें', 'All worlds': 'सभी लोक',
+  'Every world of the Brahmanda has been walked. Return for each day’s devata, and for the enemies still waiting on the paths.': 'ब्रह्माण्ड के हर लोक की यात्रा हो चुकी है। प्रतिदिन के देवता के लिए, और पथों पर प्रतीक्षारत शत्रुओं के लिए लौटें।',
 };

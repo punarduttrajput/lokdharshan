@@ -217,4 +217,10 @@ export default {
   'Explore': 'ஆராயுங்கள்',
   'The cosmic egg of the Puranas: fourteen worlds strung on the axis of Meru.': 'புராணங்களின் அண்ட முட்டை: மேருவின் அச்சில் கோர்க்கப்பட்ட பதினான்கு உலகங்கள்.',
   'The fourteen lokas': 'பதினான்கு லோகங்கள்', 'Cosmic time': 'அண்டக் காலம்', 'Not found': 'கிடைக்கவில்லை',
+  // "What next?" after a world is walked
+  'What next?': 'அடுத்து என்ன?', 'Walk through {name}': '{name} வழியே நடங்கள்', 'Opened by your walk here': 'இங்குள்ள உங்கள் யாத்திரையால் திறந்தது', 'Open, not yet walked': 'திறந்துள்ளது, இன்னும் நடக்கவில்லை',
+  'Rise to {name}': '{name} வரை உயருங்கள்', '{k} / {n} punya': '{k} / {n} புண்ணியம்', 'Ways to gather punya': 'புண்ணியம் சேர்க்கும் வழிகள்',
+  '{n} inner enemies still wait along this path: walk it again to meet them': 'இந்தப் பாதையில் இன்னும் {n} உள் எதிரிகள் காத்திருக்கின்றனர்: அவர்களைச் சந்திக்க மீண்டும் நடங்கள்', 'each': 'ஒவ்வொன்றுக்கும்',
+  'Today’s devata': 'இன்றைய தேவதை', 'circle Meru, find Dhruva, rebuild the Brahmanda': 'மேருவைச் சுற்றுங்கள், துருவனைக் கண்டறியுங்கள், பிரம்மாண்டத்தை மீண்டும் அமையுங்கள்', 'answer questions on the worlds': 'உலகங்கள் பற்றிய கேள்விகளுக்கு விடையளியுங்கள்', 'All worlds': 'எல்லா உலகங்களும்',
+  'Every world of the Brahmanda has been walked. Return for each day’s devata, and for the enemies still waiting on the paths.': 'பிரம்மாண்டத்தின் எல்லா உலகங்களிலும் நடந்தாயிற்று. ஒவ்வொரு நாளின் தேவதைக்காகவும், பாதைகளில் காத்திருக்கும் எதிரிகளுக்காகவும் திரும்பி வாருங்கள்.',
 };
