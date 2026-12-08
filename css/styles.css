@@ -675,6 +675,12 @@ body.in-world .topbar { display: none; }
 .yr-stats div { padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .yr-stats b { display: block; font: 700 26px var(--display); color: var(--ink); }
 .yr-stats b small { font-size: 15px; color: var(--dim); }
+/* Chitragupta's book: punya and papa side by side */
+.chitragupta h2 .sa { color: var(--gold); font-size: .6em; margin-left: 6px; }
+.cg-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 420px; margin-top: 12px; }
+.cg-cols div { padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.cg-cols b { display: block; font: 700 26px var(--display); color: var(--gold-hi); }
+.cg-cols .owed b { color: #ff9a8a; }
 .ascent { list-style: none; margin: 0; padding: 18px; border-radius: 20px; background: var(--panel-solid); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
 .ascent li { position: relative; display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; padding: 9px 10px; border-radius: 10px; color: var(--dim); }
 .ascent li i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line2); justify-self: center; }
@@ -1146,3 +1152,56 @@ body > .title-card { position: fixed; z-index: 40; }
 .lh-close { background: rgba(7, 11, 26, .72); backdrop-filter: blur(8px); } /* readable over Meru's daylit sky too */
 body.tc-on .cosmos-label, body.tc-on .lila-label, body.tc-on .cosmos-ui { opacity: 0 !important; transition: opacity .5s; }
 body > .title-card::before { background: radial-gradient(ellipse at center, rgba(3, 5, 15, .86) 0%, rgba(3, 5, 15, .55) 50%, rgba(3, 5, 15, 0) 80%); }
+
+/* ---- Janma: one life, its choices, and where it leads ---- */
+.janma-stage { position: relative; min-height: min(760px, calc(100vh - 140px)); margin-top: 18px; border-radius: 22px; overflow: hidden; padding: 28px clamp(16px, 4vw, 44px) 36px;
+  background: linear-gradient(180deg, rgba(5, 8, 20, .35), rgba(5, 8, 20, .88) 70%), var(--sky) center 40% / cover no-repeat, #070b1a; border: 1px solid var(--line2);
+  display: flex; flex-direction: column; justify-content: center; gap: 18px; transition: background .6s; }
+.janma-stage.dusk { background: linear-gradient(180deg, rgba(30, 6, 8, .45), rgba(8, 3, 6, .92) 70%), var(--sky) center 40% / cover no-repeat, #0b0406; }
+.janma-stage.light { background: linear-gradient(180deg, rgba(255, 240, 200, .08), rgba(5, 8, 20, .8) 75%), var(--sky) center 40% / cover no-repeat, #070b1a; }
+.jm-card { max-width: 720px; width: 100%; margin: 0 auto; padding: 24px clamp(18px, 3vw, 30px); border-radius: 18px; background: rgba(7, 11, 26, .78); border: 1px solid var(--line2);
+  backdrop-filter: blur(6px); opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .5s; }
+.jm-card.in { opacity: 1; transform: none; }
+.jm-card h1 { font-size: clamp(30px, 5vw, 44px); margin: 4px 0 10px; }
+.jm-card h2 { font-size: clamp(26px, 4vw, 36px); margin: 4px 0 6px; }
+.jm-card .sa { color: var(--gold); font-size: 20px; }
+.jm-card p { color: var(--muted); }
+.jm-text { font-size: 18px; color: var(--ink) !important; line-height: 1.55; }
+.jm-src { font-size: 12.5px; color: var(--dim) !important; margin-top: 14px; }
+.jm-last { font-size: 13px; font-style: italic; color: var(--gold) !important; margin-top: 6px; }
+.jm-opts { display: grid; gap: 10px; margin-top: 18px; }
+.jm-opt { text-align: left; font: 500 16px var(--sans); color: var(--ink); background: rgba(255, 255, 255, .04); border: 1px solid var(--line2); border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: border-color .2s, background .2s; }
+.jm-opt:hover, .jm-opt:focus-visible { border-color: var(--gold); background: rgba(242, 181, 68, .08); outline: none; }
+.jm-pull { display: block; margin-top: 4px; font-size: 12px; color: #ff9a8a; }
+.jm-top { max-width: 720px; width: 100%; margin: 0 auto; display: grid; gap: 10px; }
+.jm-life { font: 600 13px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); }
+.jm-life .sa { color: var(--gold); letter-spacing: 0; font-size: 16px; margin-right: 4px; }
+.jm-dots { display: flex; gap: 6px; }
+.jm-dots i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); }
+.jm-dots i.done { background: var(--gold); }
+.jm-dots i.now { background: var(--gold-hi); box-shadow: 0 0 8px var(--gold); }
+.jm-dots i.death { flex: .4; background: rgba(255, 90, 60, .35); }
+.jm-gunas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.jg span { font-size: 12px; color: var(--muted); }
+.jg span .sa { font-size: 13px; margin-left: 2px; }
+.jg i { display: block; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .1); margin-top: 4px; overflow: hidden; }
+.jg b { display: block; height: 100%; border-radius: inherit; transition: width .6s; }
+.jg-s b { background: #f6e7b0; box-shadow: 0 0 10px #f6e7b0; } .jg-r b { background: #e8743b; } .jg-t b { background: #5b5f86; }
+.jm-scene, .jm-end { display: grid; grid-template-columns: minmax(120px, 220px) 1fr; gap: 22px; align-items: center; }
+.jm-art { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 14px; border: 1px solid var(--line2); background: #000; }
+.jm-record { margin: 10px 0 14px; padding-left: 18px; color: var(--ink); font-size: 14.5px; display: grid; gap: 4px; }
+.jm-naraka { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255, 106, 42, .45); background: rgba(255, 70, 30, .08); }
+.jm-naraka b { color: #ffb08a; font-size: 16px; } .jm-naraka small { display: block; color: var(--muted); } .jm-naraka p { margin: 6px 0 0; font-size: 14px; }
+.jm-samskara { font-size: 14px; color: var(--gold-hi) !important; }
+.jm-end.final { border-color: var(--gold); box-shadow: 0 0 40px rgba(242, 181, 68, .25); }
+.jm-ends { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.jm-ends li { font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px dashed var(--line2); color: var(--dim); }
+.jm-ends li .sa { font-size: 13px; margin-right: 6px; color: inherit; }
+.jm-ends li.got { border-style: solid; border-color: var(--gold); color: var(--gold-hi); }
+.jm-card .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+@media (max-width: 640px) {
+  .jm-scene, .jm-end { grid-template-columns: 1fr; }
+  .jm-art { max-width: 160px; aspect-ratio: 1; }
+  .jm-text { font-size: 16.5px; }
+  .janma-stage { padding: 18px 12px 24px; border-radius: 16px; }
+}

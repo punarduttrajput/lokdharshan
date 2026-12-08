@@ -63,7 +63,7 @@ const EMBER_FRAG = `uniform vec3 uColor, uGold; uniform float uDiss, uAlpha, uTi
     vec3 c = mix(uColor, uGold, clamp(uDiss * 1.6 + uFlash, 0., 1.));
     gl_FragColor = vec4(c * fl * (1. + uDiss * 1.5), a * uAlpha * (1. - smoothstep(.6, 1., uDiss))); }`;
 
-export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, places, ground, walkable, Y, lamp, container, onOvercome, onEncounter, sfx = () => {} }) {
+export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, places, ground, walkable, Y, lamp, container, onOvercome, onEncounter, onYield, sfx = () => {} }) {
   const px = { value: 1 };
   const geos = {};
   const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -203,7 +203,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
         glide(d, Y.pos.x, Y.pos.z, 20, dt);
         if (flat(d.pos, Y.pos) < RADIUS + 0.9 || x.t > 1.2) {
           if (held) { x.hits++; d.scale = 1 - x.hits * 0.18; note.textContent = t('Its fire weakens'); }
-          else { x.hits = Math.max(0, x.hits - 1); pushBack(d, 4.5); d.scale = 1.1; note.textContent = t('Struck: stand firm next time'); }
+          else { x.hits = Math.max(0, x.hits - 1); pushBack(d, 4.5); d.scale = 1.1; note.textContent = t('Struck: stand firm next time'); onYield?.(d.id); }
           d.f.aura.material.opacity = 0.28; x.phase = 'back'; x.t = 0;
         }
       } else if (x.phase === 'back') { keepAt(d, 9, 9, dt); if (x.t > 0.8) { x.phase = 'near'; x.t = 0; d.scale = Math.max(0.5, 1 - x.hits * 0.18); } }
@@ -237,7 +237,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
         if (x.reveal >= 1) { x.shown = true; note.textContent = t('Now walk to the form that remains'); }
         else note.textContent = held ? t('The lamp burns brighter…') : t('Which one is real?');
         // walking into a false form: it bursts, and the fog thickens for a moment
-        x.decoys.forEach((f) => { if (f.group.visible && Math.hypot(Y.pos.x - f.pos.x, Y.pos.z - f.pos.z) < RADIUS + 1.2) { x.reveal = 0; pushBack({ pos: f.pos }, 3); note.textContent = t('A false form. Raise the lamp'); } });
+        x.decoys.forEach((f) => { if (f.group.visible && Math.hypot(Y.pos.x - f.pos.x, Y.pos.z - f.pos.z) < RADIUS + 1.2) { x.reveal = 0; pushBack({ pos: f.pos }, 3); note.textContent = t('A false form. Raise the lamp'); onYield?.(d.id); } });
       }
       x.decoys.forEach((f) => { f.U.uAlpha.value = x.shown ? Math.max(0, f.U.uAlpha.value - dt * 1.5) : 1; f.group.visible = f.U.uAlpha.value > 0.01; });
       bar.style.width = `${Math.min(100, x.reveal * 100)}%`;
@@ -249,7 +249,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       keepAt(d, 6.5, 2, dt);
       if (pressed && Y.speed < 1.5 && flat(d.pos, Y.pos) < 12) { x.level--; bowT = 0.9; note.textContent = x.level ? t('It shrinks a little') : t('It bows in return'); }
       const into = (Math.sin(Y.heading) * (d.pos.x - Y.pos.x) + Math.cos(Y.heading) * (d.pos.z - Y.pos.z)) / (flat(d.pos, Y.pos) || 1) > 0.4;
-      if (moving && into && flat(d.pos, Y.pos) < RADIUS * d.scale + 1.2 && x.cool < 0) { x.level = Math.min(3, x.level + 1); x.cool = 1; pushBack(d, 3); note.textContent = t('Pushing, it only grows'); }
+      if (moving && into && flat(d.pos, Y.pos) < RADIUS * d.scale + 1.2 && x.cool < 0) { x.level = Math.min(3, x.level + 1); x.cool = 1; pushBack(d, 3); note.textContent = t('Pushing, it only grows'); onYield?.(d.id); }
       d.scale += ((0.55 + x.level * 0.5) - d.scale) * Math.min(1, dt * 4);
       bar.style.width = `${((3 - x.level) / 3) * 100}%`;
       return x.level <= 0;
@@ -303,7 +303,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       }
       if (active) {
         const d = active;
-        if (flat(d.home, Y.pos) > LEAVE_R && flat(d.pos, Y.pos) > LEAVE_R * 0.6) end(d, false);
+        if (flat(d.home, Y.pos) > LEAVE_R && flat(d.pos, Y.pos) > LEAVE_R * 0.6) { onYield?.(d.id); end(d, false); } // turned away from, undissolved
         else if (step[d.id](d, dt, moving)) { note.textContent = `${d.def.virtue}: ${tr(d.def.virtueMeaning)}`; end(d, true); }
         // the yatri cannot pass through the body
         else if (flat(d.pos, Y.pos) < RADIUS * d.scale) { const dx = Y.pos.x - d.pos.x, dz = Y.pos.z - d.pos.z, l = Math.hypot(dx, dz) || 1; nudge((dx / l) * (RADIUS * d.scale - l), (dz / l) * (RADIUS * d.scale - l)); }

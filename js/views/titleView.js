@@ -72,6 +72,7 @@ export function titleView() {
         ${item('#/prashna', t('Prashna'), t('Questions and orderings, for punya'))}
         ${item('#/cards', t('Darshan cards'), t('Your collection: {met} of {total} devatas met', { met: Y.met, total: Y.metTotal }))}
         ${item('#/lila', t('Lila'), t('Three short journeys: Meru, Dhruva, the egg'))}
+        ${item('#/janma', t('Janma'), t('Live one life: Yama’s verdict, and where it leads'))}
         ${item('#/lokas', t('Library'), t('Every loka, graha and devata to read'))}
       </ul></nav>
       <div class="ts-settings" role="group" aria-label="${t('Settings')}">

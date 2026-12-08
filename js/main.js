@@ -18,6 +18,7 @@ import { cardsView, mountCards } from './views/cardsView.js';
 import { startTutorial, tutorialDone } from './game/tutorial.js';
 import { soundOn } from './scene/sound.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
+import { janmaView, mountJanma } from './game/janma.js';
 import { t, applyLang, lang, speechLang, voiceFor } from './i18n/index.js';
 import { titleCard } from './views/titleCard.js';
 
@@ -70,8 +71,9 @@ function mountWorld(id) {
   // places found on an earlier yatra count from the start
   const walked = new Set(yatra.walkedIn(id));
   const enemies = RIPU_WORLDS[id]?.length || 0;
-  const found = () => { const f = document.getElementById('worldFound'); if (f) f.textContent = t('{k} of {n} found', { k: W.stations.filter((s) => walked.has(s.id)).length, n: W.stations.length }) + (enemies ? ` · ${t('{k} of {n} enemies', { k: yatra.overcomeIn(id).length, n: enemies })}` : ''); };
+  const found = () => { const f = document.getElementById('worldFound'); if (f) f.textContent = t('{k} of {n} found', { k: W.stations.filter((s) => walked.has(s.id)).length, n: W.stations.length }) + (enemies ? ` · ${t('{k} of {n} enemies', { k: yatra.overcomeIn(id).length, n: enemies })}` : '') + (yatra.papa() ? ` · ${t('papa {n}', { n: yatra.papa() })}` : ''); };
   found();
+  let yields = 0; // giving way writes papa, at most twice in one meeting
   worldUI = { id, at: -1 };
   // once every place is found, "What next?" stays in the toolbar; it opens by itself the moment the path is completed
   const nextBtn = document.querySelector('[data-wnext]');
@@ -103,13 +105,14 @@ function mountWorld(id) {
         clearTimeout(darshanT);
         if (s.kind === 'devata' && s.devata) darshanT = setTimeout(() => { if (world === w && w.current === i) { const where = `On the walk through ${W.name}`; yatra.darshan(s.devata, where, true); (s.ring || []).forEach((d) => yatra.darshan(d, where)); } }, 3500); // a ring of guardians is one darshan in full; each guardian is recorded at the smaller measure
       },
-      onPit: (i) => { card.innerHTML = panelX + narakaCard(i); card.classList.add('show'); card.scrollTop = 0; },
+      onPit: (i) => { if (yatra.purify(2)) found(); card.innerHTML = panelX + narakaCard(i); card.classList.add('show'); card.scrollTop = 0; },
       // walking away closes the strip and the panel; the next place opens them again
       onLeave: () => { worldUI.at = -1; strip.classList.remove('show'); card.classList.remove('show'); stopNarration(); clearTimeout(darshanT); },
       onReady: () => { document.getElementById('worldLoading')?.classList.add('done'); },
       onOvercome: (r) => { yatra.overcome(id, r); found(); },
       // while an enemy is met, its panel takes the place of the strip
-      onEncounter: (r) => document.body.classList.toggle('ripu-on', !!r),
+      onEncounter: (r) => { document.body.classList.toggle('ripu-on', !!r); if (r) yields = 0; },
+      onYield: (r) => { if (yields++ >= 2) return; yatra.yieldTo(r); found(); document.getElementById('worldFound')?.animate([{ color: '#ff8a7a' }, { color: '' }], { duration: 900 }); },
     });
     if (!stage.isConnected) { w.dispose(); return; }
     world = w;
@@ -191,6 +194,7 @@ function render() {
     case 'cards': html = cardsView(); break;
     case 'prashna': html = prashnaView(); break;
     case 'lila': html = lilaView(); break;
+    case 'janma': html = janmaView(); break;
     default: html = notFound();
   }
   timers.forEach(clearTimeout); timers = []; clearTimeout(darshanT);
@@ -209,6 +213,7 @@ function render() {
   if (inWorld) mountWorld(b);
   if (a === 'prashna') mountPrashna(view.querySelector('.prashna-page'));
   if (a === 'lila') mountLila(view.querySelector('.lila-page'));
+  if (a === 'janma') mountJanma(view.querySelector('.janma-page'));
   if (a === 'cards') mountCards(view.querySelector('.cards-page'));
   if (a === 'yatra') yatra.mountYatra(view.querySelector('.yatra-page'), render);
   if (isHome && !titled) view.querySelector('.cosmos-ui')?.insertAdjacentHTML('beforeend', yatra.welcome());
@@ -224,7 +229,7 @@ function render() {
   } });
   trackVisit(a, b);
   yatra.decorate(view);
-  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
+  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', janma: 'yatra', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
   document.title = (a && b ? view.querySelector('h1')?.firstChild?.textContent.trim() : t(titleFor(a, b))) + ' — Lokdharshan';
   if (isHome) {
     ensureCosmos().then((c) => { if (!c) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
@@ -247,7 +252,7 @@ function trackVisit(a, b) {
   if (d) timers.push(setTimeout(() => yatra.darshan(d.id, 'On their own page'), 3000));
   if ((a === 'loka' && lokaById(b)) || (a === 'graha' && grahaById(b))) timers.push(setTimeout(() => yatra.read(`${a}:${b}`), 8000));
 }
-const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', worlds: 'Choose a world', cards: 'Darshan cards', prashna: 'Prashna', lila: 'Lila' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
+const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', worlds: 'Choose a world', cards: 'Darshan cards', prashna: 'Prashna', lila: 'Lila', janma: 'Janma' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
 addEventListener('hashchange', render);
 
 // ---- interactions inside views (event delegation) ----
@@ -320,6 +325,7 @@ const INDEX = [...searchIndex(),
   { t: 'Yatra', sa: 'यात्रा', sub: 'Your pilgrimage: punya, ranks, walks and darshans', href: '#/yatra', em: 'lotusFull', k: 'yatra pilgrimage progress punya rank journey save restore' },
   { t: 'Prashna', sa: 'प्रश्न', sub: 'Questions and ordering challenges', href: '#/prashna', em: 'lotusFull', k: 'prashna quiz questions test knowledge order krama' },
   { t: 'Lila', sa: 'लीला', sub: 'Three short journeys in 3D', href: '#/lila', em: 'lotusFull', k: 'lila games play 3d meru dhruva brahmanda' },
+  { t: 'Janma', sa: 'जन्म', sub: 'Live one life: karma, Yama’s verdict, rebirth', href: '#/janma', em: 'lotusFull', k: 'janma life karma rebirth samsara yama chitragupta naraka svarga moksha vaikuntha papa punya' },
   { t: 'Meru pradakshina', sa: 'प्रदक्षिणा', sub: 'Lila · circle Mount Meru', href: '#/lila', em: 'lotusFull', k: 'meru pradakshina circle game lamps' },
   { t: 'Dhruva darshan', sa: 'ध्रुव', sub: 'Lila · find the pole star', href: '#/lila', em: 'lotusFull', k: 'dhruva pole star sky game find' },
   { t: 'Build the Brahmanda', sa: 'ब्रह्माण्ड', sub: 'Lila · set the worlds in order', href: '#/lila', em: 'lotusFull', k: 'brahmanda build order worlds game egg' }];

@@ -169,7 +169,28 @@ set on the ground.
 
 ---
 
-## Phase 5: the cycle of the lokas (karma, rebirth, liberation)
+## Phase 5: the cycle of the lokas (karma, rebirth, liberation). **Done**
+
+All three items shipped:
+- **Janma** is `#/janma` (`js/game/janma.js`, situations and endings in `js/data/janma.js`), on the title menu and the
+  Yatra tabs. A life is 9 situations drawn by stage from 15 (childhood 1, youth 2, householder 4, old age 2), each
+  from a named story with its source, then the last thought (Gita 8.6). The verdict follows the gunas, bhakti and
+  jnana, and the last thought, to six endings: Vaikuntha (no return), Satyaloka by the Devayana (krama-mukti),
+  Svarloka by the Pitriyana, the one naraka matched to the worst deed, straight back to Bhurloka, and grace (Ajamila).
+  After death come short illustrated scenes: Yama's messengers, the Vaitarani (a boat for a life of giving), Chitragupta
+  reading the life back, Yama's verdict, and the road taken. Souls on the bright path skip Yama's court. Each
+  returning ending carries a samskara into the next birth: the guna the life leaned to, and the enemy given way to
+  most, marked on its options as "an old habit pulls this way". Janma keeps its own save; the first time each ending
+  is reached it adds 15 punya to the yatra.
+  **Different from the plan:** the death journey is illustrated scenes over the loka skies and devata art, not a 3D
+  walk; endings give punya but no darshan card. The Janma text is English only.
+- **Papa:** being struck by Krodha, walking into Moha's false form, pushing against Mada, or turning away from an
+  enemy undissolved writes 1 papa, at most 2 in one meeting. It never touches punya. The world counter shows it, the
+  Yatra page has **Chitragupta's book** with both columns and what was given way to, and each naraka pit opened in
+  Pitriloka purifies 2.
+- **Vaikuntha** opens by bhakti: darshan on the walks of Vishnu, Vamana, Ananta Shesha and Dhruva, and all six enemies
+  overcome. The locked page quotes Gita 8.16 and lists each with a button to the world where they are met. A world
+  once walked now always stays open, so no existing save loses Vaikuntha.
 
 Not from the playtest: this phase comes from research into how the Puranas describe a soul's movement through the
 lokas. The game already has punya, the ascent, Pitriloka and the narakas, the six enemies, and Vaikuntha opening last.
@@ -269,4 +290,4 @@ form of Vishnu met on the walks, and all six enemies overcome. The locked page q
 | 4 | Art consistency | 1 to 4 days |
 | 5 | Janma (one lifetime), papa, Vaikuntha by bhakti | 2 to 3 weeks |
 
-Phases 1 to 4 are done. Phase 5 is next; items 9 and 10 are small and can ship before Janma.
+All five phases are done.

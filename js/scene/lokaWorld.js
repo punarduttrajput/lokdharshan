@@ -36,7 +36,7 @@ const GLSL_NOISE = `float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)
   float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 3.1; a *= .5; } return s; }`;
 const canvasTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, startAt = 0, nextPlace } = {}) {
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, startAt = 0, nextPlace } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(gfxLow() ? 1 : Math.min(devicePixelRatio, 2)); // Graphics: Low draws no extra pixels
@@ -461,7 +461,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   }
   // the inner enemies waiting between the places (Bhurloka first)
   const ripus = Y && RIPU_WORLDS[world.id] ? createRipus({
-    scene, own, time, renderer, camera, glowTex, Y, lamp: Y.lamp, container, onOvercome,
+    scene, own, time, renderer, camera, glowTex, Y, lamp: Y.lamp, container, onOvercome, onYield,
     // an enemy met stops a walk set going by a click: the visitor faces it themselves, never passes it on autopilot
     onEncounter: (r) => { if (r) Y.auto = null; onEncounter?.(r); }, sfx: (n, v, o) => sound?.play(n, v, o),
     ids: RIPU_WORLDS[world.id], places: ripuPlaces(RIPU_WORLDS[world.id].length, Y.trail, Y.spots, Y.pos),

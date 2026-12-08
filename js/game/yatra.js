@@ -40,13 +40,19 @@ export function gate(id) {
   if (up) return { punya: up.at, why: `${up.loka.name} is reached by merit. It opens when your punya reaches ${up.at}.` };
   const at = (x) => ASCENT.find((r) => r.id === x).at;
   if (id === 'dhruvaloka') return { punya: at('svar'), why: `Dhruva’s star crowns Svarloka. It opens when you rise to Svarloka, at ${at('svar')} punya.` };
-  if (id === 'vaikuntha') return { punya: at('satya'), walk: 'satya', why: 'Vaikuntha lies beyond the shell of the egg. It opens to one who has risen to Satyaloka and walked its whole path.' };
+  // Vaikuntha is not earned with punya: every world up to Brahma's is a place of return (Gita 8.16). It opens by
+  // bhakti: darshan, on the walks, of Vishnu in his forms and of his devotee Dhruva, and the six enemies overcome.
+  if (id === 'vaikuntha') return { bhakti: BHAKTI, ripus: true, why: 'Vaikuntha lies beyond the shell of the egg, and no amount of punya reaches it: “From the world of Brahma down, all worlds are places of return; one who reaches Me is not born again” (Gita 8.16). It opens by bhakti: meet Vishnu in his forms and his devotee Dhruva on the walks, and overcome the six inner enemies.' };
   if (id === 'pitriloka') return { walk: 'bhur', why: 'The southern road to Yama’s city begins on the earth. Walk all of Bhurloka first.' };
   const i = DESCENT.indexOf(id);
   if (i > 0) { const above = lokaById(DESCENT[i - 1]); return { walk: above.id, why: `The way down to ${lokaById(id).name} passes through ${above.name}. Walk all of ${above.name} first.` }; }
   return null;
 }
-export const isOpen = (id) => { const g = gate(id); return !g || ((g.punya == null || S.punya >= g.punya) && (!g.walk || isWalked(g.walk))); };
+const BHAKTI = ['vishnu', 'vamana', 'ananta', 'dhruva'];
+const metOnWalk = (id) => !!S.darshan[id]?.walk;
+const sixOvercome = () => new Set(Object.keys(S.overcome).map((k) => k.split(':')[1])).size >= RIPUS.length;
+// a way once walked stays open, whatever its gate later asks
+export const isOpen = (id) => { const g = gate(id); return !g || walkedIn(id).length > 0 || ((g.punya == null || S.punya >= g.punya) && (!g.walk || isWalked(g.walk)) && (!g.bhakti || g.bhakti.every(metOnWalk)) && (!g.ripus || sixOvercome())); };
 const openSet = () => new Set(WORLDS.filter((w) => isOpen(w.id)).map((w) => w.id));
 
 // ---- the realms you can walk, and the stations that count in each ----
@@ -55,7 +61,7 @@ const need = (w) => w.stations.filter(counts).map((s) => s.id);
 const DARSHAN = DEVATAS; // every being on the Devatas page can be met
 
 // ---- storage ----
-const blank = () => ({ walked: {}, darshan: {}, read: {}, known: {}, overcome: {}, punya: 0, since: new Date().toISOString(), days: { last: null, streak: 0, best: 0 }, daily: {} });
+const blank = () => ({ walked: {}, darshan: {}, read: {}, known: {}, overcome: {}, punya: 0, papa: 0, yielded: {}, since: new Date().toISOString(), days: { last: null, streak: 0, best: 0 }, daily: {} });
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return { ...blank(), ...s }; } catch { /* storage blocked or corrupt */ }
   return blank();
@@ -126,6 +132,21 @@ export function overcome(worldId, ripuId) {
   // the last of the six, met for the first time anywhere: a moment worth sharing
   if (firstHere && summary().enemies === RIPUS.length) toast({ rise: true, title: t('All six enemies dissolved'), sa: 'षड्रिपु', text: t('Each one overcome by its own virtue.'), share: enemiesCard });
 }
+// ---- papa: Chitragupta's book keeps both columns ----
+// Giving way to an enemy on a walk (struck by anger, walking into a false form, pushing against pride, turning away
+// from one undissolved) writes a little papa. It never takes punya or rank away. The narakas of Pitriloka purify it:
+// each pit stood beside clears some (they are a place of purification, not of punishment).
+export const papa = () => S.papa || 0;
+export const yieldedTo = () => ({ ...(S.yielded || {}) });
+export function yieldTo(ripuId) {
+  S.papa = (S.papa || 0) + 1; (S.yielded ||= {})[ripuId] = (S.yielded[ripuId] || 0) + 1; save();
+}
+export function purify(n = 2) {
+  const had = S.papa || 0; if (!had) return 0;
+  S.papa = Math.max(0, had - n); save();
+  toast({ quiet: !!S.papa, title: S.papa ? t('Papa purified: {n} left', { n: S.papa }) : t('All papa purified'), sa: 'पाप', text: S.papa ? t('Each naraka you stand beside clears a little more.') : t('Chitragupta’s book holds only punya now.') });
+  return had - S.papa;
+}
 // ---- cards to share: drawn by shareCard.js from these few words and numbers ----
 const cardStats = () => { const s = summary(); return [[S.punya, t('punya')], [`${s.worlds}/${s.worldsTotal}`, t('worlds walked')], [`${s.met}/${s.metTotal}`, t('darshans')]]; };
 const riseCard = (r) => ({ kicker: t('I rose to'), title: r.loka.name, sa: r.loka.sa, line: t(r.line), colors: r.loka.colors, stats: cardStats() });
@@ -153,7 +174,7 @@ export function learn(key, n) {
   gain(n, [], () => { S.known[key] = new Date().toISOString(); });
   return true;
 }
-export const tabs = (on) => `<nav class="ytabs" aria-label="Yatra">${[['yatra', 'Your yatra'], ['prashna', 'Prashna'], ['lila', 'Lila']].map(([id, t]) => `<a href="#/${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+export const tabs = (on) => `<nav class="ytabs" aria-label="Yatra">${[['yatra', 'Your yatra'], ['prashna', 'Prashna'], ['lila', 'Lila'], ['janma', 'Janma']].map(([id, t]) => `<a href="#/${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 export const walkedIn = (worldId) => S.walked[worldId] || [];
 export const isWalked = (worldId) => { const W = worldFor(worldId); return !!W && need(W).every((id) => walkedIn(worldId).includes(id)); };
 
@@ -225,7 +246,7 @@ export function summary() {
 export function worldState(id) {
   const W = worldFor(id); if (!W) return null;
   const n = need(W).length, k = walkedIn(id).filter((s) => need(W).includes(s)).length, open = isOpen(id), g = gate(id);
-  const state = !open ? (g.walk && !isWalked(g.walk) ? t('Walk {name} first', { name: worldFor(g.walk).name }) : t('Opens at {n} punya', { n: g.punya })) : t(k === n ? 'Complete' : k ? '{k} of {n} found' : 'Open', { k, n });
+  const state = !open ? (g.bhakti ? t('Opens by bhakti') : g.walk && !isWalked(g.walk) ? t('Walk {name} first', { name: worldFor(g.walk).name }) : t('Opens at {n} punya', { n: g.punya })) : t(k === n ? 'Complete' : k ? '{k} of {n} found' : 'Open', { k, n });
   return { id, name: W.name, sa: W.sa, n, k, open, done: open && k === n, state, enemies: overcomeIn(id).length };
 }
 
@@ -238,7 +259,7 @@ export function yatraView() {
 
   const ladder = [...ASCENT].reverse().map((x) => `<li class="${x === r ? 'here' : S.punya >= x.at ? 'past' : ''}" style="--c:${x.loka.colors[0]}"><i></i><span><b>${esc(x.loka.name)}</b> <span class="sa">${x.loka.sa}</span></span><small>${x.at} punya</small></li>`).join('');
   const world = (w) => { const n = need(w).length, k = walkedIn(w.id).filter((id) => need(w).includes(id)).length, L = lokaById(w.id), open = isOpen(w.id), g = gate(w.id);
-    const state = !open ? (g.walk && !isWalked(g.walk) ? `Opens after ${worldFor(g.walk).name}` : `Opens at ${g.punya} punya`) : k === n ? 'Complete' : k ? `${k} of ${n} stations` : 'Open · not yet walked';
+    const state = !open ? (g.bhakti ? 'Opens by bhakti' : g.walk && !isWalked(g.walk) ? `Opens after ${worldFor(g.walk).name}` : `Opens at ${g.punya} punya`) : k === n ? 'Complete' : k ? `${k} of ${n} stations` : 'Open · not yet walked';
     return `<a class="yw ${k === n ? 'lit' : ''} ${open ? '' : 'closed'}" href="#/explore/${w.id}" style="--c:${L.colors[0]}"><span class="yw-name">${open ? '' : `<span class="lk">${lockIcon}</span>`}${esc(w.name)} <span class="sa">${w.sa}</span></span><span class="yw-bar"><i style="width:${(k / n) * 100}%"></i></span><small>${state}</small></a>`; };
   const seal = (d) => { const m = S.darshan[d.id], home = d.abode.map(lokaById).find(Boolean);
     return `<a class="seal-card ${m ? 'met' : ''}" href="${d.link || '#/devata/' + d.id}" title="${m ? `Darshan on ${new Date(m.at).toLocaleDateString()}` : `Not yet met${home ? ` · dwells in ${home.name}` : ''}`}">${emblem(d.emblem)}<b>${esc(d.name)}</b><span class="sa">${d.sa}</span><small>${m ? esc(m.where) : home ? `In ${esc(home.name)}` : 'Not yet met'}</small></a>`; };
@@ -265,6 +286,11 @@ export function yatraView() {
       <div class="ripu-album">${RIPUS.map((r) => { const won = Object.keys(S.overcome).find((k) => k.endsWith(':' + r.id));
         return `<div class="ripu-card ${won ? 'won' : ''}" style="--rc:${r.color}"><b>${esc(r.name)} <span class="sa">${r.sa}</span></b><small>${esc(r.meaning)}</small>
           <span class="rv">${won ? `${esc(r.virtue)} <span class="sa">${r.virtueSa}</span>` : 'Not yet met'}</span><small>${won ? `${esc(r.virtueMeaning)} · in ${esc(worldFor(won.split(':')[0])?.name || '')}` : esc(r.source)}</small></div>`; }).join('')}</div></section>
+    <section class="chitragupta"><h2>Chitragupta’s book <span class="sa">चित्रगुप्त</span></h2>
+      <p class="muted">Yama’s scribe keeps both columns. Giving way to an enemy on a walk writes a little papa; it never takes punya away. The narakas of Pitriloka purify it: each pit you stand beside clears some.</p>
+      <div class="cg-cols"><div><b>${S.punya}</b>punya</div><div class="${S.papa ? 'owed' : ''}"><b>${S.papa || 0}</b>papa</div></div>
+      ${S.papa ? `<p class="muted">Given way to: ${Object.entries(S.yielded || {}).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${esc(ripuById(id)?.name || id)} (${n})`).join(', ')}.</p>${isOpen('pitriloka') ? '<div class="row"><a class="btn gold" href="#/explore/pitriloka">Walk to the narakas</a></div>' : '<p class="muted">Pitriloka opens once all of Bhurloka is walked.</p>'}` : ''}
+      <p class="muted"><a href="#/janma">Janma</a>: live one life, and see where the book sends you.</p></section>
     <section><h2>Darshan</h2><p class="muted">Each devata you meet, on a walk or on their own page, is remembered here.</p>${groups}</section>
     <section class="yatra-reset"><p class="muted">Your yatra is kept only in this browser${S.since ? `, since ${new Date(S.since).toLocaleDateString()}` : ''}.</p>
       <div class="row" data-yreset-row><button class="btn" data-ysave>Save a copy</button><button class="btn" data-yload>Restore from a copy</button><button class="btn" data-yreset>Begin again</button></div>
@@ -279,6 +305,11 @@ export function lockedView(id) {
   if (g.punya != null) reqs.push({ done: S.punya >= g.punya, label: `${g.punya} punya`, have: `${Math.min(S.punya, g.punya)} / ${g.punya}`, pct: Math.min(100, (S.punya / g.punya) * 100) });
   if (g.walk) { const R = worldFor(g.walk), n = need(R).length, k = walkedIn(g.walk).filter((x) => need(R).includes(x)).length;
     reqs.push({ done: k === n, label: `Walk all of ${R.name}`, have: `${k} / ${n} stations`, pct: (k / n) * 100, go: isOpen(g.walk) && k < n ? g.walk : null }); }
+  // bhakti: each devata met on a walk, with the world where they are met
+  if (g.bhakti) g.bhakti.forEach((d) => { const D = devataById(d), w = D.abode.find((a) => worldFor(a)?.stations.some((s) => s.devata === d)) || D.abode[0];
+    reqs.push({ done: metOnWalk(d), label: `Darshan of ${D.name} on a walk`, have: metOnWalk(d) ? 'Met' : `In ${worldFor(w)?.name || lokaById(w)?.name}`, pct: metOnWalk(d) ? 100 : 0, go: !metOnWalk(d) && isOpen(w) && worldFor(w) ? w : null }); });
+  if (g.ripus) { const k = new Set(Object.keys(S.overcome).map((x) => x.split(':')[1])).size;
+    reqs.push({ done: k >= RIPUS.length, label: 'Overcome the six inner enemies', have: `${k} / ${RIPUS.length}`, pct: (k / RIPUS.length) * 100 }); }
   const next = WORLDS.filter((w) => isOpen(w.id) && !isWalked(w.id)).slice(0, 3);
   return `<div class="page fade-in locked-page" style="--c:${L.colors[0]}">
     <div class="crumbs"><a href="#/lokas">Lokas</a> / <a href="#/loka/${id}">${esc(L.name)}</a></div>

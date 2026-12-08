@@ -217,6 +217,10 @@ export default {
   'Explore': 'ஆராயுங்கள்',
   'The cosmic egg of the Puranas: fourteen worlds strung on the axis of Meru.': 'புராணங்களின் அண்ட முட்டை: மேருவின் அச்சில் கோர்க்கப்பட்ட பதினான்கு உலகங்கள்.',
   'The fourteen lokas': 'பதினான்கு லோகங்கள்', 'Cosmic time': 'அண்டக் காலம்', 'Not found': 'கிடைக்கவில்லை',
+  // papa, and Vaikuntha's gate
+  'papa {n}': 'பாவம் {n}', 'Papa purified: {n} left': 'பாவம் தூய்மையானது: {n} மீதம்', 'All papa purified': 'எல்லாப் பாவமும் தூய்மையானது',
+  'Each naraka you stand beside clears a little more.': 'ஒவ்வொரு நரகத்தின் அருகிலும் நிற்கும்போது இன்னும் சிறிது தூய்மையாகிறது.', 'Chitragupta’s book holds only punya now.': 'சித்திரகுப்தனின் கணக்கில் இப்போது புண்ணியம் மட்டுமே உள்ளது.',
+  'Opens by bhakti': 'பக்தியால் திறக்கும்', 'Janma': 'ஜன்மம்', 'Live one life: Yama’s verdict, and where it leads': 'ஒரு வாழ்க்கை வாழுங்கள்: யமனின் தீர்ப்பும், அது எங்கே அழைத்துச் செல்கிறது என்பதும்',
   // "What next?" after a world is walked
   'What next?': 'அடுத்து என்ன?', 'Walk through {name}': '{name} வழியே நடங்கள்', 'Opened by your walk here': 'இங்குள்ள உங்கள் யாத்திரையால் திறந்தது', 'Open, not yet walked': 'திறந்துள்ளது, இன்னும் நடக்கவில்லை',
   'Rise to {name}': '{name} வரை உயருங்கள்', '{k} / {n} punya': '{k} / {n} புண்ணியம்', 'Ways to gather punya': 'புண்ணியம் சேர்க்கும் வழிகள்',

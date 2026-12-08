@@ -215,6 +215,10 @@ export default {
   'Explore': 'दर्शन करें',
   'The cosmic egg of the Puranas: fourteen worlds strung on the axis of Meru.': 'पुराणों का ब्रह्माण्ड: मेरु की धुरी पर पिरोए चौदह लोक।',
   'The fourteen lokas': 'चौदह लोक', 'Cosmic time': 'ब्रह्माण्डीय काल', 'Not found': 'नहीं मिला',
+  // papa, and Vaikuntha's gate
+  'papa {n}': 'पाप {n}', 'Papa purified: {n} left': 'पाप शुद्ध हुआ: {n} शेष', 'All papa purified': 'सारा पाप शुद्ध हुआ',
+  'Each naraka you stand beside clears a little more.': 'हर नरक के पास खड़े होने से थोड़ा और शुद्ध होता है।', 'Chitragupta’s book holds only punya now.': 'चित्रगुप्त की पुस्तक में अब केवल पुण्य है।',
+  'Opens by bhakti': 'भक्ति से खुलेगा', 'Janma': 'जन्म', 'Live one life: Yama’s verdict, and where it leads': 'एक जीवन जिएँ: यम का निर्णय, और वह कहाँ ले जाता है',
   // "What next?" after a world is walked
   'What next?': 'आगे क्या?', 'Walk through {name}': '{name} की यात्रा करें', 'Opened by your walk here': 'यहाँ की यात्रा से खुला', 'Open, not yet walked': 'खुला, अभी यात्रा नहीं की',
   'Rise to {name}': '{name} तक उठें', '{k} / {n} punya': '{k} / {n} पुण्य', 'Ways to gather punya': 'पुण्य अर्जित करने के उपाय',
