@@ -6,11 +6,13 @@ import { createMonsters } from './monsters.js';
 import { YEARS_PER_MINUTE } from './soul.js';
 import { dayNight } from './daynight.js';
 import { createAnimals } from './animals.js';
+import { createSiddhis } from './siddhi.js';
 
-export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, fast = 1 }) {
+export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, siddhi, fast = 1 }) {
   return (api) => {
     const { Y, container, stations, trail, ground, walkable } = api;
-    const M = createMonsters({ ...api, onHit: hurt, onSlay: (m) => onSlay?.(m) });
+    // a blow: garima takes it (and the monster reels), or it lands
+    const M = createMonsters({ ...api, onHit: (m, dmg) => { if (Sd.state.takes(m)) siddhi?.onAbsorb?.(m); else hurt(m, dmg); }, onSlay: (m) => onSlay?.(m) });
 
     // ---- where the monsters wait: beside the path between places, clear of every place's ground ----
     const clearOf = (x, z, r) => stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.r || 3) + r) && Math.hypot(x - Y.pos.x, z - Y.pos.z) > 45;
@@ -50,6 +52,10 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
     feed.addEventListener('pointerdown', (e) => { e.preventDefault(); tend(); }); pad.prepend(feed);
     A.bindPrompt({ get on() { return !feed.hidden; }, set(on) { feed.hidden = !on; } });
     let t0 = 0;
+    // tapas and the siddhis; tapas is kept at Shiva's shrine, the lord of yogis
+    const Sd = createSiddhis(api, L, M, siddhi || {});
+    const shrine = stations.find((s) => s.s.id === 'shiva');
+    const nearShrine = () => !!shrine && Math.hypot(Y.pos.x - shrine.x, Y.pos.z - shrine.z) < (shrine.r || 8) + 9;
 
     // prana lost: to a monster's blow (the default cause), a naga's venom, or hunger
     function hurt(m, dmg, cause = { kind: 'slain', by: m?.K.name }, flash = true) {
@@ -79,7 +85,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
 
     let calmT = 0, hudT = 0;
     return {
-      monsters: M, hours: DN, animals: A,
+      monsters: M, hours: DN, animals: A, siddhis: Sd, nearShrine,
       update(dt, t) {
         strikeCd -= dt; dodgeCd -= dt; dodgeT -= dt; t0 = t;
         A.update(dt, t, Y.frozen && !Y.dead);
@@ -89,7 +95,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
         swing = Math.max(0, swing - dt);
         slash.material.opacity = swing * 3.2; slash.position.set(Y.pos.x + Math.sin(Y.heading) * 2.6, Y.pos.y + 2, Y.pos.z + Math.cos(Y.heading) * 2.6);
         if (Y.frozen && !Y.dead) return; // a life event is open: the world waits
-        M.update(dt, t, dodgeT > 0);
+        M.update(dt, t, dodgeT > 0 || Sd.state.dodging);
+        if (!Y.dead) Sd.update(dt, t, nearShrine());
         if (Y.dead) return;
         // the years pass while the life is lived; prana returns slowly when nothing is hunting
         L.played += dt; L.age = (L.played / 60) * YEARS_PER_MINUTE * fast;
@@ -110,7 +117,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
       // a meal: hunger gone, and some strength back
       eat(n = 20) { L.hunger = 0; hungerWarned = false; L.prana = Math.min(L.pranaMax, L.prana + n); },
       get venom() { return venom > 0; },
-      dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); DN.dispose(); A.dispose(); },
+      dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); DN.dispose(); A.dispose(); Sd.dispose(); },
     };
   };
 }

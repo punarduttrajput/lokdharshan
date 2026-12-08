@@ -12,12 +12,12 @@ const saveKind = (k) => { try { localStorage.setItem(KEY, k); } catch { /* the c
 
 // each figure: its file, its clips, the bones the lamp and the bow use, and its new colours
 const FIGURES = {
-  man: { file: 'models/man.glb', idle: 'Man_Idle', walk: 'Man_Walk', run: 'Man_Run', bow: 'Man_Clapping', hand: 'MiddleHand.R', spine: ['Abdomen'], bend: 0.55,
+  man: { file: 'models/man.glb', idle: 'Man_Idle', walk: 'Man_Walk', run: 'Man_Run', bow: 'Man_Clapping', sit: 'Man_Sitting', hand: 'MiddleHand.R', spine: ['Abdomen'], bend: 0.55,
     colours: { Shirt: '#d4772a', Pants: '#efe5cf', Socks: '#9c6643', Skin: '#9c6643', Hair: '#1d1410' },
     // his eyes and his shoes share one dark colour: below the ankle it becomes bare feet (the mesh's up is +z)
     feet: { material: 'Eyes', below: 0.008, colour: '#9c6643' } },
   // her colours are bands of a small palette image: skin, brows and eyes, hair, blouse, skirt, shoes
-  woman: { file: 'models/woman.glb', idle: '|Idle', walk: '|Walking', run: '|Running', bow: null, hand: 'RightHand', spine: ['Spine', 'Spine1', 'Spine2'], bend: 0.35,
+  woman: { file: 'models/woman.glb', idle: '|Idle', walk: '|Walking', run: '|Running', bow: null, sit: '|SitIdle', hand: 'RightHand', spine: ['Spine', 'Spine1', 'Spine2'], bend: 0.35,
     bands: [[0, 6, '#a9734d'], [6, 11, '#241c18'], [11, 17, '#1d1410'], [17, 23, '#d4772a'], [23, 28, '#efe5cf'], [28, 32, '#a9734d']] },
 };
 
@@ -99,10 +99,10 @@ export function createYatri(own) {
       scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(scene), s = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
       const holder = new THREE.Group(); holder.scale.setScalar(s); holder.position.y = -box.min.y * s; holder.add(scene);
       const mixer = new THREE.AnimationMixer(scene), clip = (n) => n && g.animations.find((a) => a.name.endsWith(n));
-      const act = {}; for (const n of ['idle', 'walk', 'run', 'bow']) { const c = clip(F[n]); if (c) { act[n] = mixer.clipAction(c); act[n].play(); act[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } }
+      const act = {}; for (const n of ['idle', 'walk', 'run', 'bow', 'sit']) { const c = clip(F[n]); if (c) { act[n] = mixer.clipAction(c); act[n].play(); act[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } }
       const bone = (n) => scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n)); // the loader drops dots from names
       if (fig) { root.remove(fig.holder); fig.mixer.stopAllAction(); }
-      fig = { holder, mixer, act, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, w: { idle: 1, walk: 0, run: 0, bow: 0 } };
+      fig = { holder, mixer, act, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
       root.add(holder); body.visible = false; root.add(lampHolder); lampHolder.scale.setScalar(SIMPLE);
       kind = k; out.kind = k; want = null;
     }).catch((err) => { if (want === k) want = null; console.warn('The pilgrim figure did not load; the simple one walks instead.', err); });
@@ -118,11 +118,12 @@ export function createYatri(own) {
     dispose() { gone = true; },
     // speed01: 0 standing, 1 walking, 2 running
     // bow01: 0 upright, 1 bowed low with joined hands (namaskara)
-    update(dt, speed01, t, bow01 = 0) {
+    // sit01: 0 standing, 1 seated in meditation (the story game's tapas)
+    update(dt, speed01, t, bow01 = 0, sit01 = 0) {
       if (fig) {
         // blend standing, walking and running by speed; the steps keep time with the ground covered
-        const run = THREE.MathUtils.smoothstep(speed01, 1.15, 1.6), move = THREE.MathUtils.smoothstep(speed01, 0.04, 0.3), bow = fig.act.bow ? bow01 : 0;
-        const goal = { idle: (1 - move) * (1 - bow), walk: move * (1 - run) * (1 - bow), run: move * run * (1 - bow), bow };
+        const run = THREE.MathUtils.smoothstep(speed01, 1.15, 1.6), move = THREE.MathUtils.smoothstep(speed01, 0.04, 0.3), bow = fig.act.bow ? bow01 : 0, sit = fig.act.sit ? sit01 : 0, up = (1 - bow) * (1 - sit);
+        const goal = { idle: (1 - move) * up, walk: move * (1 - run) * up, run: move * run * up, bow: bow * (1 - sit), sit };
         for (const n in fig.act) { fig.w[n] += (goal[n] - fig.w[n]) * Math.min(1, dt * 8); fig.act[n].setEffectiveWeight(fig.w[n]); }
         if (fig.act.walk) fig.act.walk.timeScale = THREE.MathUtils.clamp(speed01, 0.55, 1.4);
         if (fig.act.run) fig.act.run.timeScale = THREE.MathUtils.clamp(speed01 / 2, 0.7, 1.4);

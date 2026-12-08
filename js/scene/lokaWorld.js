@@ -542,7 +542,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     }
     const run = k.has('run') || (Y.auto && Y.auto.far);
     // a long walk to a chosen station goes at a pilgrim's run; a long run of the keys too
-    const target = amount > 0.05 ? (Y.auto?.far && amount ? 17 : run ? 13 : 6.5) * amount * (ripus ? ripus.speedMul : 1) : 0;
+    // (Y.speedMul, Y.light, Y.lift and Y.sit are set by the story game's siddhis and tapas, js/life/siddhi.js)
+    const target = amount > 0.05 ? (Y.auto?.far && amount ? 17 : run ? 13 : 6.5) * amount * (ripus ? ripus.speedMul : 1) * (Y.speedMul || 1) : 0;
     Y.speed += (target - Y.speed) * Math.min(1, dt * 6);
     if (amount > 0.05) { mv.normalize(); const want = Math.atan2(mv.x, mv.z); let dh = want - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * Math.min(1, dt * 10); }
     const px = Y.pos.x, pz = Y.pos.z;
@@ -565,14 +566,15 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         const d2 = Math.hypot(nxt.x - s.x, nxt.z - s.z); if (d2 < s.r) { nxt.x = s.x + ((nxt.x - s.x) / (d2 || 1)) * s.r; nxt.z = s.z + ((nxt.z - s.z) / (d2 || 1)) * s.r; }
       }
       const h = real.standHeight(nxt.x, nxt.z);
-      if (real.walkable(nxt.x, nxt.z, h)) { Y.pos.x = nxt.x; Y.pos.z = nxt.z; }
+      // weightless (laghima), the yatri walks on water too, as far as the shallows off the coast
+      if (real.walkable(nxt.x, nxt.z, h) || (Y.light && h < 7 && Math.hypot(nxt.x, nxt.z) < 380)) { Y.pos.x = nxt.x; Y.pos.z = nxt.z; }
       else { Y.speed *= 0.3; if (Y.auto) Y.auto = null; }
     }
     ripus?.update(dt, amount > 0.05 && !(Y.auto && Math.abs(ix) + Math.abs(iy) < 0.05)); // pulls, push-backs and the solid bodies of the enemies
     ambience(t);
-    Y.pos.y = real.standHeight(Y.pos.x, Y.pos.z);
+    Y.pos.y = Math.max(real.standHeight(Y.pos.x, Y.pos.z), Y.light ? real.waterLevel + 0.05 : -1e9) + (Y.lift || 0);
     Y.y.root.position.copy(Y.pos); Y.y.root.rotation.y = Y.heading;
-    Y.y.update(dt, Y.speed / 6.5, t, ripus?.bow || 0);
+    Y.y.update(dt, Y.speed / 6.5, t, ripus?.bow || 0, Y.sit || 0);
     // the camera travels with the yatri; while walking (and not being dragged) it swings gently back behind them
     const dx = Y.pos.x - px, dz = Y.pos.z - pz, dy = Y.pos.y + 2.4 - controls.target.y;
     Y.moved += Math.hypot(dx, dz); // how far the yatri has walked in all (the first-walk guide waits for a few steps)

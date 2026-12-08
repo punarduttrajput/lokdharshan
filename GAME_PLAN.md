@@ -14,6 +14,14 @@ Janma questionnaire are off the menus (their pages still open by address, for th
 planned for later: the new places (ghat, forest ashram, cremation ground) beyond today's Bhurloka stations, the block
 move, the preta scene, and Hindi and Tamil for the text inside a life (the landing page is translated).
 
+**Phase B is done** (`js/life/siddhi.js`). Tapas is kept at Shiva's shrine (the forest ashram is not built yet):
+sitting still gathers tapas and tejas, and a monster on the hunt breaks it. Laghima (15 tapas), garima (35), anima
+(60) and mahima (90) come in turn, keys 1–4, each costing tejas. Laghima runs fast, walks on water and lets blows
+pass; garima takes a blow and stuns the striker; anima hides you from monsters; mahima throws back every monster
+near. Five missions: tapas, and one for each siddhi. A siddhi used with no monster near (and, for laghima, no
+water) is used for show: +2 papa, pride grows and Mada with it, and from pride 3 tapas and tejas come at half
+speed. Half of a life's tapas carries into the next birth.
+
 ## 1. The idea in one paragraph
 
 You are a soul. Every play begins with a **janma**, a birth, on the landing page. You are born into **Bhurloka**,

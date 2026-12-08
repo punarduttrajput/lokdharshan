@@ -82,7 +82,10 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       else if (m.state === 'idle') {
         glide(m, m.home.x + Math.sin(t * 0.3 + m.home.x) * 3, m.home.z + Math.cos(t * 0.27 + m.home.z) * 3, 2, dt);
         // they see further in the dark
-        if (d < K.aggro * (1 + nightK * 0.5) && !m.dormant) { m.state = 'hunt'; m.t = 0; onHunt?.(m); }
+        if (d < K.aggro * (1 + nightK * 0.5) && !m.dormant && !hidden) { m.state = 'hunt'; m.t = 0; onHunt?.(m); }
+      } else if (hidden && (m.state === 'hunt' || m.state === 'wind')) {
+        // anima: the yatri is as small as an atom, and the monster has lost them
+        m.state = 'home'; m.t = 0; f.ring.material.opacity = 0; f.aura.material.opacity = 0.25;
       } else if (m.state === 'hunt') {
         glide(m, Y.pos.x, Y.pos.z, K.speed, dt);
         if (flat(m.pos, m.home) > 70 || d > 55) { m.state = 'home'; m.t = 0; }
@@ -99,7 +102,7 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
           if (flat(m.pos, Y.pos) < 3.4 && !dodging) onHit?.(m, K.dmg);
           m.state = 'open'; m.t = 0;
         }
-      } else if (m.state === 'open') { if (m.t > 1.3) { m.state = 'hunt'; m.t = 0; } }
+      } else if (m.state === 'open') { if (m.t > (m.stun || 1.3)) { m.state = 'hunt'; m.t = 0; m.stun = 0; } }
       else if (m.state === 'home') { glide(m, m.home.x, m.home.z, K.speed, dt); if (flat(m.pos, m.home) < 2) m.state = 'idle'; }
       // hover, turn to the yatri, and keep out of their body
       f.group.position.set(m.pos.x, ground(m.pos.x, m.pos.z) + 0.25 + Math.sin(t * 1.4 + m.home.x) * 0.15, m.pos.z);
@@ -108,6 +111,20 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       f.group.visible = flat(m.pos, camera.position) < 240;
     }
   }
-  let nightK = 0;
-  return { add, strike, update, list, active, setNight(n) { nightK = n; }, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
+  // mahima's shockwave: every monster within r is struck and thrown back; returns how many it reached
+  function blast(x, z, r, dmg) {
+    let n = 0;
+    for (const m of list) {
+      if (m.state === 'gone' || m.state === 'dying') continue;
+      const dx = m.pos.x - x, dz = m.pos.z - z, d = Math.hypot(dx, dz); if (d > r) continue;
+      n++; m.hp -= dmg; m.f.U.uFlash.value = 1; m.state = 'open'; m.t = 0; m.stun = 2;
+      for (let k = 0; k < 8; k++) glide(m, m.pos.x + (dx / (d || 1)) * 9, m.pos.z + (dz / (d || 1)) * 9, 100, 0.12);
+      if (m.hp <= 0) { m.state = 'dying'; m.t = 0; sfx('dissolve', 0.8); onSlay?.(m); }
+    }
+    return n;
+  }
+  // garima: a monster that strikes a yatri as heavy as a mountain is left reeling
+  const stun = (m, s = 2.6) => { if (m && m.state !== 'dying' && m.state !== 'gone') { m.state = 'open'; m.t = 0; m.stun = s; } };
+  let nightK = 0, hidden = false;
+  return { add, strike, update, list, active, blast, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
 }

@@ -37,6 +37,8 @@ export function birth() {
     age: 0, played: 0, span: 62 + Math.round(Math.random() * 20) + (boon('long') ? 12 : 0),
     pranaMax: 100 + (boon('prana') ? 25 : 0), prana: 100 + (boon('prana') ? 25 : 0),
     g, punya: 0, papa: 0, tags: {}, wrongs: [], yields: {}, ledger: [], seen: {}, missions: {}, last: null, cause: null,
+    // tapas: half of the soul's best practice returns (Gita 6.43); tejas begins part full; pride begins at nothing
+    tapas: Math.floor((S.practice || 0) * 0.5), tejas: 40, pride: 0, hunger: 0,
   };
   S.boons = []; save();
   return S.life;
@@ -65,6 +67,7 @@ export function setLast(last) { if (S.life) { S.life.last = last; save(); } }
 export function close(end, samskara) {
   const L = S.life; if (!L) return;
   S.lives++; S.endings[end] ||= new Date().toISOString();
+  S.practice = Math.max(S.practice || 0, Math.floor(L.tapas || 0)); // the yoga practised is not lost
   S.last = { n: L.n, end, cause: L.cause, age: Math.round(L.age), punya: L.punya, papa: L.papa, place: L.place };
   S.samskara = samskara; S.life = null; save();
 }

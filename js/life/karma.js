@@ -26,6 +26,9 @@ const RULES = {
   tend: (d) => ({ punya: 3, g: { s: 1 }, tags: ['seva'], note: `You fed a ${d.what}` }),
   harm: (d) => ({ papa: 4, g: { t: 1 }, wrong: N.hunt, note: `You struck a ${d.what} that did you no harm` }),
   spare: (d) => ({ punya: 2, g: { s: 1 }, note: `You stood still and let the ${d.what} go its way` }),
+  // tapas and the siddhis: a siddhi gained by tapas is sattva; one used for show is pride (Bhagavata 11.15.33)
+  siddhi: (d) => ({ punya: 3, g: { s: 1 }, tags: ['tapas'], note: `By tapas, ${d.name} came to you` }),
+  siddhi_show: (d) => ({ papa: 2, g: { r: 1 }, ripu: 'mada', note: `You used ${d.name} for show` }),
   injured: () => ({}),
 };
 export function rule(type, data) { return (RULES[type] || (() => ({})))(data) || {}; }
