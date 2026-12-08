@@ -1205,3 +1205,40 @@ body > .title-card::before { background: radial-gradient(ellipse at center, rgba
   .jm-text { font-size: 16.5px; }
   .janma-stage { padding: 18px 12px 24px; border-radius: 16px; }
 }
+
+/* ---- the story game: one life in Bhurloka (js/life) ---- */
+.life-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; font-size: 14px; pointer-events: auto; }
+.lh-prana { display: flex; align-items: center; gap: 8px; }
+.lh-prana > span { color: var(--gold-hi); letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
+.lh-prana i { display: block; width: 160px; height: 9px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+.lh-prana b { display: block; height: 100%; background: linear-gradient(90deg, #5fd38a, #c9f07a); transition: width .25s; }
+.lh-prana.low b, .lh-prana i.low b { background: linear-gradient(90deg, #e2483a, #f0a04a); }
+.lh-age, .lh-karma { color: rgba(255,255,255,.85); }
+.lh-karma b { color: var(--gold-hi); } b.pp, .life-ledger .pp, .jm-record .pp, .jm-text .pp { color: #ff8a7a; }
+.life-pad { position: absolute; right: 18px; bottom: 92px; display: flex; gap: 10px; z-index: 6; pointer-events: auto; }
+.life-pad button { min-width: 74px; padding: 12px 14px; border-radius: 40px; border: 1px solid rgba(242,181,68,.5); background: rgba(14,10,24,.72); color: #fff; font: inherit; cursor: pointer; backdrop-filter: blur(6px); }
+.life-pad .lp-strike { background: rgba(120,70,10,.8); border-color: var(--gold); }
+.life-pad kbd { opacity: .6; font-size: 11px; margin-left: 4px; }
+.life-pad button:active { transform: scale(.95); }
+body.ripu-on .life-pad, body.life-dying .life-pad { display: none; } /* the inner enemies are not fought with a blow */
+.life-event { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(6,4,14,.55); backdrop-filter: blur(3px); padding: 16px; }
+.life-event[hidden] { display: none; }
+.le-card { max-width: 560px; width: 100%; background: rgba(18,12,30,.95); border: 1px solid rgba(242,181,68,.35); border-radius: 16px; padding: 22px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.5); max-height: 90vh; overflow: auto; }
+.le-card h2 { font-size: 20px; margin: 4px 0 10px; }
+.le-card .row { display: flex; gap: 10px; margin-top: 14px; }
+.le-res { color: var(--gold-hi); font-weight: 600; }
+.le-death { border-color: rgba(255,138,122,.45); }
+body.life-dying .world-stage { filter: grayscale(.8) brightness(.6); transition: filter 1.2s; }
+.life-toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 30; background: rgba(18,12,30,.88); border: 1px solid rgba(242,181,68,.5); border-radius: 12px; padding: 10px 18px; text-align: center; pointer-events: none; animation: lifeToast .35s ease-out; transition: opacity .5s, transform .5s; }
+.life-toast b { display: block; color: var(--gold-hi); } .life-toast small { color: rgba(255,255,255,.8); }
+.life-toast.out { opacity: 0; transform: translate(-50%, -12px); }
+@keyframes lifeToast { from { opacity: 0; transform: translate(-50%, 12px); } }
+.life-missions, .life-ledger, .life-boons { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; gap: 8px; }
+.life-missions li, .life-boons li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.05); }
+.life-missions li.done b { color: var(--gold-hi); } .life-missions li.active { outline: 1px solid rgba(242,181,68,.5); }
+.life-missions span, .life-boons span { font-size: 14px; color: rgba(255,255,255,.75); }
+.life-missions .btn, .life-boons .btn { justify-self: start; padding: 5px 12px; font-size: 13px; }
+.life-ledger li { font-size: 14px; }
+.life-after { margin-top: 10px; }
+.life-boons .btn[disabled] { opacity: .45; cursor: default; }
+@media (max-width: 640px) { .lh-prana i { width: 110px; } .life-pad { bottom: 120px; right: 10px; } }

@@ -1,0 +1,77 @@
+// The life as it runs inside Bhurloka, each frame: the years passing, prana (health), the monsters and the
+// yatri's strike (F) and dodge (Q), with buttons for touch. It is handed to mountLokaWorld as its `life` hook
+// and reports to the page through callbacks; the karma of what happens is written by the page (live.js).
+import * as THREE from 'three';
+import { createMonsters } from './monsters.js';
+import { YEARS_PER_MINUTE } from './soul.js';
+
+export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, fast = 1 }) {
+  return (api) => {
+    const { Y, container, stations, trail, ground, walkable } = api;
+    const M = createMonsters({ ...api, onHit: hurt, onSlay: (m) => onSlay?.(m) });
+
+    // ---- where the monsters wait: beside the path between places, clear of every place's ground ----
+    const clearOf = (x, z, r) => stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.r || 3) + r) && Math.hypot(x - Y.pos.x, z - Y.pos.z) > 45;
+    const spots = [];
+    for (let k = 1; k <= 10 && spots.length < 6; k++) {
+      const i = Math.floor((k / 11) * trail.length), [x0, z0] = trail[i], [x1, z1] = trail[Math.min(trail.length - 1, i + 3)];
+      const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1;
+      for (const side of [1, -1]) { const off = 16 + (k % 3) * 5, x = x0 + (-dz / l) * off * side, z = z0 + (dx / l) * off * side;
+        if (walkable(x, z) && clearOf(x, z, 14)) { spots.push([x, z]); break; } }
+    }
+    spots.forEach(([x, z], k) => M.add(k % 3 === 2 ? 'bhuta' : 'rakshasa', x, z));
+
+    // ---- the yatri's actions ----
+    let strikeCd = 0, dodgeT = 0, dodgeCd = 0, swing = 0;
+    const slash = new THREE.Sprite(api.own(new THREE.SpriteMaterial({ map: api.glowTex, color: new THREE.Color('#ffd77a'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
+    slash.scale.set(5, 2.2, 1); api.scene.add(slash);
+    function strike() { if (Y.dead || Y.frozen || strikeCd > 0) return; strikeCd = 0.55; swing = 0.25; M.strike(); }
+    function dodge() {
+      if (Y.dead || Y.frozen || dodgeCd > 0) return; dodgeCd = 1.1; dodgeT = 0.45;
+      const k = Y.keys, back = !(k.has('f') || k.has('b') || k.has('l') || k.has('r')) && Math.hypot(Y.joy.x, Y.joy.y) < 0.2;
+      const a = Y.heading + (back ? Math.PI : 0); Y.dash = { x: Math.sin(a), z: Math.cos(a), t: 0.25 };
+    }
+    const onKey = (e) => {
+      if (e.repeat || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
+      const k = e.key.toLowerCase(); if (k === 'f') strike(); else if (k === 'q') dodge();
+    };
+    addEventListener('keydown', onKey);
+    const pad = document.createElement('div'); pad.className = 'life-pad';
+    pad.innerHTML = '<button type="button" class="lp-dodge" aria-label="Dodge (Q)">Dodge <kbd>Q</kbd></button><button type="button" class="lp-strike" aria-label="Strike (F)">Strike <kbd>F</kbd></button>';
+    pad.querySelector('.lp-strike').addEventListener('pointerdown', (e) => { e.preventDefault(); strike(); });
+    pad.querySelector('.lp-dodge').addEventListener('pointerdown', (e) => { e.preventDefault(); dodge(); });
+    container.appendChild(pad);
+
+    function hurt(m, dmg) {
+      if (Y.dead) return;
+      L.prana = Math.max(0, L.prana - dmg); calmT = 0; onHurt?.(m, dmg);
+      container.animate([{ boxShadow: 'inset 0 0 120px rgba(255,40,20,.7)' }, { boxShadow: 'inset 0 0 0 rgba(255,40,20,0)' }], { duration: 600 });
+      if (L.prana <= 0) { Y.dead = true; Y.frozen = true; onDeath?.({ kind: 'slain', by: m.K.name }); }
+    }
+
+    let calmT = 0, hudT = 0;
+    return {
+      monsters: M,
+      update(dt, t) {
+        strikeCd -= dt; dodgeCd -= dt; dodgeT -= dt;
+        // the dash of a dodge
+        if (Y.dash && Y.dash.t > 0) { const s = 22 * dt, x = Y.pos.x + Y.dash.x * s, z = Y.pos.z + Y.dash.z * s; if (walkable(x, z)) { Y.pos.x = x; Y.pos.z = z; } Y.dash.t -= dt; }
+        // the strike: a flash of gold in front of the yatri
+        swing = Math.max(0, swing - dt);
+        slash.material.opacity = swing * 3.2; slash.position.set(Y.pos.x + Math.sin(Y.heading) * 2.6, Y.pos.y + 2, Y.pos.z + Math.cos(Y.heading) * 2.6);
+        if (Y.frozen && !Y.dead) return; // a life event is open: the world waits
+        M.update(dt, t, dodgeT > 0);
+        if (Y.dead) return;
+        // the years pass while the life is lived; prana returns slowly when nothing is hunting
+        L.played += dt; L.age = (L.played / 60) * YEARS_PER_MINUTE * fast;
+        calmT += dt; if (calmT > 5 && !M.active().length) L.prana = Math.min(L.pranaMax, L.prana + dt * 2.5);
+        if (L.age >= L.span) { Y.dead = true; Y.frozen = true; onDeath?.({ kind: 'age' }); }
+        if (t - hudT > 0.2) { hudT = t; onHUD?.({ near: M.active().length }); }
+      },
+      // a mission can wake monsters at a place: they come for the yatri from there
+      raid(x, z, n = 2, tag) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; made.push(M.add('rakshasa', x + Math.sin(a) * 14, z + Math.cos(a) * 14, { tag })); } return made; },
+      revive() { Y.dead = false; Y.frozen = false; },
+      dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); },
+    };
+  };
+}

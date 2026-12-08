@@ -19,6 +19,7 @@ import { startTutorial, tutorialDone } from './game/tutorial.js';
 import { soundOn } from './scene/sound.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
 import { janmaView, mountJanma } from './game/janma.js';
+import { lifeView, mountLife, closeLife } from './life/live.js';
 import { t, applyLang, lang, speechLang, voiceFor } from './i18n/index.js';
 import { titleCard } from './views/titleCard.js';
 
@@ -195,22 +196,24 @@ function render() {
     case 'prashna': html = prashnaView(); break;
     case 'lila': html = lilaView(); break;
     case 'janma': html = janmaView(); break;
+    case 'life': html = lifeView(b); break;
     default: html = notFound();
   }
   timers.forEach(clearTimeout); timers = []; clearTimeout(darshanT);
-  closeLila(true);
+  closeLila(true); closeLife();
   // the hum of the Brahmanda plays on the title screen and the free egg, and fades as soon as you leave them
   if (isHome) cosmic ??= createCosmicSound(); else { cosmic?.dispose(); cosmic = null; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   particles?.dispose(); particles = null;
   coach?.dispose(); coach = null;
   world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk', 'ripu-on');
-  const inWorld = a === 'explore' && !!worldFor(b) && yatra.isOpen(b);
+  const inWorld = (a === 'explore' && !!worldFor(b) && yatra.isOpen(b)) || (a === 'life' && b === 'live');
   view.classList.toggle('over-world', inWorld); document.body.classList.toggle('in-world', inWorld);
   view.innerHTML = html;
   showSpeakButtons();
   if (a === 'devata') mountParticles(b);
-  if (inWorld) mountWorld(b);
+  if (inWorld && a === 'explore') mountWorld(b);
+  if (a === 'life') mountLife(view, b, q);
   if (a === 'prashna') mountPrashna(view.querySelector('.prashna-page'));
   if (a === 'lila') mountLila(view.querySelector('.lila-page'));
   if (a === 'janma') mountJanma(view.querySelector('.janma-page'));
@@ -229,8 +232,8 @@ function render() {
   } });
   trackVisit(a, b);
   yatra.decorate(view);
-  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', janma: 'yatra', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
-  document.title = (a && b ? view.querySelector('h1')?.firstChild?.textContent.trim() : t(titleFor(a, b))) + ' — Lokdharshan';
+  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', janma: 'yatra', life: 'yatra', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
+  document.title = (a && b && a !== 'life' ? view.querySelector('h1')?.firstChild?.textContent.trim() : t(titleFor(a, b))) + ' — Lokdharshan';
   if (isHome) {
     ensureCosmos().then((c) => { if (!c) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
   } else {
@@ -252,7 +255,7 @@ function trackVisit(a, b) {
   if (d) timers.push(setTimeout(() => yatra.darshan(d.id, 'On their own page'), 3000));
   if ((a === 'loka' && lokaById(b)) || (a === 'graha' && grahaById(b))) timers.push(setTimeout(() => yatra.read(`${a}:${b}`), 8000));
 }
-const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', worlds: 'Choose a world', cards: 'Darshan cards', prashna: 'Prashna', lila: 'Lila', janma: 'Janma' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
+const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', worlds: 'Choose a world', cards: 'Darshan cards', prashna: 'Prashna', lila: 'Lila', janma: 'Janma', life: 'Your life' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
 addEventListener('hashchange', render);
 
 // ---- interactions inside views (event delegation) ----

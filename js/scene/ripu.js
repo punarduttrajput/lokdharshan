@@ -13,7 +13,7 @@ const ACTION = { kama: null, krodha: 'Forbear', lobha: 'Give away', moha: 'Raise
 const HOLD = { krodha: true, moha: true }; // these are held, the others tapped
 
 // ---- the figure: points sampled inside a smoke body (head, chest, arms, a tail that tapers to the ground) ----
-function inside(x, y, z, kind) {
+export function inside(x, y, z, kind) {
   const e = (cx, cy, cz, rx, ry, rz) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 < 1;
   const cap = (ax, ay, az, bx, by, bz, r) => { const px = x - ax, py = y - ay, pz = z - az, dx = bx - ax, dy = by - ay, dz = bz - az;
     const h = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz))); return Math.hypot(px - dx * h, py - dy * h, pz - dz * h) < r; };
@@ -24,9 +24,12 @@ function inside(x, y, z, kind) {
   if (kind === 'krodha' && (cap(0.35, 5.45, 0, 0.75, 6.3, 0.1, 0.13) || cap(-0.35, 5.45, 0, -0.75, 6.3, 0.1, 0.13))) return true; // horns of flame
   if (kind === 'mada' && y > 5.55 && y < 6.15 && Math.abs(Math.hypot(x, z) - 0.48) < 0.12) return true; // a crown
   if (kind === 'kama' && cap(0, 4.6, 0.55, 0, 3.4, 0.75, 0.1)) return true; // a hanging garland
+  // the monsters of the life game (js/life/monsters.js): a rakshasa's curved horns and tusks, a bhuta's long arms
+  if (kind === 'rakshasa' && (cap(0.4, 5.45, 0, 1.05, 6.1, -0.2, 0.15) || cap(-0.4, 5.45, 0, -1.05, 6.1, -0.2, 0.15) || cap(0.22, 4.75, 0.5, 0.3, 4.35, 0.78, 0.07) || cap(-0.22, 4.75, 0.5, -0.3, 4.35, 0.78, 0.07))) return true;
+  if (kind === 'bhuta' && (cap(1.9, 3.0, 0.55, 2.2, 1.6, 0.8, 0.22) || cap(-1.9, 3.0, 0.55, -2.2, 1.6, 0.8, 0.22))) return true;
   return false;
 }
-function sample(n, kind) {
+export function sample(n, kind) {
   const pos = new Float32Array(n * 3), seed = new Float32Array(n); let k = 0, guard = 0;
   while (k < n && guard++ < n * 60) {
     const x = (Math.random() - 0.5) * 4.4, y = Math.random() * 6.4, z = (Math.random() - 0.5) * 2;
@@ -37,7 +40,7 @@ function sample(n, kind) {
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3.2, 0), 5);
   return g;
 }
-const VERT = `uniform float uTime, uDiss, uPx, uS, uSize, uOut; attribute float aSeed; varying float vSeed, vA;
+export const VERT = `uniform float uTime, uDiss, uPx, uS, uSize, uOut; attribute float aSeed; varying float vSeed, vA;
   void main(){
     vec3 p = position; float s = aSeed * 6.2831;
     // embers drift just outside the body and rise as sparks
@@ -53,11 +56,11 @@ const VERT = `uniform float uTime, uDiss, uPx, uS, uSize, uOut; attribute float 
     gl_PointSize = uSize * uS * uPx * (.7 + aSeed * .6) / -mv.z;
     vSeed = aSeed; vA = 1.;
   }`;
-const SMOKE_FRAG = `uniform vec3 uColor; uniform float uDiss, uAlpha; varying float vSeed;
+export const SMOKE_FRAG = `uniform vec3 uColor; uniform float uDiss, uAlpha; varying float vSeed;
   void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, .05, d);
     vec3 c = mix(vec3(.02, .015, .03), uColor * .3, .15 + .35 * vSeed * vSeed);
     gl_FragColor = vec4(c, a * .62 * uAlpha * (1. - uDiss)); }`;
-const EMBER_FRAG = `uniform vec3 uColor, uGold; uniform float uDiss, uAlpha, uTime, uFlash; varying float vSeed;
+export const EMBER_FRAG = `uniform vec3 uColor, uGold; uniform float uDiss, uAlpha, uTime, uFlash; varying float vSeed;
   void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, 0., d);
     float fl = .55 + .45 * sin(uTime * (3. + vSeed * 5.) + vSeed * 40.);
     vec3 c = mix(uColor, uGold, clamp(uDiss * 1.6 + uFlash, 0., 1.));

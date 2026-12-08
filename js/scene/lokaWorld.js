@@ -36,7 +36,7 @@ const GLSL_NOISE = `float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)
   float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 3.1; a *= .5; } return s; }`;
 const canvasTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, startAt = 0, nextPlace } = {}) {
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, life, startAt = 0, nextPlace } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(gfxLow() ? 1 : Math.min(devicePixelRatio, 2)); // Graphics: Low draws no extra pixels
@@ -467,6 +467,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     ids: RIPU_WORLDS[world.id], places: ripuPlaces(RIPU_WORLDS[world.id].length, Y.trail, Y.spots, Y.pos),
     ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
   }) : null;
+  // ---- a life lived here (the story game, js/life/): its creatures, monsters, prana and missions run each frame ----
+  let lifeSys = null;
   // ---- sound: ambience that follows the land, bells at the shrines ----
   // each kind of world has its own mix: the earth's birds and rivers, wind high over the heavens' cloud,
   // dripping stillness and underground water in the caverns, fire in Pitriloka, the open sea round Ananta
@@ -481,6 +483,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const sound = Y && real ? createSound(['river', 'waterfall', 'birds', 'wind', 'waves', 'fire', 'drone', 'shankh', 'ghanta', 'found', 'dissolve', 'coin'],
     ['river', 'waterfall', 'birds', 'wind', 'waves', 'fire', 'drone']) : null;
   sound?.soon('shankh', 0.55); // the conch sounds as the yatri enters
+  if (Y && life) lifeSys = life({ scene, own, time, renderer, camera, controls, glowTex, Y, real, container, ripus, sfx: (n, v, o) => sound?.play(n, v, o),
+    ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
+    stations: stations.map((st, i) => ({ i, s: st.s, x: st.g.position.x, z: st.g.position.z, r: Y.spots[i].r, at: Y.spots[i].at })), trail: Y.trail });
   const ear = stations.map((st) => ({ x: st.g.position.x, z: st.g.position.z, fall: st.s.kind === 'story' && /ganga/i.test(st.s.title), sea: st.s.kind === 'story' && /varaha/i.test(st.s.title), fire: st.s.kind === 'light' ? 1 : st.s.kind === 'beings' ? 0.45 : 0 }));
   let earT = -1;
   function ambience(t) {
@@ -522,6 +527,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   }
   const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3(), nxt = new THREE.Vector3();
   function walk(dt, t) {
+    if (Y.frozen) { Y.keys.clear(); Y.auto = null; Y.joy.x = Y.joy.y = 0; } // a life ending, or a choice being made
     const k = Y.keys, ix = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0) + Y.joy.x, iy = (k.has('f') ? 1 : 0) - (k.has('b') ? 1 : 0) + Y.joy.y;
     // the input is relative to the camera: "forward" is the way the camera looks
     camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.set(-fwd.z, 0, fwd.x);
@@ -761,7 +767,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       controls.target.lerpVectors(flight.t0, flight.t1, e);
       if (k >= 1) { const f = flight; flight = null; f.then?.(); }
     }
-    if (Y) { walk(Math.min(0.05, t - lastT), t); guide(t); }
+    if (Y) { walk(Math.min(0.05, t - lastT), t); guide(t); lifeSys?.update(Math.min(0.05, t - lastT), t); }
     lastT = t;
     controls.update();
     for (const st of statues) {
@@ -819,7 +825,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     go, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
-      disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); sound?.dispose(); Y?.y.dispose();
+      disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
       removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('keydown', onGuideKey);
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);

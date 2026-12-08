@@ -1,0 +1,111 @@
+// The monsters of Bhurloka: rakshasas that hunt the forest edges and bhutas that drift between the places.
+// Built like the six inner enemies (smoke and embers, no downloaded model) and, like them, they dissolve into
+// light when overcome: no blood, fit for every age (GAME_PLAN.md 3.7).
+// Each one waits near its home, hunts the yatri when they come near, winds up (its aura flares and a ring
+// marks where it will strike), lunges, and is open for a moment after. The yatri strikes (F) and dodges (Q).
+import * as THREE from 'three';
+import { sample, VERT, SMOKE_FRAG, EMBER_FRAG } from '../scene/ripu.js';
+
+const C = (h) => new THREE.Color(h), GOLD = C('#ffd77a');
+export const KINDS = {
+  rakshasa: { name: 'Rakshasa', sa: 'राक्षस', color: '#ff3b2a', hp: 3, dmg: 15, speed: 7, lunge: 26, aggro: 30, scale: 1.35, wind: 0.8 },
+  bhuta: { name: 'Bhuta', sa: 'भूत', color: '#7fd0ff', hp: 2, dmg: 9, speed: 9, lunge: 30, aggro: 24, scale: 1.05, wind: 0.6 },
+};
+
+export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y, ground, walkable, sfx, onHit, onSlay, onHunt }) {
+  const px = { value: 1 }, geos = {}, list = [];
+  const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.strokeStyle = 'rgba(255,80,40,.9)'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 56, 0, 6.283); g.stroke(); return own(new THREE.CanvasTexture(c)); })();
+
+  function figure(kind) {
+    const K = KINDS[kind];
+    geos[kind] ??= { smoke: own(sample(2400, kind)), ember: own(sample(320, kind)) };
+    const U = { uTime: time, uPx: px, uS: { value: K.scale }, uDiss: { value: 0 }, uAlpha: { value: 1 }, uFlash: { value: 0 }, uColor: { value: C(K.color) }, uGold: { value: GOLD } };
+    const group = new THREE.Group();
+    const smoke = new THREE.Points(geos[kind].smoke, own(new THREE.ShaderMaterial({ uniforms: { ...U, uSize: { value: 0.85 }, uOut: { value: 0 } }, vertexShader: VERT, fragmentShader: SMOKE_FRAG, transparent: true, depthWrite: false })));
+    const ember = new THREE.Points(geos[kind].ember, own(new THREE.ShaderMaterial({ uniforms: { ...U, uSize: { value: 0.18 }, uOut: { value: 0.5 } }, vertexShader: VERT, fragmentShader: EMBER_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    smoke.frustumCulled = ember.frustumCulled = false; smoke.renderOrder = 2; ember.renderOrder = 3; group.add(smoke, ember);
+    const eyes = [-0.24, 0.24].map((x) => { const s = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glowTex, color: C(K.color).lerp(C('#ffffff'), 0.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
+      s.scale.setScalar(0.6); s.position.set(x, 5.08, 0.52); group.add(s); return s; });
+    const aura = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glowTex, color: C(K.color), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })));
+    aura.scale.set(7, 8.5, 1); aura.position.y = 3.6; group.add(aura);
+    const ring = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), own(new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, opacity: 0 })));
+    ring.rotation.x = -Math.PI / 2; scene.add(ring);
+    scene.add(group);
+    return { group, U, eyes, aura, ring };
+  }
+
+  // ---- adding one: at its home, waiting ----
+  function add(kind, x, z, extra = {}) {
+    const K = KINDS[kind], f = figure(kind), y = ground(x, z);
+    const m = { kind, K, f, hp: K.hp, home: new THREE.Vector3(x, y, z), pos: new THREE.Vector3(x, y, z), state: 'idle', t: 0, hitT: -9, aim: new THREE.Vector3(), ...extra };
+    f.group.position.copy(m.pos); list.push(m); return m;
+  }
+
+  const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  function glide(m, tx, tz, speed, dt) {
+    const dx = tx - m.pos.x, dz = tz - m.pos.z, l = Math.hypot(dx, dz); if (l < 0.05) return;
+    const s = Math.min(l, speed * dt), nx = m.pos.x + (dx / l) * s, nz = m.pos.z + (dz / l) * s;
+    if (walkable(nx, nz)) { m.pos.x = nx; m.pos.z = nz; }
+  }
+
+  // ---- the yatri's strike: everything close and in front is hit ----
+  function strike() {
+    // the blow turns toward the nearest monster within reach, so a strike is never wasted on the camera's angle
+    let near = null, nd = 5.2;
+    for (const m of list) { if (m.state === 'gone' || m.state === 'dying') continue; const d = flat(m.pos, Y.pos); if (d < nd) { nd = d; near = m; } }
+    if (near) Y.heading = Math.atan2(near.pos.x - Y.pos.x, near.pos.z - Y.pos.z);
+    const fx = Math.sin(Y.heading), fz = Math.cos(Y.heading); let hit = 0;
+    for (const m of list) {
+      if (m.state === 'gone' || m.state === 'dying') continue;
+      const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, d = Math.hypot(dx, dz);
+      if (d > 5.2 || (dx * fx + dz * fz) / (d || 1) < 0.2) continue;
+      m.hp -= m.state === 'open' ? 2 : 1; m.f.U.uFlash.value = 1; hit++;
+      // thrown back a little, and its wind-up broken
+      glide(m, m.pos.x + (dx / (d || 1)) * 4, m.pos.z + (dz / (d || 1)) * 4, 100, 1);
+      if (m.state === 'wind') { m.state = 'hunt'; m.t = 0; }
+      if (m.hp <= 0) { m.state = 'dying'; m.t = 0; sfx('dissolve', 0.8); onSlay?.(m); }
+    }
+    return hit;
+  }
+  const active = () => list.filter((m) => m.state !== 'gone' && m.state !== 'dying' && m.state !== 'idle');
+
+  function update(dt, t, dodging) {
+    px.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y * camera.projectionMatrix.elements[5] / 2;
+    for (const m of list) {
+      const f = m.f, K = m.K, d = flat(m.pos, Y.pos); m.t += dt;
+      f.U.uFlash.value = Math.max(0, f.U.uFlash.value - dt * 2.5);
+      if (m.state === 'gone') continue;
+      if (m.state === 'dying') { f.U.uDiss.value = Math.min(1, m.t / 2.2); f.eyes.forEach((e) => { e.material.opacity = Math.max(0, 1 - m.t * 2); }); f.aura.material.color.lerp(GOLD, 0.1); f.ring.material.opacity = 0;
+        if (m.t > 2.3) { m.state = 'gone'; f.group.visible = false; } }
+      else if (Y.dead) { m.state = 'idle'; }
+      else if (m.state === 'idle') {
+        glide(m, m.home.x + Math.sin(t * 0.3 + m.home.x) * 3, m.home.z + Math.cos(t * 0.27 + m.home.z) * 3, 2, dt);
+        if (d < K.aggro && !m.dormant) { m.state = 'hunt'; m.t = 0; onHunt?.(m); }
+      } else if (m.state === 'hunt') {
+        glide(m, Y.pos.x, Y.pos.z, K.speed, dt);
+        if (flat(m.pos, m.home) > 70 || d > 55) { m.state = 'home'; m.t = 0; }
+        else if (d < 7 && m.t > 0.6) { m.state = 'wind'; m.t = 0; m.aim.copy(Y.pos); }
+      } else if (m.state === 'wind') {
+        m.aim.lerp(Y.pos, Math.min(1, dt * 3)); // it tracks you while it winds up; a dodge at the last moment beats it
+        f.aura.material.opacity = 0.25 + (m.t / K.wind) * 0.6; f.ring.position.set(m.aim.x, ground(m.aim.x, m.aim.z) + 0.12, m.aim.z);
+        f.ring.scale.setScalar(3.2 + (1 - m.t / K.wind) * 3); f.ring.material.opacity = 0.9;
+        if (m.t > K.wind) { m.state = 'lunge'; m.t = 0; }
+      } else if (m.state === 'lunge') {
+        glide(m, m.aim.x, m.aim.z, K.lunge, dt);
+        if (flat(m.pos, m.aim) < 0.6 || m.t > 0.5) {
+          f.ring.material.opacity = 0; f.aura.material.opacity = 0.25;
+          if (flat(m.pos, Y.pos) < 3.4 && !dodging) onHit?.(m, K.dmg);
+          m.state = 'open'; m.t = 0;
+        }
+      } else if (m.state === 'open') { if (m.t > 1.3) { m.state = 'hunt'; m.t = 0; } }
+      else if (m.state === 'home') { glide(m, m.home.x, m.home.z, K.speed, dt); if (flat(m.pos, m.home) < 2) m.state = 'idle'; }
+      // hover, turn to the yatri, and keep out of their body
+      f.group.position.set(m.pos.x, ground(m.pos.x, m.pos.z) + 0.25 + Math.sin(t * 1.4 + m.home.x) * 0.15, m.pos.z);
+      f.group.rotation.y = Math.atan2(Y.pos.x - m.pos.x, Y.pos.z - m.pos.z);
+      f.group.scale.setScalar(K.scale * (m.state === 'open' ? 0.92 : 1));
+      f.group.visible = flat(m.pos, camera.position) < 240;
+    }
+  }
+  return { add, strike, update, list, active, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
+}
