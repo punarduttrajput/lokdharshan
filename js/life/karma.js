@@ -10,7 +10,8 @@ const RULES = {
   // the monsters: defending yourself costs nothing; protecting others is punya, and rajas turns toward sattva
   slay: (d) => d.protecting ? { punya: 8, g: { r: 1 }, note: `You protected ${d.whom || 'others'} from a ${d.what}` } : { punya: 2, g: { r: 1 }, note: `You overcame a ${d.what} that attacked you` },
   // darshan at a shrine, and the places of the land met with attention
-  darshan: (d) => ({ punya: 4, g: { s: 1 }, tags: ['bhakti'], note: `You had darshan of ${d.name}` }),
+  // in the hour before dawn, Brahma muhurta, worship bears more fruit
+  darshan: (d) => ({ punya: d.dawn ? 7 : 4, g: { s: d.dawn ? 2 : 1 }, tags: ['bhakti'], note: `You had darshan of ${d.name}${d.dawn ? ' at Brahma muhurta' : ''}` }),
   place: (d) => ({ punya: 1, note: `You came to ${d.name}` }),
   // the inner enemies, as on the walks
   overcome: (d) => ({ punya: 5, g: { s: 1 }, note: `You overcame ${d.name} by ${d.virtue}` }),

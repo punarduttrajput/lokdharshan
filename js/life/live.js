@@ -15,7 +15,13 @@ import { lifeSystem } from './system.js';
 
 const art = (id) => `img/devatas/art/${id}.webp`;
 const sky = (id) => `url("${new URL(`img/sky/${id}.webp`, document.baseURI)}")`;
-const STAGE_SIT = { balya: 'child', yauvana: 'youth', grihastha: 'house', vanaprastha: 'elder' };
+const HOUR_TOAST = {
+  dusk: ['Sandhya: the sun is setting', 'The hour for the evening lamp and prayer'],
+  night: ['Night falls', 'Bhutas roam in the dark, and see further. Keep your flame close'],
+  dawn: ['Brahma muhurta', 'The bhutas fade. Darshan in this hour bears more fruit'],
+  day: ['The sun rises', 'A new day in Bhurloka'],
+};
+const STAGE_SIT ={ balya: 'child', yauvana: 'youth', grihastha: 'house', vanaprastha: 'elder' };
 
 // ---- the missions of a life in Bhurloka (Phase A): each is checked against the life's own record ----
 const seen = (L, k) => !!L.seen[k];
@@ -38,7 +44,7 @@ export function lifeView(b) {
       <div class="world-head"><a class="world-back" href="#/life">‹ Pause your life</a>
         <p class="kicker" id="lifeKicker"></p><h1>Bhurloka <span class="sa">भूर्लोक</span></h1>
         <div class="life-hud"><div class="lh-prana" title="Prana"><span>Prana</span><i><b id="lifePrana"></b></i></div>
-          <span class="lh-age" id="lifeAge"></span><span class="lh-karma" id="lifeKarma"></span>
+          <span class="lh-age" id="lifeAge"></span><span class="lh-hour" id="lifeHour"></span><span class="lh-karma" id="lifeKarma"></span>
           <button class="world-narrate" data-lmissions>Missions</button></div></div>
       <section class="world-card" id="worldCard" aria-label="About this place"></section>
       <section class="world-strip" id="worldStrip" aria-live="polite"></section>
@@ -104,7 +110,7 @@ function live(q) {
   const W = worldFor('bhur'), stage = document.getElementById('worldStage'), strip = document.getElementById('worldStrip'), card = document.getElementById('worldCard'), ev = document.getElementById('lifeEvent');
   document.body.classList.add('life-on');
   const $ = (id) => document.getElementById(id);
-  let at = -1, raid = [], lastEvent = -40, yields = 0, darshanT = 0, sys = null, w = null;
+  let at = -1, raid = [], lastEvent = -40, yields = 0, darshanT = 0, sys = null, w = null, hours = 0;
   const fast = q?.has('fast') ? 25 : 1;
 
   function hud() {
@@ -112,6 +118,7 @@ function live(q) {
     $('lifeKicker').textContent = `Life ${L.n} · ${L.place}`;
     $('lifePrana').style.width = `${(L.prana / L.pranaMax) * 100}%`; $('lifePrana').parentElement.classList.toggle('low', L.prana < 30);
     $('lifeAge').innerHTML = `<span class="sa">${st.sa}</span> ${st.name} · ${Math.floor(L.age)} yrs`;
+    const h = sys?.hours.part; if (h) { $('lifeHour').innerHTML = `<i class="lh-sun" style="--n:${sys.hours.night().toFixed(2)}"></i>${h.name}`; $('lifeHour').title = h.sa; }
     $('lifeKarma').innerHTML = `<b>${L.punya}</b> punya · <b class="pp">${L.papa}</b> papa`;
   }
   const saveSoon = (() => { let k = 0; return () => { if (++k % 25 === 0) soul.save(); }; })();
@@ -153,7 +160,7 @@ function live(q) {
     strip.classList.add('show');
     if (s.kind === 'devata') {
       clearTimeout(darshanT);
-      darshanT = setTimeout(() => { if (at !== i || seen(L, 'd:' + s.id)) return; L.seen['d:' + s.id] = 1; soul.record('darshan', { name: s.title }); hud(); toast(`Darshan of ${s.title}`, '+4 punya'); }, 3500);
+      darshanT = setTimeout(() => { if (at !== i || seen(L, 'd:' + s.id)) return; L.seen['d:' + s.id] = 1; const dawn = sys?.hours.part?.id === 'dawn'; const e = soul.record('darshan', { name: s.title, dawn }); hud(); toast(`Darshan of ${s.title}`, `+${e.punya} punya${dawn ? ' · in Brahma muhurta' : ''}`); }, 3500);
     } else if (!seen(L, 'p:' + s.id)) { L.seen['p:' + s.id] = 1; soul.record('place', { name: s.title }); }
     // the village: the raid, then the guest
     if (s.id === 'dwellers') {
@@ -197,6 +204,8 @@ function live(q) {
         onSlay: (m) => { soul.record('slay', { what: m.K.name.toLowerCase(), protecting: m.tag === 'village', whom: 'the village' }); toast(`The ${m.K.name.toLowerCase()} dissolves into light`, m.tag ? '+8 punya: you protect the village' : '+2 punya');
           if (m.tag === 'village' && raid.every((x) => x === m || x.state === 'gone' || x.state === 'dying')) { L.missions.village = 'done'; soul.save(); open.timers.push(setTimeout(() => toast('The village is safe', 'Mission complete'), 1500)); } hud(); },
         onHurt: () => hud(),
+        // the turning of the hours (the first call only says where the life begins, and is not announced)
+        onHour: (p) => { if (!hours++) return; const H = HOUR_TOAST[p.id]; if (H) toast(H[0], H[1]); hud(); },
         onDeath: (c) => { soul.save(); open.timers.push(setTimeout(() => death(c), 900)); },
       })(api); return sys; },
     });

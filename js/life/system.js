@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { createMonsters } from './monsters.js';
 import { YEARS_PER_MINUTE } from './soul.js';
+import { dayNight } from './daynight.js';
 
-export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, fast = 1 }) {
+export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, fast = 1 }) {
   return (api) => {
     const { Y, container, stations, trail, ground, walkable } = api;
     const M = createMonsters({ ...api, onHit: hurt, onSlay: (m) => onSlay?.(m) });
@@ -49,9 +50,22 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, fast = 1 }) {
       if (L.prana <= 0) { Y.dead = true; Y.frozen = true; onDeath?.({ kind: 'slain', by: m.K.name }); }
     }
 
+    // ---- the hours: day, dusk, night, Brahma muhurta; bhutas roam the night and fade at dawn ----
+    const DN = dayNight(api, { speed: Math.min(fast, 10) });
+    let nightOnes = [];
+    function nightfall() {
+      const out = [];
+      for (let k = 0; k < 14 && out.length < 3; k++) {
+        const a = Math.random() * 6.283, r = 38 + Math.random() * 22, x = Y.pos.x + Math.sin(a) * r, z = Y.pos.z + Math.cos(a) * r;
+        if (walkable(x, z) && stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.r || 3) + 8)) out.push(M.add('bhuta', x, z, { tag: 'night' }));
+      }
+      nightOnes = out;
+    }
+    function daybreak() { nightOnes.forEach((m) => { if (m.state !== 'gone' && m.state !== 'dying') { m.state = 'dying'; m.t = 0; } }); nightOnes = []; }
+
     let calmT = 0, hudT = 0;
     return {
-      monsters: M,
+      monsters: M, hours: DN,
       update(dt, t) {
         strikeCd -= dt; dodgeCd -= dt; dodgeT -= dt;
         // the dash of a dodge
@@ -64,6 +78,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, fast = 1 }) {
         if (Y.dead) return;
         // the years pass while the life is lived; prana returns slowly when nothing is hunting
         L.played += dt; L.age = (L.played / 60) * YEARS_PER_MINUTE * fast;
+        const part = DN.update(L.played, t); M.setNight(DN.night());
+        if (part) { if (part.id === 'night') nightfall(); else if (part.id === 'dawn') daybreak(); onHour?.(part); }
         calmT += dt; if (calmT > 5 && !M.active().length) L.prana = Math.min(L.pranaMax, L.prana + dt * 2.5);
         if (L.age >= L.span) { Y.dead = true; Y.frozen = true; onDeath?.({ kind: 'age' }); }
         if (t - hudT > 0.2) { hudT = t; onHUD?.({ near: M.active().length }); }
@@ -71,7 +87,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, fast = 1 }) {
       // a mission can wake monsters at a place: they come for the yatri from there
       raid(x, z, n = 2, tag) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; made.push(M.add('rakshasa', x + Math.sin(a) * 14, z + Math.cos(a) * 14, { tag })); } return made; },
       revive() { Y.dead = false; Y.frozen = false; },
-      dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); },
+      dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); DN.dispose(); },
     };
   };
 }

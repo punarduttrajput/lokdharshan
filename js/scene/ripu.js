@@ -116,6 +116,8 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
 
   let active = null;
   const fog = scene.fog, fog0 = fog ? { d: fog.density, c: fog.color.clone() } : null;
+  // the hour of the day (js/life/daynight.js) may grade the fog: these lerps then aim for its colour, not the built one
+  if (fog) { scene.userData.fogBase = fog0.c; scene.userData.ripuFog = true; }
   const lamp0 = lamp ? { o: lamp.material.opacity, s: lamp.scale.x } : null;
 
   function show(d) {
@@ -316,7 +318,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       if (fog && fog0) {
         const want = active?.id === 'moha' ? (active.extra.shown ? 0.012 : 0.05) : fog0.d;
         fog.density += (want - fog.density) * Math.min(1, dt * 1.5);
-        fog.color.lerp(active?.id === 'moha' ? C('#8e86a6') : fog0.c, Math.min(1, dt * 1.5));
+        fog.color.lerp(active?.id === 'moha' ? C('#8e86a6') : scene.userData.fogBase, Math.min(1, dt * 1.5));
       }
       if (lamp && lamp0) { const wantS = lamp0.s * (lampRaise ? 3.2 : 1), wantO = lamp0.o * lampDim; lamp.scale.setScalar(lamp.scale.x + (wantS - lamp.scale.x) * Math.min(1, dt * 5)); lamp.material.opacity += (wantO - lamp.material.opacity) * Math.min(1, dt * 3); }
       // every figure hovers, turns to the yatri, and those dissolving rise as light

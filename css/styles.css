@@ -1213,7 +1213,10 @@ body > .title-card::before { background: radial-gradient(ellipse at center, rgba
 .lh-prana i { display: block; width: 160px; height: 9px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
 .lh-prana b { display: block; height: 100%; background: linear-gradient(90deg, #5fd38a, #c9f07a); transition: width .25s; }
 .lh-prana.low b, .lh-prana i.low b { background: linear-gradient(90deg, #e2483a, #f0a04a); }
-.lh-age, .lh-karma { color: rgba(255,255,255,.85); }
+.lh-age, .lh-karma, .lh-hour { color: rgba(255,255,255,.85); }
+.lh-hour { display: inline-flex; align-items: center; gap: 6px; }
+/* a small sun that becomes the moon as night deepens (--n: 0 day, 1 night) */
+.lh-sun { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, #ffc65a calc((1 - var(--n)) * 100%), #cfd8ff); box-shadow: 0 0 calc(4px + (1 - var(--n)) * 6px) color-mix(in srgb, #ff9a3a calc((1 - var(--n)) * 100%), #8fa6ff); }
 .lh-karma b { color: var(--gold-hi); } b.pp, .life-ledger .pp, .jm-record .pp, .jm-text .pp { color: #ff8a7a; }
 .life-pad { position: absolute; right: 18px; bottom: 92px; display: flex; gap: 10px; z-index: 6; pointer-events: auto; }
 .life-pad button { min-width: 74px; padding: 12px 14px; border-radius: 40px; border: 1px solid rgba(242,181,68,.5); background: rgba(14,10,24,.72); color: #fff; font: inherit; cursor: pointer; backdrop-filter: blur(6px); }

@@ -81,7 +81,8 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       else if (Y.dead) { m.state = 'idle'; }
       else if (m.state === 'idle') {
         glide(m, m.home.x + Math.sin(t * 0.3 + m.home.x) * 3, m.home.z + Math.cos(t * 0.27 + m.home.z) * 3, 2, dt);
-        if (d < K.aggro && !m.dormant) { m.state = 'hunt'; m.t = 0; onHunt?.(m); }
+        // they see further in the dark
+        if (d < K.aggro * (1 + nightK * 0.5) && !m.dormant) { m.state = 'hunt'; m.t = 0; onHunt?.(m); }
       } else if (m.state === 'hunt') {
         glide(m, Y.pos.x, Y.pos.z, K.speed, dt);
         if (flat(m.pos, m.home) > 70 || d > 55) { m.state = 'home'; m.t = 0; }
@@ -107,5 +108,6 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       f.group.visible = flat(m.pos, camera.position) < 240;
     }
   }
-  return { add, strike, update, list, active, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
+  let nightK = 0;
+  return { add, strike, update, list, active, setNight(n) { nightK = n; }, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
 }
