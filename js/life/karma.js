@@ -21,6 +21,11 @@ const RULES = {
     return { punya: s * 3 + (o.tags?.includes('dana') ? 3 : 0), papa: tm * 3 + (o.wrong != null ? 2 : 0), g: o.g, tags: o.tags, wrong: o.wrong, ripu: o.ripu && tm ? o.ripu : null, note: o.note }; },
   // offering what was gained at a shrine: the punya is given up and becomes bhakti (Gita 9.27–28)
   offer: (d) => ({ punya: -d.amount, tags: ['bhakti', 'offered'], note: `You offered the fruit of your deeds at ${d.where}` }),
+  // the creatures: feeding a cow is seva; striking a creature that did no harm is the deed of Pranarodha; a naga
+  // left to go its way is ahimsa
+  tend: (d) => ({ punya: 3, g: { s: 1 }, tags: ['seva'], note: `You fed a ${d.what}` }),
+  harm: (d) => ({ papa: 4, g: { t: 1 }, wrong: N.hunt, note: `You struck a ${d.what} that did you no harm` }),
+  spare: (d) => ({ punya: 2, g: { s: 1 }, note: `You stood still and let the ${d.what} go its way` }),
   injured: () => ({}),
 };
 export function rule(type, data) { return (RULES[type] || (() => ({})))(data) || {}; }

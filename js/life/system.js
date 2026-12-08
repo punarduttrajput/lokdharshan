@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { createMonsters } from './monsters.js';
 import { YEARS_PER_MINUTE } from './soul.js';
 import { dayNight } from './daynight.js';
+import { createAnimals } from './animals.js';
 
-export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, fast = 1 }) {
+export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight, onHarm, onTend, onSpare, fast = 1 }) {
   return (api) => {
     const { Y, container, stations, trail, ground, walkable } = api;
     const M = createMonsters({ ...api, onHit: hurt, onSlay: (m) => onSlay?.(m) });
@@ -26,7 +27,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, fast = 1
     let strikeCd = 0, dodgeT = 0, dodgeCd = 0, swing = 0;
     const slash = new THREE.Sprite(api.own(new THREE.SpriteMaterial({ map: api.glowTex, color: new THREE.Color('#ffd77a'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
     slash.scale.set(5, 2.2, 1); api.scene.add(slash);
-    function strike() { if (Y.dead || Y.frozen || strikeCd > 0) return; strikeCd = 0.55; swing = 0.25; M.strike(); }
+    function strike() { if (Y.dead || Y.frozen || strikeCd > 0) return; strikeCd = 0.55; swing = 0.25; if (!M.strike()) A.struck(); }
+    function tend() { if (Y.dead || Y.frozen) return; A.tend(t0); }
     function dodge() {
       if (Y.dead || Y.frozen || dodgeCd > 0) return; dodgeCd = 1.1; dodgeT = 0.45;
       const k = Y.keys, back = !(k.has('f') || k.has('b') || k.has('l') || k.has('r')) && Math.hypot(Y.joy.x, Y.joy.y) < 0.2;
@@ -34,7 +36,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, fast = 1
     }
     const onKey = (e) => {
       if (e.repeat || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
-      const k = e.key.toLowerCase(); if (k === 'f') strike(); else if (k === 'q') dodge();
+      const k = e.key.toLowerCase(); if (k === 'f') strike(); else if (k === 'q') dodge(); else if (k === 'g') tend();
     };
     addEventListener('keydown', onKey);
     const pad = document.createElement('div'); pad.className = 'life-pad';
@@ -42,6 +44,12 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, fast = 1
     pad.querySelector('.lp-strike').addEventListener('pointerdown', (e) => { e.preventDefault(); strike(); });
     pad.querySelector('.lp-dodge').addEventListener('pointerdown', (e) => { e.preventDefault(); dodge(); });
     container.appendChild(pad);
+    // the creatures of the land, and the button to feed a cow when one is near
+    const A = createAnimals(api, { onSight, onHarm, onTend, onSpare, sfx: api.sfx });
+    const feed = document.createElement('button'); feed.type = 'button'; feed.className = 'lp-feed'; feed.hidden = true; feed.innerHTML = 'Feed the cow <kbd>G</kbd>';
+    feed.addEventListener('pointerdown', (e) => { e.preventDefault(); tend(); }); pad.prepend(feed);
+    A.bindPrompt({ get on() { return !feed.hidden; }, set(on) { feed.hidden = !on; } });
+    let t0 = 0;
 
     function hurt(m, dmg) {
       if (Y.dead) return;
@@ -65,9 +73,10 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, fast = 1
 
     let calmT = 0, hudT = 0;
     return {
-      monsters: M, hours: DN,
+      monsters: M, hours: DN, animals: A,
       update(dt, t) {
-        strikeCd -= dt; dodgeCd -= dt; dodgeT -= dt;
+        strikeCd -= dt; dodgeCd -= dt; dodgeT -= dt; t0 = t;
+        A.update(dt, t, Y.frozen && !Y.dead);
         // the dash of a dodge
         if (Y.dash && Y.dash.t > 0) { const s = 22 * dt, x = Y.pos.x + Y.dash.x * s, z = Y.pos.z + Y.dash.z * s; if (walkable(x, z)) { Y.pos.x = x; Y.pos.z = z; } Y.dash.t -= dt; }
         // the strike: a flash of gold in front of the yatri
@@ -87,7 +96,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, fast = 1
       // a mission can wake monsters at a place: they come for the yatri from there
       raid(x, z, n = 2, tag) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; made.push(M.add('rakshasa', x + Math.sin(a) * 14, z + Math.cos(a) * 14, { tag })); } return made; },
       revive() { Y.dead = false; Y.frozen = false; },
-      dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); DN.dispose(); },
+      dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); DN.dispose(); A.dispose(); },
     };
   };
 }

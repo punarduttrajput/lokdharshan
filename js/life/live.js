@@ -12,6 +12,7 @@ import { stationCard, stationStrip } from '../views/worldView.js';
 import * as soul from './soul.js';
 import { verdict, worstWrong, samskaraOf } from './karma.js';
 import { lifeSystem } from './system.js';
+import { LORE } from './animals.js';
 
 const art = (id) => `img/devatas/art/${id}.webp`;
 const sky = (id) => `url("${new URL(`img/sky/${id}.webp`, document.baseURI)}")`;
@@ -48,7 +49,7 @@ export function lifeView(b) {
           <button class="world-narrate" data-lmissions>Missions</button></div></div>
       <section class="world-card" id="worldCard" aria-label="About this place"></section>
       <section class="world-strip" id="worldStrip" aria-live="polite"></section>
-      <p class="world-hint">W A S D to walk · Shift to run · F to strike · Q to dodge · drag to look</p>
+      <p class="world-hint">W A S D to walk · Shift to run · F to strike · Q to dodge · G to feed a cow · drag to look</p>
       <div class="life-event" id="lifeEvent" hidden></div>
       <div class="world-loading" id="worldLoading"><span class="spin"></span>Opening your eyes in Bhurloka…</div>
     </div>`;
@@ -204,6 +205,11 @@ function live(q) {
         onSlay: (m) => { soul.record('slay', { what: m.K.name.toLowerCase(), protecting: m.tag === 'village', whom: 'the village' }); toast(`The ${m.K.name.toLowerCase()} dissolves into light`, m.tag ? '+8 punya: you protect the village' : '+2 punya');
           if (m.tag === 'village' && raid.every((x) => x === m || x.state === 'gone' || x.state === 'dying')) { L.missions.village = 'done'; soul.save(); open.timers.push(setTimeout(() => toast('The village is safe', 'Mission complete'), 1500)); } hud(); },
         onHurt: () => hud(),
+        // the creatures: a line of lore at the first sight of each kind in a life, and the karma of what is done to them
+        onSight: (a) => { if (seen(L, 'a:' + a.kind)) return; L.seen['a:' + a.kind] = 1; toast(`${a.K.name} · ${a.K.sa}`, LORE[a.kind]); },
+        onTend: (a) => { soul.record('tend', { what: a.K.name.toLowerCase() }); toast('You feed the cow', '+3 punya · seva'); hud(); },
+        onHarm: (a) => { if (a.harmed) return; a.harmed = true; soul.record('harm', { what: a.K.name.toLowerCase() }); toast(`You struck a ${a.K.name.toLowerCase()}`, '+4 papa · it did you no harm'); hud(); },
+        onSpare: (a) => { soul.record('spare', { what: 'naga' }); toast('The naga goes its way', '+2 punya · you stood still'); hud(); },
         // the turning of the hours (the first call only says where the life begins, and is not announced)
         onHour: (p) => { if (!hours++) return; const H = HOUR_TOAST[p.id]; if (H) toast(H[0], H[1]); hud(); },
         onDeath: (c) => { soul.save(); open.timers.push(setTimeout(() => death(c), 900)); },

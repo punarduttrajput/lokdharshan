@@ -1221,6 +1221,8 @@ body > .title-card::before { background: radial-gradient(ellipse at center, rgba
 .life-pad { position: absolute; right: 18px; bottom: 92px; display: flex; gap: 10px; z-index: 6; pointer-events: auto; }
 .life-pad button { min-width: 74px; padding: 12px 14px; border-radius: 40px; border: 1px solid rgba(242,181,68,.5); background: rgba(14,10,24,.72); color: #fff; font: inherit; cursor: pointer; backdrop-filter: blur(6px); }
 .life-pad .lp-strike { background: rgba(120,70,10,.8); border-color: var(--gold); }
+.life-pad .lp-feed { background: rgba(30,90,50,.82); border-color: #8fe0a0; }
+.life-pad .lp-feed[hidden] { display: none; }
 .life-pad kbd { opacity: .6; font-size: 11px; margin-left: 4px; }
 .life-pad button:active { transform: scale(.95); }
 body.ripu-on .life-pad, body.life-dying .life-pad { display: none; } /* the inner enemies are not fought with a blow */

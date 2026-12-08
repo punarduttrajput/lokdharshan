@@ -324,6 +324,7 @@ export function aboutView() {
       .map(([where, id, name, who]) => `<li>${where}: <a href="https://polyhaven.com/a/${id}" target="_blank" rel="noopener">${name} (Pure Sky)</a> by ${who}</li>`).join('')}</ul>
     <p>The caverns of the lower worlds have no sky: they are lit by the jewels in their vaults.</p>
     <p>The pilgrim you walk as is Quaternius's animated <a href="https://poly.pizza/m/HMnuH5geEG" target="_blank" rel="noopener">Man</a> or <a href="https://poly.pizza/m/9kF7eTDbhO" target="_blank" rel="noopener">Woman</a> (CC0), re-dressed in saffron and cream.</p>
+    <p>The creatures of Bhurloka in the story game are Quaternius's animated ${[['Cow', '5XSc2Fka3F'], ['Bull', 'a8PIIYwF7r'], ['Deer', 'T6Cs7tmMHJ'], ['Stag', 'tQdzbZ1Cmw'], ['Horse', 'qvTrSG9pZF'], ['Snake', 'x9x0viZs8V']].map(([n, id]) => `<a href="https://poly.pizza/m/${id}" target="_blank" rel="noopener">${n}</a>`).join(', ')} (CC0), with their spare animations removed. The <a href="https://poly.pizza/m/a27MA0rXyyj" target="_blank" rel="noopener">Elephant</a> and the <a href="https://poly.pizza/m/5A3w06FXUup" target="_blank" rel="noopener">Tiger</a> are by Poly by Google, under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC-BY 3.0</a>, through Poly Pizza; the elephant’s texture was resized.</p>
     <p class="note">Lokdharshan is a learning tool. For practice and interpretation, consult a teacher of your own tradition.</p></div>`;
 }
 
