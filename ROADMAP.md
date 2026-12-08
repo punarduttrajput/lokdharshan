@@ -4,8 +4,8 @@ The playtest of December 2026 (a fresh yatra on desktop and phone) found ten pro
 compass and diya trail, the hidden site menu inside worlds, the enemy panel, enemies no longer passed on autopilot, resuming
 where you left off, the world select screen, the phone layout, Lila's Meru, and better quiz options.
 
-This file plans the seven suggestions that came with it. They are ordered by value for effort; each phase stands on its own
-and can ship by itself.
+This file plans the seven suggestions that came with it (phases 1 to 4), and the cycle of the lokas (phase 5). They are
+ordered by value for effort; each phase stands on its own and can ship by itself.
 
 ---
 
@@ -169,6 +169,97 @@ set on the ground.
 
 ---
 
+## Phase 5: the cycle of the lokas (karma, rebirth, liberation)
+
+Not from the playtest: this phase comes from research into how the Puranas describe a soul's movement through the
+lokas. The game already has punya, the ascent, Pitriloka and the narakas, the six enemies, and Vaikuntha opening last.
+What it lacks is the **cycle**: punya only ever goes up, and nothing is ever lived out or returned from.
+
+### What the texts say (the design rests on this)
+- **Punya and papa both bind.** Punya leads up to the heavens, papa down to the narakas, and **both run out**, after
+  which the soul is born again. *"Having enjoyed the vast world of heaven, when their punya is spent they enter the
+  mortal world again"* (Bhagavad Gita 9.21). *"From the world of Brahma down, all worlds are places of return; one
+  who reaches Me is not born again"* (Gita 8.16).
+- **Vaikuntha is not earned with punya.** It is outside the system, reached by bhakti, knowledge or grace, and it is
+  the one destination with no return. There are three ways to go: **up, down, or out.**
+- **The journey after death:** Yama's messengers lead the soul down the southern road, across the **Vaitarani**
+  (easy for those who gave in charity), to Yama's court, where **Chitragupta** reads the record (Garuda Purana).
+- **The narakas purify and they end.** The Bhagavata Purana (5.26) names 28, each matched to a particular wrong.
+- **The gunas shape where a soul goes and the birth that follows:** *"those in sattva rise, those in rajas stay in the
+  middle, those in tamas go down"* (Gita 14.18).
+- **Two roads** (Gita 8.24–26; Chandogya Upanishad 5.10): the **Pitriyana** (smoke, night, the moon) leads back to
+  birth; the **Devayana** (fire, day, the sun) leads to Brahmaloka and, at the end of Brahma's life, to liberation
+  (krama-mukti).
+- **Only Bhurloka is karma-bhumi**, where new karma is made. Every other loka is bhoga-bhumi, where karma is only
+  spent. So the cycle can be broken only from a human birth.
+- **Stories that fit the mechanics:** Ajamila (Bhagavata 6.1–2: one cry of "Narayana" at death and Vishnu's messengers
+  stop Yama's: grace outweighs the record), Nachiketa at Yama's door (Katha Upanishad), and Yudhishthira's glimpse of
+  naraka for his single half-truth (Mahabharata, Svargarohana Parva).
+- **Atala to Patala are not hells:** the Bhagavata (5.24) calls them *bila-svarga*, underground paradises. The game
+  already treats them that way; keep it.
+
+### 8. Janma: one lifetime as a game (the main item)
+**Why:** it brings the whole loka system to life. Bhurloka becomes where karma is made, the other lokas where it is
+spent, and Vaikuntha the way out. It also gives the game a loop worth replaying.
+**What:**
+- A new mode (`#/janma`, reached from the title screen and Lila) in which the yatri **lives one human life** as about
+  a dozen short choices drawn from Puranic situations: a guest at the door, a chance to lie, a quarrel, a vow, a
+  pilgrimage, a parent in old age.
+- The six enemies from the walks appear as the temptations. Each choice moves three **guna** meters (sattva, rajas,
+  tamas) and the record of deeds.
+- **Death and judgement:** a short 3D walk down the southern road and across the Vaitarani (the ferry comes faster
+  for a life of giving), to Yama and **Chitragupta**, who reads the life back in a few lines.
+- **The verdict sends the soul into a world that already exists:**
+  - mostly sattva: Svarga, then the **Devayana** to the higher lokas
+  - mostly tamas: the one naraka matched to the worst deed (from Bhagavata 5.26), briefly and symbolically, then on
+  - in between: the **Pitriyana**, by way of the moon, straight back to Bhurloka
+- **Rebirth:** the next life starts with one or two *samskaras* carried over from the last (for example, a habit of
+  anger makes the next quarrel harder).
+- **The way out:** a life built on bhakti and knowledge ends in **Vaikuntha**, the one ending with no return. A
+  separate ending through the Devayana and Brahmaloka shows krama-mukti.
+- **Grace (Ajamila):** once in a life, remembering the Lord's name at death can stop Yama's messengers, whatever
+  the record says, so the mode never becomes pure arithmetic.
+- The main yatra and its punya are untouched. Janma has its own save and gives a little punya and a darshan card for
+  each ending reached.
+
+**Files:** new `js/game/janma.js` (the life, the gunas, the verdict), new `js/data/janma.js` (the choices and their
+sources), new `js/views/janmaView.js`, a short scene in `js/scene/lila.js` or a lightweight one of its own for the
+southern road and the court, `js/views/titleView.js` (entry), `js/i18n/` (new strings).
+**Effort:** about 1 to 2 weeks. Writing the choices and checking each against its source is half of it.
+
+### 9. Papa alongside punya
+**Why:** the record should hold both, as Chitragupta's book does, and the narakas need a purpose in the main game.
+**What:**
+- Being struck by an enemy on a walk adds a little **papa** instead of nothing. It never lowers punya or rank.
+- The Yatra page shows both columns, like Chitragupta's book.
+- Walking **Pitriloka and the narakas** clears papa. They purify rather than punish, which fits their current design
+  of earning nothing.
+- Janma uses the same papa, so the two modes speak the same language.
+
+**Files:** `js/game/yatra.js` (papa in the save, clearing it, the Yatra page), `js/scene/ripu.js` (being struck),
+`js/main.js` (the narakas).
+**Effort:** 1 to 2 days.
+
+### 10. Vaikuntha opens by bhakti, not punya
+**Why:** it teaches the main point of the research through the game itself.
+**What:** Vaikuntha's gate changes from "Satyaloka walked and the punya to reach it" to devotion: darshan of every
+form of Vishnu met on the walks, and all six enemies overcome. The locked page quotes Gita 8.16.
+**Files:** `js/game/yatra.js` (`gate()`), the locked view.
+**Effort:** half a day.
+
+### Considered and set aside
+- **"Kshine punye" in the main game:** staying in Svarga would use up punya until the yatri falls back to Bhurloka.
+  It teaches the idea well but takes progress from players, so it belongs only inside Janma.
+
+### Care in the telling
+- **Traditions differ.** In Advaita moksha is not a place; Shaiva traditions point to Kailasa; Vaishnava schools
+  differ on how grace works. Present Janma as "as told in the Bhagavata and Garuda Puranas", with sources on each
+  choice.
+- **The narakas stay purifying, not gory:** brief, symbolic, with the lesson clear. Many players are children.
+- **No castes or real social groups in the verdicts or rebirths.** Some texts describe rebirth that way; leave it out.
+
+---
+
 ## Order and rough total
 | Phase | Items | Effort |
 |---|---|---|
@@ -176,5 +267,6 @@ set on the ground.
 | 2 | Daily darshan and streak, devata cards | 3 to 4 days |
 | 3 | Hindi and Tamil, share cards | 4 to 5 days, plus translation |
 | 4 | Art consistency | 1 to 4 days |
+| 5 | Janma (one lifetime), papa, Vaikuntha by bhakti | 2 to 3 weeks |
 
-About three working weeks in all. Phase 1 is worth doing before anything else.
+Phases 1 to 4 are done. Phase 5 is next; items 9 and 10 are small and can ship before Janma.
