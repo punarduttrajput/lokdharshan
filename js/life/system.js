@@ -7,7 +7,7 @@ import { YEARS_PER_MINUTE } from './soul.js';
 import { dayNight } from './daynight.js';
 import { createAnimals } from './animals.js';
 
-export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight, onHarm, onTend, onSpare, fast = 1 }) {
+export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, fast = 1 }) {
   return (api) => {
     const { Y, container, stations, trail, ground, walkable } = api;
     const M = createMonsters({ ...api, onHit: hurt, onSlay: (m) => onSlay?.(m) });
@@ -45,18 +45,24 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
     pad.querySelector('.lp-dodge').addEventListener('pointerdown', (e) => { e.preventDefault(); dodge(); });
     container.appendChild(pad);
     // the creatures of the land, and the button to feed a cow when one is near
-    const A = createAnimals(api, { onSight, onHarm, onTend, onSpare, sfx: api.sfx });
+    const A = createAnimals(api, { onSight, onHarm, onTend, onSpare, onBite: (a) => bite(a), sfx: api.sfx });
     const feed = document.createElement('button'); feed.type = 'button'; feed.className = 'lp-feed'; feed.hidden = true; feed.innerHTML = 'Feed the cow <kbd>G</kbd>';
     feed.addEventListener('pointerdown', (e) => { e.preventDefault(); tend(); }); pad.prepend(feed);
     A.bindPrompt({ get on() { return !feed.hidden; }, set(on) { feed.hidden = !on; } });
     let t0 = 0;
 
-    function hurt(m, dmg) {
+    // prana lost: to a monster's blow (the default cause), a naga's venom, or hunger
+    function hurt(m, dmg, cause = { kind: 'slain', by: m?.K.name }, flash = true) {
       if (Y.dead) return;
-      L.prana = Math.max(0, L.prana - dmg); calmT = 0; onHurt?.(m, dmg);
-      container.animate([{ boxShadow: 'inset 0 0 120px rgba(255,40,20,.7)' }, { boxShadow: 'inset 0 0 0 rgba(255,40,20,0)' }], { duration: 600 });
-      if (L.prana <= 0) { Y.dead = true; Y.frozen = true; onDeath?.({ kind: 'slain', by: m.K.name }); }
+      L.prana = Math.max(0, L.prana - dmg); calmT = 0; if (flash) { onHurt?.(m, dmg); container.animate([{ boxShadow: 'inset 0 0 120px rgba(255,40,20,.7)' }, { boxShadow: 'inset 0 0 0 rgba(255,40,20,0)' }], { duration: 600 }); }
+      if (L.prana <= 0) { Y.dead = true; Y.frozen = true; onDeath?.(cause); }
     }
+    // a naga's bite: a blow, then venom that burns for a while (Parikshit died of Takshaka's bite, Bhagavata 12.6)
+    let venom = 0;
+    function bite(a) { if (Y.dead) return; venom = 7; onBitten?.(a); hurt(null, 18, { kind: 'snakebite' }); }
+    // hunger: it grows with the years; eat at home in the village or take prasad at a shrine. Starving, prana fails
+    L.hunger ??= 0; let hungerWarned = false;
+    const HUNGER_PER_YEAR = 14; // about seven years from fed to starving
 
     // ---- the hours: day, dusk, night, Brahma muhurta; bhutas roam the night and fade at dawn ----
     const DN = dayNight(api, { speed: Math.min(fast, 10) });
@@ -89,13 +95,21 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
         L.played += dt; L.age = (L.played / 60) * YEARS_PER_MINUTE * fast;
         const part = DN.update(L.played, t); M.setNight(DN.night());
         if (part) { if (part.id === 'night') nightfall(); else if (part.id === 'dawn') daybreak(); onHour?.(part); }
-        calmT += dt; if (calmT > 5 && !M.active().length) L.prana = Math.min(L.pranaMax, L.prana + dt * 2.5);
+        const years = (dt / 60) * YEARS_PER_MINUTE * fast;
+        L.hunger = Math.min(100, L.hunger + years * HUNGER_PER_YEAR);
+        if (L.hunger > 70 && !hungerWarned) { hungerWarned = true; onHungry?.(); } else if (L.hunger < 50) hungerWarned = false;
+        if (venom > 0) { venom -= dt; hurt(null, dt * 4, { kind: 'snakebite' }, false); }
+        if (L.hunger >= 100) hurt(null, dt * 1.6, { kind: 'starvation' }, false);
+        calmT += dt; if (calmT > 5 && !M.active().length && venom <= 0 && L.hunger < 100) L.prana = Math.min(L.pranaMax, L.prana + dt * 2.5);
         if (L.age >= L.span) { Y.dead = true; Y.frozen = true; onDeath?.({ kind: 'age' }); }
         if (t - hudT > 0.2) { hudT = t; onHUD?.({ near: M.active().length }); }
       },
       // a mission can wake monsters at a place: they come for the yatri from there
       raid(x, z, n = 2, tag) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; made.push(M.add('rakshasa', x + Math.sin(a) * 14, z + Math.cos(a) * 14, { tag })); } return made; },
       revive() { Y.dead = false; Y.frozen = false; },
+      // a meal: hunger gone, and some strength back
+      eat(n = 20) { L.hunger = 0; hungerWarned = false; L.prana = Math.min(L.pranaMax, L.prana + n); },
+      get venom() { return venom > 0; },
       dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); DN.dispose(); A.dispose(); },
     };
   };

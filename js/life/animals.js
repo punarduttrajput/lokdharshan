@@ -27,7 +27,7 @@ export const LORE = {
   tiger: 'The tiger is the mount of the Goddess, who rides it against the asuras.',
 };
 
-export function createAnimals({ scene, own, Y, ground, walkable, stations, trail }, { onSight, onHarm, onTend, onSpare, sfx } = {}) {
+export function createAnimals({ scene, own, Y, ground, walkable, stations, trail }, { onSight, onHarm, onTend, onSpare, onBite, sfx } = {}) {
   const list = [], loader = import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader());
   const SU = import('three/addons/utils/SkeletonUtils.js');
   const cache = {};
@@ -101,7 +101,9 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
       if (d > 4.2 || (dx * fx + dz * fz) / (d || 1) < 0.3) continue;
       // it runs, hurt; there is no blood in this game, only the deed
       a.state = 'flee'; a.t = 0; a.away = Math.atan2(dx, dz); a.hurt = true; play(a, a.K.run || a.K.walk, 0.15);
-      onHarm?.(a); return true;
+      onHarm?.(a);
+      if (a.K.naga && d < 3.2) { play(a, a.K.rear, 0.1); onBite?.(a); } // a naga struck strikes back
+      return true;
     }
     return false;
   }
@@ -119,6 +121,8 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
       if (K.naga) {
         if (dYat < 3.2 && a.state !== 'rear' && a.state !== 'go') { a.state = 'rear'; a.t = 0; play(a, K.rear, 0.2); sfx?.('hiss', 0.4); }
         if (a.state === 'rear') { a.heading = Math.atan2(Y.pos.x - a.pos.x, Y.pos.z - a.pos.y);
+          // pressed upon, it strikes (once in a while: it is warning, not hunting)
+          if (dYat < 2.2 && Y.speed > 0.3 && t - (a.bit || -99) > 4) { a.bit = t; play(a, K.rear, 0.05); onBite?.(a); }
           if (dYat > 4.5) { a.state = 'rest'; a.wait = 2; play(a, K.idle[0]); }
           else if (a.t > 3 && Y.speed < 0.2 && !a.spared && !a.hurt) { a.spared = true; a.state = 'go'; a.t = 0; a.away = a.heading + Math.PI; play(a, K.walk); onSpare?.(a); } }
       }

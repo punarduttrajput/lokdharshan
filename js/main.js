@@ -232,7 +232,7 @@ function render() {
   } });
   trackVisit(a, b);
   yatra.decorate(view);
-  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', janma: 'yatra', life: 'yatra', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
+  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', janma: 'yatra', life: 'life', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
   document.title = (a && b && a !== 'life' ? view.querySelector('h1')?.firstChild?.textContent.trim() : t(titleFor(a, b))) + ' — Lokdharshan';
   if (isHome) {
     ensureCosmos().then((c) => { if (!c) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
@@ -343,6 +343,7 @@ function runSearch() {
 function openSearch() { dlg.showModal(); input.value = ''; runSearch(); input.focus(); }
 document.getElementById('searchBtn').addEventListener('click', openSearch);
 addEventListener('keydown', (e) => {
+  if (document.getElementById('searchBtn').hidden) return; // the library search is off while the game is one story (GAME_PLAN.md 3.9)
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dlg.open ? dlg.close() : openSearch(); }
   else if (e.key === '/' && !dlg.open && !/input|textarea/i.test(document.activeElement.tagName)) { e.preventDefault(); openSearch(); }
 });

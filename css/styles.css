@@ -1207,6 +1207,15 @@ body > .title-card::before { background: radial-gradient(ellipse at center, rgba
 }
 
 /* ---- the story game: one life in Bhurloka (js/life) ---- */
+.search-btn[hidden] { display: none; } /* the library search is off while the game is one story */
+/* the first birth: darkness, a lamp is lit, its light fills everything */
+.janma-stage.jm-first { background: #000 !important; display: grid; place-items: center; align-content: center; gap: 22px; min-height: 70vh; transition: background 2.4s ease; }
+.jf-lamp { position: relative; width: 14px; height: 22px; opacity: 0; animation: jfIn 1.2s .3s ease-out forwards; }
+.jf-lamp i { position: absolute; inset: 0; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: radial-gradient(circle at 50% 70%, #fffbe8 0 20%, #ffd36a 40%, #ff8a1c 75%, transparent 76%); box-shadow: 0 0 30px 10px rgba(255,170,60,.45); animation: jfFlick .18s ease-in-out infinite alternate; }
+.jm-first.lit .jf-lamp i { box-shadow: 0 0 220px 160px rgba(255,190,90,.55); transition: box-shadow 2.6s ease-in; }
+.jf-line { color: rgba(255,240,210,.85); font-family: var(--serif, serif); font-size: 20px; opacity: 0; animation: jfIn 1.4s 1s ease-out forwards; }
+@keyframes jfIn { to { opacity: 1; } }
+@keyframes jfFlick { from { transform: scaleY(1) translateY(0); } to { transform: scaleY(1.08) translateY(-1px); } }
 .life-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; font-size: 14px; pointer-events: auto; }
 .lh-prana { display: flex; align-items: center; gap: 8px; }
 .lh-prana > span { color: var(--gold-hi); letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
@@ -1214,6 +1223,13 @@ body > .title-card::before { background: radial-gradient(ellipse at center, rgba
 .lh-prana b { display: block; height: 100%; background: linear-gradient(90deg, #5fd38a, #c9f07a); transition: width .25s; }
 .lh-prana.low b, .lh-prana i.low b { background: linear-gradient(90deg, #e2483a, #f0a04a); }
 .lh-age, .lh-karma, .lh-hour { color: rgba(255,255,255,.85); }
+.lh-prana i.venom b { background: linear-gradient(90deg, #6fbf3a, #b2e04a); animation: lhVenom .8s ease-in-out infinite alternate; }
+@keyframes lhVenom { to { filter: brightness(.6); } }
+.lh-hunger { display: inline-flex; align-items: center; gap: 6px; }
+.lh-hunger > span { color: rgba(255,255,255,.7); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.lh-hunger i { display: block; width: 56px; height: 6px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; position: relative; }
+.lh-hunger i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--h, 0%); background: #e0a24a; transition: width .3s; }
+.lh-hunger.low i::after { background: #e2483a; }
 .lh-hour { display: inline-flex; align-items: center; gap: 6px; }
 /* a small sun that becomes the moon as night deepens (--n: 0 day, 1 night) */
 .lh-sun { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, #ffc65a calc((1 - var(--n)) * 100%), #cfd8ff); box-shadow: 0 0 calc(4px + (1 - var(--n)) * 6px) color-mix(in srgb, #ff9a3a calc((1 - var(--n)) * 100%), #8fa6ff); }

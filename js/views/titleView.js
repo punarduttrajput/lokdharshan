@@ -1,5 +1,4 @@
-import { summary, today, streak } from '../game/yatra.js';
-import { emblem } from '../art/emblems.js';
+import { soul as soulState, reset as resetSoul } from '../life/soul.js';
 import { esc } from './pages.js';
 import { t, lang, langName, nextLang, setLang } from '../i18n/index.js';
 
@@ -29,56 +28,46 @@ const egg = `<svg viewBox="0 0 120 150" aria-hidden="true"><defs>
   <path d="M60 8C34 8 18 44 18 76s19 64 42 64 42-32 42-64S86 8 60 8z" fill="none" stroke="url(#tEgg)" stroke-width="4"/>
 </svg>`;
 
+// The landing page is the janma (GAME_PLAN.md 3.1): the soul's state, and the one thing to do next — be born,
+// return to the life being lived, or go with Yama's messengers. The library, the worlds and the games are no longer
+// menus here; their content returns inside the story.
+const ENDS = { vaikuntha: 'Vaikuntha', brahmaloka: 'Satyaloka', svarga: 'Svarga', naraka: 'Naraka', bhur: 'Bhurloka', grace: 'Grace' };
 export function titleView() {
-  const Y = summary(), T = today(), S = streak();
+  const S = soulState(), L = S.life, last = S.last;
   const item = (href, label, sub, attrs = '') => `<li><a class="tm-item" href="${href}" ${attrs}><span class="tm-mark" aria-hidden="true"></span><span class="tm-label">${label}</span>${sub ? `<small>${sub}</small>` : ''}</a></li>`;
-  const go = Y.go;
-  const first = !Y.started ? item('#/explore/bhur', t('Begin yatra'), t('Start on the earth, at the foot of Meru'), 'data-primary')
-    : go ? item(`#/explore/${go.id}`, t('Continue yatra'), `${esc(go.name)} <span class="sa">${go.sa}</span> · ${go.k ? t('{k} of {n} places found', go) : t('not yet walked')}`, 'data-primary')
-    : Y.shut ? item(`#/explore/${Y.shut.id}`, t('Continue yatra'), `${t('Next:')} ${esc(Y.shut.name)} <span class="sa">${Y.shut.sa}</span> · ${t('still closed')}`, 'data-primary')
-    : item('#/yatra', t('Your yatra'), t('Every world walked: see all you have gathered'), 'data-primary');
-  const toNext = Y.next ? t('{n} to {name}', { n: Y.toNext, name: Y.next.name }) : '';
+  const first = L && !L.cause ? item('#/life/live', t('Return to your life'), `${t('Life')} ${L.n} · ${esc(L.place)} · ${Math.floor(L.age)} ${t('years')}`, 'data-primary')
+    : L ? item('#/life/court', t('Go with Yama’s messengers'), `${t('Life')} ${L.n} ${t('has ended')}`, 'data-primary')
+    : last ? item('#/life', t('Be born again'), `${t('After life')} ${last.n} · ${esc(ENDS[last.end] || '')}`, 'data-primary')
+    : item('#/life?first', t('Be born'), t('Begin as a soul, born into Bhurloka'), 'data-primary');
+  const ends = Object.keys(S.endings || {}).length;
+  const status = L && !L.cause ? [`${t('Life')} ${L.n}`, esc(L.place)] : L ? [`${t('Life')} ${L.n}`, t('Your life has ended')] : last ? [`${t('After life')} ${last.n}`, `${esc(ENDS[last.end] || '')}`] : [t('A soul'), t('not yet born')];
   return `<section class="title-screen" aria-label="Lokdharshan">
     <div class="ts-vignette" aria-hidden="true"></div>
     <header class="ts-hud">
-      <div class="ts-rank" style="--c:${Y.rank.colors[0]}">
+      <div class="ts-rank" style="--c:#F2B544">
         <span class="ts-orb" aria-hidden="true"></span>
-        <div><small>${t(Y.started ? 'You dwell in' : 'Your yatra begins in')}</small><b>${esc(Y.rank.name)} <span class="sa">${Y.rank.sa}</span></b>
-          <div class="ts-punya"><span class="ts-bar" role="progressbar" aria-valuenow="${Y.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${Y.next ? esc(t('Toward {name}', { name: Y.next.name })) : t('Summit reached')}"><i style="width:${Y.pct}%"></i></span><span><b>${Y.punya}</b> ${t('punya')}${Y.next ? ` · ${esc(toNext)}` : ''}</span></div></div>
+        <div><small>${status[0]}</small><b>${status[1]}</b>
+          ${L && !L.cause ? `<div class="ts-punya"><span class="ts-bar" role="progressbar" aria-valuenow="${Math.round((L.prana / L.pranaMax) * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Prana')}"><i style="width:${(L.prana / L.pranaMax) * 100}%"></i></span><span><b>${L.punya}</b> ${t('punya')} · <b>${L.papa}</b> ${t('papa')}</span></div>` : ''}</div>
       </div>
       <div class="ts-right"><dl class="ts-stats">
-        <div><dt>${t('Worlds')}</dt><dd>${Y.worlds}<small>/${Y.worldsTotal}</small></dd></div>
-        <div><dt>${t('Darshans')}</dt><dd>${Y.met}<small>/${Y.metTotal}</small></dd></div>
-        <div><dt>${t('Enemies')}</dt><dd>${Y.enemies}<small>/${Y.enemiesTotal}</small></dd></div>
-        ${S > 0 ? `<div class="ts-streak" title="${t('Days in a row with punya gathered')}"><dt>${t('Streak')}</dt><dd><span class="ts-flame" aria-hidden="true"></span>${S}<small> ${t(S === 1 ? 'day' : 'days')}</small></dd></div>` : ''}
-      </dl>
-      <a class="ts-today ${T.done ? 'done' : ''}" href="#/devata/${T.id}" style="--c:${T.devata.glow || '#F2B544'}">
-        <span class="ts-today-em" aria-hidden="true">${emblem(T.devata.emblem)}</span>
-        <span><small>${t('Today')} · ${esc(t(T.whyKey, T.whyVars))}</small><b>${t(T.done ? 'Darshan done:' : 'Darshan of')} ${esc(T.devata.name)} <span class="sa">${T.devata.sa}</span></b></span>
-        <span class="ts-today-p">${T.done ? '✓' : '+10'}</span>
-      </a></div>
+        <div><dt>${t('Lives')}</dt><dd>${S.lives}</dd></div>
+        <div><dt>${t('Endings')}</dt><dd>${ends}<small>/6</small></dd></div>
+      </dl></div>
     </header>
     <div class="ts-main">
       <div class="ts-title">
         <div class="ts-egg">${egg}</div>
-        <p class="ts-kicker">${t('A pilgrimage through the Puranic cosmos')}</p>
+        <p class="ts-kicker">${t('One soul, born again and again in the Puranic cosmos')}</p>
         <h1>Lokdharshan</h1>
         <div class="ts-dev" lang="sa">लोकदर्शन</div>
       </div>
       <nav class="ts-menu" aria-label="${t('Main menu')}"><ul>
         ${first}
-        ${item('#/worlds', t('Choose a world'), t('Nineteen worlds: walk the open ones, unlock the rest'))}
-        ${item('#/?explore', t('Explore the Brahmanda'), t('The cosmic egg in 3D, to turn and fly through'), 'data-explore')}
-        ${item('#/prashna', t('Prashna'), t('Questions and orderings, for punya'))}
-        ${item('#/cards', t('Darshan cards'), t('Your collection: {met} of {total} devatas met', { met: Y.met, total: Y.metTotal }))}
-        ${item('#/lila', t('Lila'), t('Three short journeys: Meru, Dhruva, the egg'))}
-        ${item('#/janma', t('Janma'), t('Live one life: Yama’s verdict, and where it leads'))}
-        ${item('#/lokas', t('Library'), t('Every loka, graha and devata to read'))}
+        ${S.lives || L ? item('#/', t('Begin again as a new soul'), t('Forget every life so far, and start from the first birth'), 'data-newsoul') : ''}
       </ul></nav>
       <div class="ts-settings" role="group" aria-label="${t('Settings')}">
         <button data-ts="pilgrim" aria-label="${t('Walk as')}">${t('Pilgrim')} <b>${shown('pilgrim')}</b></button>
         <button data-ts="sound" aria-label="${t('Sound')}">${t('Sound')} <b>${shown('sound')}</b></button>
-        <button data-ts="narrate" aria-label="${t('Narration of each place')}">${t('Narration')} <b>${shown('narrate')}</b></button>
         <button data-ts="gfx" aria-label="${t('Graphics quality: Auto, Low for older phones, or High')}" title="${t('Low: fewer trees, no shadows, for older phones')}">${t('Graphics')} <b>${shown('gfx')}</b></button>
         <button data-ts="lang" aria-label="Language · भाषा · மொழி" title="${lang() === 'en' ? 'हिन्दी, தமிழ்' : t('Draft translation: the place texts are still in English')}">${t('Language')} <b>${shown('lang')}</b></button>
       </div>
@@ -113,6 +102,8 @@ export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () =>
       return;
     }
     if (e.target.closest('[data-explore]')) { e.preventDefault(); onExplore(); }
+    // a new soul: every life, ending and boon is forgotten (asked first: it cannot be undone)
+    if (e.target.closest('[data-newsoul]')) { e.preventDefault(); if (confirm(t('Forget every life of this soul and begin again? This cannot be undone.'))) { resetSoul(); onLang(); } }
   });
   const onKey = (e) => {
     if (!root.isConnected) { removeEventListener('keydown', onKey); return; }

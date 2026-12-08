@@ -225,4 +225,11 @@ export default {
   '{n} inner enemies still wait along this path: walk it again to meet them': 'इस पथ पर अभी {n} आन्तरिक शत्रु प्रतीक्षा में हैं: उनसे मिलने के लिए फिर चलें', 'each': 'प्रत्येक',
   'Today’s devata': 'आज के देवता', 'circle Meru, find Dhruva, rebuild the Brahmanda': 'मेरु की परिक्रमा, ध्रुव की खोज, ब्रह्माण्ड का पुनर्निर्माण', 'answer questions on the worlds': 'लोकों पर प्रश्नों के उत्तर दें', 'All worlds': 'सभी लोक',
   'Every world of the Brahmanda has been walked. Return for each day’s devata, and for the enemies still waiting on the paths.': 'ब्रह्माण्ड के हर लोक की यात्रा हो चुकी है। प्रतिदिन के देवता के लिए, और पथों पर प्रतीक्षारत शत्रुओं के लिए लौटें।',
+  // the landing page as janma (the story game)
+  'Your life': 'आपका जीवन', 'Return to your life': 'अपने जीवन में लौटें', 'Life': 'जीवन', 'years': 'वर्ष', 'Go with Yama’s messengers': 'यमदूतों के साथ जाएँ', 'has ended': 'समाप्त हो गया',
+  'Be born again': 'फिर जन्म लें', 'After life': 'जीवन के बाद', 'Be born': 'जन्म लें', 'Begin as a soul, born into Bhurloka': 'एक आत्मा के रूप में आरम्भ करें, भूर्लोक में जन्म लेकर',
+  'Your life has ended': 'आपका जीवन समाप्त हो गया', 'A soul': 'एक आत्मा', 'not yet born': 'अभी जन्मी नहीं', 'Prana': 'प्राण', 'Lives': 'जीवन', 'Endings': 'गतियाँ',
+  'One soul, born again and again in the Puranic cosmos': 'एक आत्मा, पौराणिक ब्रह्माण्ड में बार-बार जन्म लेती हुई',
+  'Begin again as a new soul': 'नई आत्मा के रूप में फिर आरम्भ करें', 'Forget every life so far, and start from the first birth': 'अब तक के सभी जीवन भूलकर पहले जन्म से आरम्भ करें',
+  'Forget every life of this soul and begin again? This cannot be undone.': 'इस आत्मा के सभी जीवन भूलकर फिर आरम्भ करें? यह वापस नहीं होगा।',
 };

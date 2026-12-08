@@ -3,7 +3,16 @@
 **Status:** approved with the recommended answers (section 7): Supabase with guest play first; monsters dissolve into
 light; the library becomes the in-game codex; the eight siddhis with garima; free CC0 models first; the current game
 stays playable until Phase A is ready. While Phase A is built, the new life runs at `#/life`; when it is ready it
-becomes the landing page and the old menus go. Phase A is in progress.
+becomes the landing page and the old menus go.
+
+**Phase A is done** (code in `js/life/`). The landing page is the janma over the Brahmanda, with a first-birth scene;
+a life in Bhurloka has prana, hunger, age and the four stages, day and night, six missions, life events from the
+Puranas, eight kinds of creature, rakshasas and bhutas, strike and dodge, and four deaths (a monster's blow, a naga's
+bite, hunger, old age); Yama's court reads the real ledger; Svarga boons, naraka purification and rebirth with
+samskaras follow. The header shows only *Your life* and *About*; the library, worlds, Lila, Prashna, cards and the
+Janma questionnaire are off the menus (their pages still open by address, for the codex). Not in Phase A, as
+planned for later: the new places (ghat, forest ashram, cremation ground) beyond today's Bhurloka stations, the block
+move, the preta scene, and Hindi and Tamil for the text inside a life (the landing page is translated).
 
 ## 1. The idea in one paragraph
 

@@ -227,4 +227,11 @@ export default {
   '{n} inner enemies still wait along this path: walk it again to meet them': 'இந்தப் பாதையில் இன்னும் {n} உள் எதிரிகள் காத்திருக்கின்றனர்: அவர்களைச் சந்திக்க மீண்டும் நடங்கள்', 'each': 'ஒவ்வொன்றுக்கும்',
   'Today’s devata': 'இன்றைய தேவதை', 'circle Meru, find Dhruva, rebuild the Brahmanda': 'மேருவைச் சுற்றுங்கள், துருவனைக் கண்டறியுங்கள், பிரம்மாண்டத்தை மீண்டும் அமையுங்கள்', 'answer questions on the worlds': 'உலகங்கள் பற்றிய கேள்விகளுக்கு விடையளியுங்கள்', 'All worlds': 'எல்லா உலகங்களும்',
   'Every world of the Brahmanda has been walked. Return for each day’s devata, and for the enemies still waiting on the paths.': 'பிரம்மாண்டத்தின் எல்லா உலகங்களிலும் நடந்தாயிற்று. ஒவ்வொரு நாளின் தேவதைக்காகவும், பாதைகளில் காத்திருக்கும் எதிரிகளுக்காகவும் திரும்பி வாருங்கள்.',
+  // the landing page as janma (the story game)
+  'Your life': 'உங்கள் வாழ்க்கை', 'Return to your life': 'உங்கள் வாழ்க்கைக்குத் திரும்புங்கள்', 'Life': 'வாழ்க்கை', 'years': 'ஆண்டுகள்', 'Go with Yama’s messengers': 'யமதூதர்களுடன் செல்லுங்கள்', 'has ended': 'முடிந்தது',
+  'Be born again': 'மீண்டும் பிறவுங்கள்', 'After life': 'வாழ்க்கைக்குப் பின்', 'Be born': 'பிறவுங்கள்', 'Begin as a soul, born into Bhurloka': 'ஓர் ஆன்மாவாகத் தொடங்குங்கள், பூலோகத்தில் பிறந்து',
+  'Your life has ended': 'உங்கள் வாழ்க்கை முடிந்தது', 'A soul': 'ஓர் ஆன்மா', 'not yet born': 'இன்னும் பிறக்கவில்லை', 'Prana': 'பிராணன்', 'Lives': 'பிறவிகள்', 'Endings': 'கதிகள்',
+  'One soul, born again and again in the Puranic cosmos': 'ஓர் ஆன்மா, புராணப் பிரபஞ்சத்தில் மீண்டும் மீண்டும் பிறக்கிறது',
+  'Begin again as a new soul': 'புதிய ஆன்மாவாக மீண்டும் தொடங்குங்கள்', 'Forget every life so far, and start from the first birth': 'இதுவரையான எல்லாப் பிறவிகளையும் மறந்து முதல் பிறப்பிலிருந்து தொடங்குங்கள்',
+  'Forget every life of this soul and begin again? This cannot be undone.': 'இந்த ஆன்மாவின் எல்லாப் பிறவிகளையும் மறந்து மீண்டும் தொடங்கவா? இதைத் திரும்பப் பெற முடியாது.',
 };

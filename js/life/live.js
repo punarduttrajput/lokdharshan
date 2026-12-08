@@ -45,7 +45,7 @@ export function lifeView(b) {
       <div class="world-head"><a class="world-back" href="#/life">‹ Pause your life</a>
         <p class="kicker" id="lifeKicker"></p><h1>Bhurloka <span class="sa">भूर्लोक</span></h1>
         <div class="life-hud"><div class="lh-prana" title="Prana"><span>Prana</span><i><b id="lifePrana"></b></i></div>
-          <span class="lh-age" id="lifeAge"></span><span class="lh-hour" id="lifeHour"></span><span class="lh-karma" id="lifeKarma"></span>
+          <span class="lh-hunger" id="lifeHunger" aria-label="Hunger"><span>Hunger</span><i></i></span><span class="lh-age" id="lifeAge"></span><span class="lh-hour" id="lifeHour"></span><span class="lh-karma" id="lifeKarma"></span>
           <button class="world-narrate" data-lmissions>Missions</button></div></div>
       <section class="world-card" id="worldCard" aria-label="About this place"></section>
       <section class="world-strip" id="worldStrip" aria-live="polite"></section>
@@ -64,6 +64,20 @@ export function mountLife(root, b, q) {
   if (b === 'court') return court(stage);
   return landing(stage);
 }
+
+// ---- how a life ended, in words: for the death, the court and the next birth ----
+export function howDied(c) {
+  if (!c) return '';
+  if (c.kind === 'age') return 'in old age';
+  if (c.kind === 'snakebite') return 'of a naga’s bite';
+  if (c.kind === 'starvation') return 'of hunger';
+  return `${c.protecting ? 'defending others from' : 'at the hands of'} a ${String(c.by || 'monster').toLowerCase()}`;
+}
+const LAST_WORDS = {
+  age: 'Your years are complete.',
+  snakebite: 'The naga’s venom reaches the heart.',
+  starvation: 'There has been no food for too long. The body can go no further.',
+};
 
 // ---- small helpers for the full-page scenes ----
 function show(stage, html, bg, cls = '') {
@@ -91,17 +105,25 @@ function landing(stage) {
   }
   const last = S.last, E = last && ENDINGS[last.end];
   const intro = last ? `<p class="kicker">After life ${last.n} · ${esc(E?.title || '')}</p><div class="sa">पुनर्जन्म</div><h1>${E && !E.returns ? 'The cycle is ended' : 'Born again'}</h1>
-      <p class="jm-text">${E && !E.returns ? 'Your last life ended beyond return. The soul may take up the play again from the beginning, if it wishes.' : `Your last life ended ${last.cause?.kind === 'age' ? 'in old age' : `${last.cause?.protecting ? 'defending others from' : 'at the hands of'} a ${esc((last.cause?.by || 'monster').toLowerCase())}`}, at ${last.age}, with ${last.punya} punya and ${last.papa} papa.`}</p>
+      <p class="jm-text">${E && !E.returns ? 'Your last life ended beyond return. The soul may take up the play again from the beginning, if it wishes.' : `In your last life you died ${esc(howDied(last.cause))}, at ${last.age}, with ${last.punya} punya and ${last.papa} papa.`}</p>
       ${S.samskara ? `<p class="jm-samskara">You carry: ${esc(S.samskara.why)}.</p>` : ''}${S.boons.length ? `<p class="jm-samskara">Boons from Svarga: ${S.boons.map((x) => BOONS.find((b) => b.id === x)?.name).join(', ')}.</p>` : ''}`
     : `<p class="kicker">Lokdharshan</p><div class="sa">जन्म</div><h1>You are a soul, about to be born</h1>
-      <p class="jm-text">You will be born into Bhurloka, the world of action, the only world where karma is made. Live as you choose. Every act is written in Chitragupta’s book. When this life ends, by a rakshasa’s blow or by old age, Yama will read it, and you will go where your deeds lead: up to Svarga, down to a naraka, or back to the earth. Two ways lead out of the cycle for good.</p>`;
+      <p class="jm-text">You will be born into Bhurloka, the world of action, the only world where karma is made. Live as you choose. Every act is written in Chitragupta’s book. When this life ends, by a rakshasa’s blow, a naga’s bite, hunger or old age, Yama will read it, and you will go where your deeds lead: up to Svarga, down to a naraka, or back to the earth. Two ways lead out of the cycle for good.</p>`;
   show(stage, `<div class="jm-card">${intro}<div class="row"><button class="btn gold" data-lborn>${last ? 'Be born again' : 'Be born'}</button>${S.lives ? `<span class="muted">${S.lives} ${S.lives === 1 ? 'life' : 'lives'} lived</span>` : ''}</div></div>`, sky('bhur'));
   stage.querySelector('[data-lborn]').addEventListener('click', () => {
-    const N = soul.birth();
+    const firstEver = !S.lives && !S.last, N = soul.birth();
+    // the very first birth: darkness, then a lamp, then light (GAME_PLAN 3.1)
+    if (firstEver && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      stage.className = 'janma-stage jm-first'; stage.innerHTML = '<div class="jf-lamp" aria-hidden="true"><i></i></div><p class="jf-line">In the dark, a lamp is lit.</p>';
+      open?.timers.push(setTimeout(() => stage.classList.add('lit'), 1400), setTimeout(() => born(N), 4200));
+    } else born(N);
+  });
+  function born(N) {
+    if (!stage.isConnected) return;
     show(stage, `<div class="jm-card"><p class="kicker">Life ${N.n} · janma</p><div class="sa">जन्म</div><h1>${esc(N.place)}</h1><p class="jm-text">${esc(N.line)}</p>
       <p class="muted">Your life will last about ${N.span} years, if nothing ends it sooner. A year passes in less than a minute.</p>
       <div class="row"><a class="btn gold" href="#/life/live">Open your eyes</a></div></div>`, sky('bhur'));
-  });
+  }
 }
 
 // ======================================================================================================
@@ -121,6 +143,8 @@ function live(q) {
     $('lifeAge').innerHTML = `<span class="sa">${st.sa}</span> ${st.name} · ${Math.floor(L.age)} yrs`;
     const h = sys?.hours.part; if (h) { $('lifeHour').innerHTML = `<i class="lh-sun" style="--n:${sys.hours.night().toFixed(2)}"></i>${h.name}`; $('lifeHour').title = h.sa; }
     $('lifeKarma').innerHTML = `<b>${L.punya}</b> punya · <b class="pp">${L.papa}</b> papa`;
+    const hg = $('lifeHunger'); hg.style.setProperty('--h', `${L.hunger || 0}%`); hg.classList.toggle('low', (L.hunger || 0) > 70); hg.title = `Hunger ${Math.round(L.hunger || 0)}%`;
+    $('lifePrana').parentElement.classList.toggle('venom', !!sys?.venom);
   }
   const saveSoon = (() => { let k = 0; return () => { if (++k % 25 === 0) soul.save(); }; })();
 
@@ -139,7 +163,7 @@ function live(q) {
       <div class="jm-opts">${S.options.map((o, k) => `<button class="jm-opt" data-lo="${k}">${esc(o.text)}${o.ripu && o.ripu === soul.soul().samskara?.ripu ? '<small class="jm-pull">An old habit pulls this way</small>' : ''}</button>`).join('')}</div><p class="jm-src">${esc(S.source)}</p></div>`;
     ev.hidden = false; ev.querySelector('.jm-opt').focus({ preventScroll: true });
     ev.onclick = (e) => { const b = e.target.closest('[data-lo]'); if (!b) return; const o = S.options[+b.dataset.lo];
-      const r = soul.record('choice', { id: S.id, option: o }); if (S.id === 'guest' && o.tags?.includes('dana')) L.prana = Math.max(10, L.prana - 20); // you gave your own food
+      const r = soul.record('choice', { id: S.id, option: o }); if (S.id === 'guest' && o.tags?.includes('dana')) L.hunger = Math.min(95, (L.hunger || 0) + 40); // you gave your own food
       ev.innerHTML = `<div class="le-card"><p class="jm-text">${esc(o.note)}.</p><p class="le-res">${r.punya ? `+${r.punya} punya` : ''}${r.punya && r.papa ? ' · ' : ''}${r.papa ? `+${r.papa} papa` : ''}</p><div class="row"><button class="btn gold" data-lgo-on>Go on</button></div></div>`;
       ev.querySelector('[data-lgo-on]').onclick = () => { ev.hidden = true; setFrozen(false); hud(); };
       ev.querySelector('[data-lgo-on]').focus({ preventScroll: true });
@@ -157,7 +181,7 @@ function live(q) {
   // ---- arriving at a place ----
   function onStation(i) {
     at = i; const s = W.stations[i];
-    strip.innerHTML = stationStrip('bhur', i).replace('<button class="btn gold" data-wread>', `${s.kind === 'devata' && L.punya >= 10 ? '<button class="btn" data-loffer>Offer punya</button>' : ''}<button class="btn gold" data-lread>`).replace('data-wclose', 'data-lclose');
+    strip.innerHTML = stationStrip('bhur', i).replace('<button class="btn gold" data-wread>', `${s.kind === 'devata' && L.punya >= 10 ? '<button class="btn" data-loffer>Offer punya</button>' : ''}${s.id === 'dwellers' ? '<button class="btn" data-leat>Eat at home</button>' : s.kind === 'devata' ? '<button class="btn" data-leat>Take prasad</button>' : ''}<button class="btn gold" data-lread>`).replace('data-wclose', 'data-lclose');
     strip.classList.add('show');
     if (s.kind === 'devata') {
       clearTimeout(darshanT);
@@ -181,7 +205,7 @@ function live(q) {
   function death(cause) {
     if (raid.some((m) => m.state !== 'gone' && m.state !== 'dying')) cause.protecting = true;
     soul.die(cause); strip.classList.remove('show'); card.classList.remove('show');
-    const why = cause.kind === 'age' ? 'Your years are complete.' : `The ${cause.by}’s blow is the last. ${cause.protecting ? 'You fall defending the village.' : 'Your prana leaves the body.'}`;
+    const why = LAST_WORDS[cause.kind] || `The ${cause.by}’s blow is the last. ${cause.protecting ? 'You fall defending the village.' : 'Your prana leaves the body.'}`;
     ev.innerHTML = `<div class="le-card le-death"><p class="kicker">The end of life ${L.n}, at ${Math.floor(L.age)}</p><h2>${esc(why)}</h2><p class="jm-text">${esc(LAST.text)}</p>
       <div class="jm-opts">${LAST.options.map((o, k) => `<button class="jm-opt" data-ll="${k}">${esc(o.text)}</button>`).join('')}</div><p class="jm-src">${esc(LAST.source)}</p></div>`;
     ev.hidden = false; document.body.classList.add('life-dying');
@@ -209,6 +233,8 @@ function live(q) {
         onSight: (a) => { if (seen(L, 'a:' + a.kind)) return; L.seen['a:' + a.kind] = 1; toast(`${a.K.name} · ${a.K.sa}`, LORE[a.kind]); },
         onTend: (a) => { soul.record('tend', { what: a.K.name.toLowerCase() }); toast('You feed the cow', '+3 punya · seva'); hud(); },
         onHarm: (a) => { if (a.harmed) return; a.harmed = true; soul.record('harm', { what: a.K.name.toLowerCase() }); toast(`You struck a ${a.K.name.toLowerCase()}`, '+4 papa · it did you no harm'); hud(); },
+        onBitten: () => { toast('A naga bites you!', 'Venom burns: get away, and let it be'); hud(); },
+        onHungry: () => toast('You are hungry', 'Eat at home in the village, or take prasad at a shrine'),
         onSpare: (a) => { soul.record('spare', { what: 'naga' }); toast('The naga goes its way', '+2 punya · you stood still'); hud(); },
         // the turning of the hours (the first call only says where the life begins, and is not announced)
         onHour: (p) => { if (!hours++) return; const H = HOUR_TOAST[p.id]; if (H) toast(H[0], H[1]); hud(); },
@@ -227,6 +253,7 @@ function live(q) {
     else if (t.closest('[data-lx]')) card.classList.remove('show');
     else if (t.closest('[data-lread]') && at >= 0) { card.innerHTML = '<button class="world-card-x" data-lx aria-label="Close">×</button>' + stationCard('bhur', at); card.classList.add('show'); card.scrollTop = 0; }
     else if (t.closest('[data-lclose]')) strip.classList.remove('show');
+    else if (t.closest('[data-leat]') && at >= 0) { if ((L.hunger || 0) < 15) toast('You are not hungry'); else { sys?.eat(W.stations[at].kind === 'devata' ? 12 : 25); toast(W.stations[at].kind === 'devata' ? 'You take prasad' : 'You eat at home', 'Hunger eased · prana returns'); hud(); } }
     else if (t.closest('[data-loffer]') && at >= 0) { const n = L.punya; soul.record('offer', { amount: n, where: W.stations[at].title }); toast('You offer the fruit of your deeds', `${n} punya given up · bhakti grows`); t.closest('[data-loffer]').remove(); hud(); }
     else if (t.closest('[data-lgo]')) { const i = W.stations.findIndex((s) => s.id === t.closest('[data-lgo]').dataset.lgo); card.classList.remove('show'); if (i >= 0) w?.go(i); }
   };
@@ -255,7 +282,7 @@ function court(stage) {
   } else if (L.cause.protecting) {
     list.push({ art: 'indra', bg: 'svar', kicker: 'Slain protecting others', title: 'Indra’s chariot comes', text: '“Slain, you will attain heaven” (Gita 2.37). One who falls defending the helpless is carried to Svarga, and the southern road is not walked.' });
   } else {
-    list.push({ art: 'yama', bg: 'pitriloka', kicker: 'The southern road', title: 'Yama’s messengers lead you south', text: `You leave the body ${L.cause.kind === 'age' ? 'in old age' : `where the ${L.cause.by} struck you down`}, and walk the long road to Samyamani, Yama’s city.` });
+    list.push({ art: 'yama', bg: 'pitriloka', kicker: 'The southern road', title: 'Yama’s messengers lead you south', text: `You die ${howDied(L.cause)}, and walk the long road to Samyamani, Yama’s city.` });
     list.push({ art: null, bg: 'pitriloka', kicker: 'The border of Yama’s realm', title: 'The river Vaitarani', text: dana >= 2 ? 'A boat is waiting. The gifts you gave in life carry you across.' : dana ? 'A small raft comes, for the little you gave. The crossing is slow, but safe.' : 'No boat comes. You wade the dark river slowly, for you gave nothing away.' });
     list.push({ art: 'chitragupta', bg: 'pitriloka', kicker: 'Keeper of the record', title: 'Chitragupta reads your life', record: true });
     list.push({ art: 'yama', bg: 'pitriloka', kicker: 'Lord of dharma', title: 'Yama’s verdict', text: { svarga: '“Your punya is great. Go and enjoy its fruit in heaven, until it is spent.”', naraka: '“Your deeds lead downward. Go where they lead, and be purified.”', bhur: '“You lived by action and desire. Return to the world of action, and act again.”' }[end] });
