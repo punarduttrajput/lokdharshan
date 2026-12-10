@@ -31,9 +31,13 @@ async function client() {
 const fail = (e) => { error = navigator.onLine === false ? 'Offline' : (e?.message || String(e)); emit(); };
 
 // at start-up: sign in from a returning link or a kept session, then sync; and keep syncing after saves
+// settled once the kept session (if any) is loaded, so a page opened straight onto the court knows who is playing
+let readyP = Promise.resolve();
 export async function init() {
   if (!enabled) return;
-  try { await client(); emit(); if (session) await attach(); } catch (e) { fail(e); }
+  readyP = withTimeout((async () => { await client(); emit(); })(), 6000).catch(fail);
+  await readyP;
+  try { if (session) await attach(); } catch (e) { fail(e); }
   soul.onSave(() => { clearTimeout(timer); timer = setTimeout(() => sync().catch(fail), 30000); });
   addEventListener('online', () => sync().catch(fail));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sync().catch(fail); });
@@ -42,6 +46,12 @@ export async function init() {
 export async function signIn(email) {
   const c = await client();
   const { error: e } = await c.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (e) throw e;
+}
+// the code in the same email: for when the link is opened on another device or browser
+export async function verifyCode(email, token) {
+  const c = await client();
+  const { error: e } = await c.auth.verifyOtp({ email, token, type: 'email' });
   if (e) throw e;
 }
 export async function signOut() { const c = await client(); await sync().catch(() => {}); await c.auth.signOut(); session = null; emit(); }
@@ -117,13 +127,17 @@ async function call(name, body, ms) {
 }
 // the verdict of the life that has just ended: its events must all be there first
 export async function judge(L) {
-  if (!enabled || !session || !L?.id) return null;
+  if (!enabled || !L?.id) return null;
+  await readyP;
+  if (!session) return null;
   if (busy) await busy; // a sync begun earlier may not hold the last acts
   if (!(await withTimeout(sync(true), 8000).catch(() => false))) return null;
   return call('judge', { life_id: L.id }, 8000);
 }
 // the birth: asked for as the eyes open; the browser's own choice stands if the answer is slow
 export async function birth(L) {
-  if (!enabled || !session || !L?.id) return null;
+  if (!enabled || !L?.id) return null;
+  await readyP;
+  if (!session) return null;
   return call('birth', { life_id: L.id, n: L.n, boons: L.boons || [], fresh: !!L.fresh }, 5000);
 }

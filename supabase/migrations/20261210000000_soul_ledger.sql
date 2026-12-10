@@ -53,6 +53,7 @@ create table public.karma_events (
   created_at timestamptz not null default now(),
   unique (life_id, seq)
 );
+create index karma_events_soul on public.karma_events (soul_id);
 
 -- ---- row security: each player sees and writes only their own ----
 alter table public.souls enable row level security;
@@ -60,15 +61,15 @@ alter table public.lives enable row level security;
 alter table public.karma_events enable row level security;
 
 create policy "own soul" on public.souls for all to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy "read own lives" on public.lives for select to authenticated using (soul_id = auth.uid());
-create policy "begin own life" on public.lives for insert to authenticated with check (soul_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "read own lives" on public.lives for select to authenticated using (soul_id = (select auth.uid()));
+create policy "begin own life" on public.lives for insert to authenticated with check (soul_id = (select auth.uid()));
 -- once judged, a life is closed to the browser
 create policy "end own life" on public.lives for update to authenticated
-  using (soul_id = auth.uid() and judged_at is null) with check (soul_id = auth.uid());
-create policy "read own book" on public.karma_events for select to authenticated using (soul_id = auth.uid());
+  using (soul_id = (select auth.uid()) and judged_at is null) with check (soul_id = (select auth.uid()));
+create policy "read own book" on public.karma_events for select to authenticated using (soul_id = (select auth.uid()));
 create policy "write own book" on public.karma_events for insert to authenticated
-  with check (soul_id = auth.uid() and exists (select 1 from public.lives l where l.id = life_id and l.soul_id = auth.uid() and l.judged_at is null));
+  with check (soul_id = (select auth.uid()) and exists (select 1 from public.lives l where l.id = life_id and l.soul_id = (select auth.uid()) and l.judged_at is null));
 
 -- ---- column rights: the browser may not write a verdict, nor change or erase the book ----
 revoke all on public.souls, public.lives, public.karma_events from anon, authenticated;
@@ -79,3 +80,5 @@ grant insert (id, soul_id, n, born_at, place, lean, span, g0) on public.lives to
 grant update (cause, last_thought, ended_at) on public.lives to authenticated;
 grant insert (soul_id, life_id, seq, t, type, data) on public.karma_events to authenticated;
 -- (no update or delete on karma_events for anyone but the service role)
+-- the server functions write as the service role; newer projects no longer grant it new tables by default
+grant select, insert, update, delete on public.souls, public.lives, public.karma_events to service_role;

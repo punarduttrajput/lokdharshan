@@ -307,7 +307,7 @@ function live(q) {
 // the book kept there (cloud.js); offline, this browser reads its own copy by the same rules (judge.js).
 function court(stage) {
   const L = soul.life(); if (!L || !L.cause) { location.hash = '#/life'; return; }
-  if (!L.judged && cloud.status().uid) {
+  if (!L.judged && cloud.enabled) {
     show(stage, `<div class="jm-card"><p class="kicker">The court of Yama</p><div class="sa">चित्रगुप्त</div><h2>Chitragupta opens his book…</h2></div>`, sky('pitriloka'), 'after');
     cloud.judge(L).then((v) => { if (v?.end) soul.judged(v); if (stage.isConnected && soul.life() === L) courtOf(stage, L); });
     return;

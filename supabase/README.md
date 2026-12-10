@@ -30,16 +30,31 @@ Nothing waits on the network during play. Offline, the browser decides as before
    supabase login
    supabase link --project-ref <your-project-ref>
    supabase db push
-   supabase functions deploy judge
-   supabase functions deploy birth
+   supabase functions deploy judge --no-verify-jwt
+   supabase functions deploy birth --no-verify-jwt
    ```
+   (`--no-verify-jwt`: each function checks the caller's sign-in itself with `auth.getUser()`, and the gateway's
+   own JWT check can refuse tokens signed with Supabase's newer signing keys.)
    (`link` asks for the database password. If it complains that there is no `supabase/config.toml`, run
    `supabase init` first and keep the files already here.)
 3. In the dashboard, under **Authentication → URL Configuration**, set the Site URL to the game's address (for
    GitHub Pages, `https://<user>.github.io/lokdharshan/`) and add `http://localhost:5180/` to the redirect URLs for
-   testing. Email sign-in is on by default.
+   testing. Email sign-in is on by default. The sign-in link works only in the browser that asked for it.
+   Supabase's built-in email sends only a few emails an hour, and its templates can't be edited. With your own
+   SMTP (Authentication → Emails → Set up SMTP), you can add the code to the Magic Link template, for example
+   `<p>Or type this code: {{ .Token }}</p>`. A player who opens the email on another device can then type the
+   code into the game, which already has a box for it.
 4. Put the project URL and the anon public key (Project Settings → API) in `js/config.js`. Both are public by
    design: row security is what keeps each soul to its own player. Never put the service-role key in the site.
+
+## The live project
+
+The project `ngjdmsynsgthmlfbjgtx` was set up on 2026-12-10 through the Supabase MCP server, not the CLI:
+- The migration was applied as `soul_ledger`.
+- Both functions were deployed with JWT verification off. Each bundle carries the rule files under their repository
+  paths. `birth`'s copies of `karma.js` and `janma.js` were trimmed to what it reads.
+- After any change to `js/life/judge.js`, `js/life/karma.js` or `js/data/janma.js`, deploy both functions again
+  (the CLI commands above send the full files).
 
 ## Things to know
 

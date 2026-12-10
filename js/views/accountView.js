@@ -40,12 +40,25 @@ export function openAccount() {
     if (e.target.closest('[data-acct-sync]')) { await cloud.sync(true); draw(); }
     if (e.target.closest('[data-acct-out]')) { await cloud.signOut(); draw(t('Signed out. Your soul stays in this browser too.')); }
   };
+  // after the email is sent: the link, or the code from the same email typed here
+  const askCode = (email, msg = '') => {
+    d.innerHTML = `<h2>${t('Check your email')}</h2><p>${t('We sent a sign-in email to')} <b>${esc(email)}</b>. ${t('Open its link in this same browser.')} ${t('If the email shows a code, you can type it here instead.')}</p>
+      <form data-acct-code><label for="acctCode">${t('Code')}</label><input id="acctCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required>
+      <div class="row"><button class="btn gold" type="submit">${t('Sign in')}</button><button class="btn" type="button" data-acct-close>${t('Close')}</button></div></form>
+      ${msg ? `<p class="acct-msg" role="status">${esc(msg)}</p>` : ''}`;
+    d.querySelector('#acctCode').focus();
+    d.onsubmit = async (e) => {
+      e.preventDefault(); const btn = d.querySelector('[type=submit]'); btn.disabled = true;
+      try { await cloud.verifyCode(email, d.querySelector('#acctCode').value.trim()); draw(t('Signed in. Your soul is kept safe.')); }
+      catch (err) { askCode(email, `${t('That code did not work')}: ${err.message || err}`); }
+    };
+  };
   d.onsubmit = async (e) => {
     e.preventDefault(); const email = d.querySelector('#acctEmail').value.trim(); const btn = d.querySelector('[type=submit]'); btn.disabled = true;
-    try { await cloud.signIn(email); draw(`${t('A sign-in link is on its way to')} ${email}. ${t('Open it in this browser.')}`); }
-    catch (err) { btn.disabled = false; draw(`${t('Could not send the link')}: ${err.message || err}`); }
+    try { await cloud.signIn(email); askCode(email); }
+    catch (err) { btn.disabled = false; draw(`${t('Could not send the email')}: ${err.message || err}`); }
   };
-  const off = cloud.onChange(() => { if (d.open && !d.querySelector('input:focus')) draw(); });
+  const off = cloud.onChange(() => { if (d.open && !d.querySelector('input')) draw(); });
   d.addEventListener('close', off, { once: true });
   draw(); d.showModal();
 }
