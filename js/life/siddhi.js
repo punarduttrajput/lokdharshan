@@ -5,14 +5,9 @@
 // Used to protect, they cost only tejas. Used for show, they feed pride (11.15.33): papa, and Mada grows in you.
 import * as THREE from 'three';
 
-export const SIDDHIS = [
-  { id: 'laghima', name: 'Laghima', sa: 'लघिमा', key: '1', need: 15, cost: 25, dur: 8, text: 'Weightless: run swiftly, walk on water, and blows pass you by.' },
-  { id: 'garima', name: 'Garima', sa: 'गरिमा', key: '2', need: 35, cost: 30, dur: 5, text: 'Heavy as a mountain: no blow moves or hurts you, and the one who strikes is left reeling.' },
-  { id: 'anima', name: 'Anima', sa: 'अणिमा', key: '3', need: 60, cost: 30, dur: 7, text: 'Small as an atom: the monsters lose sight of you.' },
-  { id: 'mahima', name: 'Mahima', sa: 'महिमा', key: '4', need: 90, cost: 55, dur: 2.6, text: 'Vast: you grow huge, and the shock of it throws back every monster near.' },
-];
-export const siddhiById = (id) => SIDDHIS.find((s) => s.id === id);
-export const TEJAS_MAX = 100;
+// the table itself lives in karma.js, which the server reads as well
+import { SIDDHIS, siddhiById, TEJAS_MAX } from './karma.js';
+export { SIDDHIS, siddhiById, TEJAS_MAX };
 
 export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, L, M, { onGain, onUse, onShow, onBroken, onBlast, onWater } = {}) {
   L.tapas ??= 0; L.tejas ??= 40; L.pride ??= 0;

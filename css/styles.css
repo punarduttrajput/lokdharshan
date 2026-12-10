@@ -1050,6 +1050,16 @@ body.select-on { --top: 0px; background: radial-gradient(120% 80% at 50% 0%, #1c
 
 /* ---------- title screen: today's darshan and the day streak ---------- */
 .ts-right { display: grid; gap: 8px; justify-items: end; }
+/* the account (Phase C) */
+.ts-acct { pointer-events: auto; border: 1px solid var(--line2); background: rgba(14,10,24,.6); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; cursor: pointer; backdrop-filter: blur(6px); }
+.ts-acct:hover, .ts-acct:focus-visible { border-color: var(--gold); color: var(--gold-hi); }
+.acct-dialog { max-width: 420px; width: calc(100% - 32px); border: 1px solid var(--line2); border-radius: 16px; background: #120d1e; color: var(--ink); padding: 22px 24px; }
+.acct-dialog::backdrop { background: rgba(4,2,10,.6); backdrop-filter: blur(3px); }
+.acct-dialog h2 { margin: 0 0 8px; font-size: 20px; }
+.acct-dialog form { display: grid; gap: 8px; margin-top: 12px; }
+.acct-dialog input { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(255,255,255,.05); color: var(--ink); font: inherit; }
+.acct-dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.acct-msg { margin: 12px 0 0; color: var(--gold-hi); }
 .ts-flame { display: inline-block; width: 11px; height: 15px; margin-right: 5px; vertical-align: -1px; border-radius: 50% 50% 45% 45% / 62% 62% 38% 38%;
   background: radial-gradient(circle at 50% 75%, #fff6d0 0 22%, #ffc24a 40%, #ff7a1a 75%); box-shadow: 0 0 10px #ff9a2a; animation: tsFlick 1.6s ease-in-out infinite; }
 @keyframes tsFlick { 50% { transform: scaleY(1.12) rotate(-3deg); } }

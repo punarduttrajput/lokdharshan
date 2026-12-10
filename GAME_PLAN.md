@@ -22,6 +22,16 @@ near. Five missions: tapas, and one for each siddhi. A siddhi used with no monst
 water) is used for show: +2 papa, pride grows and Mada with it, and from pride 3 tapas and tejas come at half
 speed. Half of a life's tapas carries into the next birth.
 
+**Phase C is built, not yet deployed** (`supabase/`, `js/life/cloud.js`; setup in `supabase/README.md`). Guest
+play is unchanged. With a project named in `js/config.js`, a player signs in by email link from the landing page.
+Signing in sends their save, and each life's acts into an append-only `karma_events` table. Row security keeps every
+player to their own rows, and the browser cannot write a verdict or alter an event. The `judge` function replays a
+life's events by the game's own rules (`js/life/judge.js`, which the server imports) and gives the verdict. Repeats,
+forged choices and impossible offers count for nothing. The `birth` function chooses the next birth from the judged
+samskara, the soul's practice and the boons the judged punya pays for. Offline, the browser decides as before and
+sends the acts later. A guest's soul becomes the account's on first sign-in. The `missions` table is left out:
+missions travel in the save. Tests: `node tests/judge.test.mjs`, `node tests/sync.test.mjs`.
+
 ## 1. The idea in one paragraph
 
 You are a soul. Every play begins with a **janma**, a birth, on the landing page. You are born into **Bhurloka**,

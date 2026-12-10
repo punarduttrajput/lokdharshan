@@ -10,7 +10,8 @@ import { ripuById } from '../data/ripus.js';
 import { SITUATIONS, LAST, ENDINGS } from '../data/janma.js';
 import { stationCard, stationStrip } from '../views/worldView.js';
 import * as soul from './soul.js';
-import { verdict, worstWrong, samskaraOf } from './karma.js';
+import { verdict, worstWrong, samskaraOf, BOONS } from './karma.js';
+import * as cloud from './cloud.js';
 import { lifeSystem } from './system.js';
 import { LORE } from './animals.js';
 import { SIDDHIS, siddhiById, TEJAS_MAX } from './siddhi.js';
@@ -122,11 +123,16 @@ function landing(stage) {
   show(stage, `<div class="jm-card">${intro}<div class="row"><button class="btn gold" data-lborn>${last ? 'Be born again' : 'Be born'}</button>${S.lives ? `<span class="muted">${S.lives} ${S.lives === 1 ? 'life' : 'lives'} lived</span>` : ''}</div></div>`, sky('bhur'));
   stage.querySelector('[data-lborn]').addEventListener('click', () => {
     const firstEver = !S.lives && !S.last, N = soul.birth();
+    // signed in, the server chooses the birth (it replaces this browser's choice when it answers in time)
+    const asked = cloud.birth(N).then((b) => { if (b?.server && soul.life() === N) soul.reborn(b); });
     // the very first birth: darkness, then a lamp, then light (GAME_PLAN 3.1)
     if (firstEver && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       stage.className = 'janma-stage jm-first'; stage.innerHTML = '<div class="jf-lamp" aria-hidden="true"><i></i></div><p class="jf-line">In the dark, a lamp is lit.</p>';
-      open?.timers.push(setTimeout(() => stage.classList.add('lit'), 1400), setTimeout(() => born(N), 4200));
-    } else born(N);
+      open?.timers.push(setTimeout(() => stage.classList.add('lit'), 1400), setTimeout(() => asked.then(() => born(N)), 4200));
+    } else {
+      if (cloud.status().uid) stage.querySelector('[data-lborn]').disabled = true;
+      asked.then(() => born(N));
+    }
   });
   function born(N) {
     if (!stage.isConnected) return;
@@ -178,7 +184,7 @@ function live(q) {
       <div class="jm-opts">${S.options.map((o, k) => `<button class="jm-opt" data-lo="${k}">${esc(o.text)}${o.ripu && o.ripu === soul.soul().samskara?.ripu ? '<small class="jm-pull">An old habit pulls this way</small>' : ''}</button>`).join('')}</div><p class="jm-src">${esc(S.source)}</p></div>`;
     ev.hidden = false; ev.querySelector('.jm-opt').focus({ preventScroll: true });
     ev.onclick = (e) => { const b = e.target.closest('[data-lo]'); if (!b) return; const o = S.options[+b.dataset.lo];
-      const r = soul.record('choice', { id: S.id, option: o }); if (S.id === 'guest' && o.tags?.includes('dana')) L.hunger = Math.min(95, (L.hunger || 0) + 40); // you gave your own food
+      const r = soul.record('choice', { id: S.id, k: +b.dataset.lo, option: o }); if (S.id === 'guest' && o.tags?.includes('dana')) L.hunger = Math.min(95, (L.hunger || 0) + 40); // you gave your own food
       ev.innerHTML = `<div class="le-card"><p class="jm-text">${esc(o.note)}.</p><p class="le-res">${r.punya ? `+${r.punya} punya` : ''}${r.punya && r.papa ? ' · ' : ''}${r.papa ? `+${r.papa} papa` : ''}</p><div class="row"><button class="btn gold" data-lgo-on>Go on</button></div></div>`;
       ev.querySelector('[data-lgo-on]').onclick = () => { ev.hidden = true; setFrozen(false); hud(); };
       ev.querySelector('[data-lgo-on]').focus({ preventScroll: true });
@@ -297,15 +303,19 @@ function live(q) {
 }
 
 // ======================================================================================================
-// after death: the court of Yama, read from the life's own ledger
-const BOONS = [
-  { id: 'prana', name: 'Strong prana', text: 'Begin your next life with a quarter more prana.', cost: 15 },
-  { id: 'long', name: 'A long life', text: 'Twelve more years in your next life.', cost: 20 },
-  { id: 'ashram', name: 'Birth near the rishis', text: 'Be born in a forest ashram, where stillness comes easily.', cost: 25 },
-];
+// after death: the court of Yama, read from the life's own ledger. Signed in, the verdict is the server's, read from
+// the book kept there (cloud.js); offline, this browser reads its own copy by the same rules (judge.js).
 function court(stage) {
   const L = soul.life(); if (!L || !L.cause) { location.hash = '#/life'; return; }
-  const end = verdict(L), E = ENDINGS[end], dana = L.tags.dana || 0, list = [];
+  if (!L.judged && cloud.status().uid) {
+    show(stage, `<div class="jm-card"><p class="kicker">The court of Yama</p><div class="sa">चित्रगुप्त</div><h2>Chitragupta opens his book…</h2></div>`, sky('pitriloka'), 'after');
+    cloud.judge(L).then((v) => { if (v?.end) soul.judged(v); if (stage.isConnected && soul.life() === L) courtOf(stage, L); });
+    return;
+  }
+  courtOf(stage, L);
+}
+function courtOf(stage, L) {
+  const J = L.judged, end = J?.end || verdict(L), E = ENDINGS[end], dana = L.tags.dana || 0, list = [];
   const notable = L.ledger.filter((e) => e.type !== 'place' && e.note).slice(-14).map((e) => `<li>${esc(e.note)}${e.punya > 0 ? ` <b>+${e.punya}</b>` : ''}${e.papa ? ` <b class="pp">+${e.papa} papa</b>` : ''}</li>`).join('');
   if (end === 'vaikuntha' || end === 'grace') {
     list.push({ art: 'yama', bg: 'pitriloka', kicker: 'At the moment of death', title: 'Yama’s messengers come', text: 'Dark figures with nooses stand at your side, sent to lead you south.' });
@@ -326,14 +336,15 @@ function court(stage) {
   const scene = (k) => {
     const s = list[k]; if (!s) return ending();
     show(stage, `<div class="jm-card jm-scene">${s.art ? `<img class="jm-art" src="${art(s.art)}" alt="" onerror="this.remove()">` : ''}<div><p class="kicker">${esc(s.kicker)}</p><h2>${esc(s.title)}</h2>
-      ${s.text ? `<p class="jm-text">${esc(s.text)}</p>` : ''}${s.record ? `<ul class="jm-record">${notable || '<li>Little was done in this life.</li>'}</ul><p class="jm-text">Punya <b>${L.punya}</b> · papa <b class="pp">${L.papa}</b></p>${bars(L.g)}` : ''}
+      ${s.text ? `<p class="jm-text">${esc(s.text)}</p>` : ''}${s.record ? `<ul class="jm-record">${notable || '<li>Little was done in this life.</li>'}</ul><p class="jm-text">Punya <b>${L.punya}</b> · papa <b class="pp">${L.papa}</b></p>${bars(L.g)}${J ? '<p class="jm-src">Read from the book kept safe for your account.</p>' : ''}` : ''}
       <div class="row"><button class="btn gold" data-lnext>Go on ›</button></div></div></div>`, sky(s.bg), 'after');
     stage.querySelector('[data-lnext]').onclick = () => scene(k + 1);
   };
-  const finish = () => { soul.close(end, E.returns ? (soul.soul().boons.includes('ashram') ? { ...samskaraOf(L, end), lean: 's' } : samskaraOf(L, end)) : null); location.hash = '#/life'; };
+  // (the ashram boon's birth is chosen by birthOf in karma.js, here and on the server)
+  const finish = () => { soul.close(end, E.returns ? (J?.samskara || samskaraOf(L, end)) : null); location.hash = '#/life'; };
 
   function ending() {
-    const nk = end === 'naraka' ? NARAKAS[worstWrong(L)] : null;
+    const nk = end === 'naraka' ? NARAKAS[J?.naraka ?? worstWrong(L)] : null;
     show(stage, `<div class="jm-card jm-end ${E.returns ? 'returns' : 'final'}"><img class="jm-art" src="${art(E.art)}" alt="" onerror="this.remove()"><div>
       <p class="kicker">${esc(E.kicker)}</p><div class="sa">${E.sa}</div><h2>${esc(E.title)}</h2><p class="jm-text">${esc(E.line)}</p>
       ${nk ? `<div class="jm-naraka"><b>${esc(nk.name)} <span class="sa">${nk.sa}</span></b><small>${esc(nk.meaning)}</small><p>${esc(nk.deed)}</p></div>` : ''}

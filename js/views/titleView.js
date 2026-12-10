@@ -1,5 +1,6 @@
 import { soul as soulState, reset as resetSoul } from '../life/soul.js';
 import { esc } from './pages.js';
+import { accountChip, watchChip, openAccount } from './accountView.js';
 import { t, lang, langName, nextLang, setLang } from '../i18n/index.js';
 
 // The title screen: the entry to the game, over the slowly turning Brahmanda. The yatri's standing, the
@@ -52,7 +53,7 @@ export function titleView() {
       <div class="ts-right"><dl class="ts-stats">
         <div><dt>${t('Lives')}</dt><dd>${S.lives}</dd></div>
         <div><dt>${t('Endings')}</dt><dd>${ends}<small>/6</small></dd></div>
-      </dl></div>
+      </dl>${accountChip()}</div>
     </header>
     <div class="ts-main">
       <div class="ts-title">
@@ -101,6 +102,7 @@ export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () =>
       s.querySelector('b').textContent = shown(k);
       return;
     }
+    if (e.target.closest('[data-acct]')) { openAccount(); return; }
     if (e.target.closest('[data-explore]')) { e.preventDefault(); onExplore(); }
     // a new soul: every life, ending and boon is forgotten (asked first: it cannot be undone)
     if (e.target.closest('[data-newsoul]')) { e.preventDefault(); if (confirm(t('Forget every life of this soul and begin again? This cannot be undone.'))) { resetSoul(); onLang(); } }
@@ -112,5 +114,6 @@ export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () =>
     else if (e.key === 'Enter' && !e.target.closest?.('a, button')) { e.preventDefault(); items[at].click(); }
   };
   addEventListener('keydown', onKey);
-  return () => removeEventListener('keydown', onKey);
+  const unwatch = watchChip(root);
+  return () => { removeEventListener('keydown', onKey); unwatch(); };
 }

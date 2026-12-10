@@ -1,7 +1,8 @@
 // The rules of karma: what each kind of act writes in Chitragupta's book, and the verdict read from it at death.
 // Intent and circumstance matter, as in the texts: a rakshasa slain while protecting others is punya, a deer
 // killed for sport is papa (the Pranarodha naraka, SB 5.26.24). Wrongs carry the index of their naraka in
-// NARAKAS (js/data/worlds.js). These rules run in the browser now; Phase C moves the verdict to the server.
+// NARAKAS (js/data/worlds.js). This file has no imports and touches no browser API: the server's judge and birth
+// functions (supabase/functions) import it too, so both sides read the book by the same rules.
 
 const N = { steal: 0, harm: 2, abandon: 6, noshare: 9, hunt: 15, show: 16, lie: 19, pride: 21, anger: 23, guest: 25, miser: 26 };
 export const NARAKA_FOR = N;
@@ -52,6 +53,38 @@ export function worstWrong(L) {
   const top = Object.entries(L.yields).sort((a, b) => b[1] - a[1])[0]?.[0];
   return BY_RIPU[top] ?? N.anger;
 }
+// ---- the siddhis (siddhi.js plays them): the tapas each needs, the tejas each costs, how long each holds ----
+export const SIDDHIS = [
+  { id: 'laghima', name: 'Laghima', sa: 'लघिमा', key: '1', need: 15, cost: 25, dur: 8, text: 'Weightless: run swiftly, walk on water, and blows pass you by.' },
+  { id: 'garima', name: 'Garima', sa: 'गरिमा', key: '2', need: 35, cost: 30, dur: 5, text: 'Heavy as a mountain: no blow moves or hurts you, and the one who strikes is left reeling.' },
+  { id: 'anima', name: 'Anima', sa: 'अणिमा', key: '3', need: 60, cost: 30, dur: 7, text: 'Small as an atom: the monsters lose sight of you.' },
+  { id: 'mahima', name: 'Mahima', sa: 'महिमा', key: '4', need: 90, cost: 55, dur: 2.6, text: 'Vast: you grow huge, and the shock of it throws back every monster near.' },
+];
+export const siddhiById = (id) => SIDDHIS.find((s) => s.id === id);
+export const TEJAS_MAX = 100;
+
+// ---- birth: where the soul is born follows what it carries (a place and a circumstance, never a caste) ----
+// Pure, so the browser (offline) and the server's birth function choose the same way.
+export const BIRTHS = {
+  s: { place: 'A forest ashram', line: 'You are born where the rishis keep their fires. Stillness comes easily to you.' },
+  r: { place: 'A busy river town', line: 'You are born among traders and boatmen on the ghats. The world pulls at you from the first day.' },
+  t: { place: 'A village at the forest’s edge', line: 'You are born poor, where the forest is close and the nights are long. Life will test you early.' },
+};
+// the boons bought in Svarga with the punya of the life before (live.js shows them; the server checks their cost)
+export const BOONS = [
+  { id: 'prana', name: 'Strong prana', text: 'Begin your next life with a quarter more prana.', cost: 15 },
+  { id: 'long', name: 'A long life', text: 'Twelve more years in your next life.', cost: 20 },
+  { id: 'ashram', name: 'Birth near the rishis', text: 'Be born in a forest ashram, where stillness comes easily.', cost: 25 },
+];
+export function birthOf({ samskara = null, boons = [], practice = 0 } = {}, rand = Math.random) {
+  const has = (id) => boons.includes(id);
+  const lean = has('ashram') ? 's' : (BIRTHS[samskara?.lean] ? samskara.lean : 's'), B = BIRTHS[lean];
+  const g = { s: 0, r: 0, t: 0 }; if (samskara?.g) for (const x in samskara.g) if (x in g) g[x] += Math.max(-2, Math.min(2, +samskara.g[x] || 0));
+  const pranaMax = 100 + (has('prana') ? 25 : 0);
+  // tapas: half of the soul's best practice returns (Gita 6.43)
+  return { place: B.place, line: B.line, lean, g, span: 62 + Math.round(rand() * 20) + (has('long') ? 12 : 0), pranaMax, prana: pranaMax, tapas: Math.floor((practice || 0) * 0.5) };
+}
+
 // what carries into the next birth
 export function samskaraOf(L, end) {
   if (end === 'grace') return { lean: 's', g: { s: 2 }, ripu: null, why: 'Grace leaves a turn toward the Lord' };

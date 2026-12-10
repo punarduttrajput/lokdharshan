@@ -1,14 +1,22 @@
 // The soul and its lives: the one save of the story game (GAME_PLAN.md). A soul outlives every life; a life is
 // one janma in Bhurloka, from birth to death and judgement. Every act of the life is an event in Chitragupta's
 // book (the ledger), and the rules in karma.js turn events into punya, papa and guna shifts. Kept in this
-// browser for now; Phase C syncs the same events to the server, which will then give the verdict.
-import { rule } from './karma.js';
+// browser first, so play never waits on the network; when the player is signed in, cloud.js sends the same events to
+// the server, which gives the verdict and chooses the birth (Phase C).
+import { rule, birthOf } from './karma.js';
 
 const KEY = 'lokdharshan.soul.v1';
-const blank = () => ({ lives: 0, samskara: null, boons: [], endings: {}, codex: {}, life: null, last: null });
+// owner: the account this soul belongs to, once signed in; pending: ended lives not yet all sent to the server
+const blank = () => ({ lives: 0, samskara: null, boons: [], endings: {}, codex: {}, life: null, last: null, owner: null, pending: [], savedAt: 0 });
 function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return { ...blank(), ...s }; } catch { /* storage blocked */ } return blank(); }
 let S = load();
-export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* keep going in memory */ } };
+const hooks = new Set();
+export const onSave = (fn) => { hooks.add(fn); return () => hooks.delete(fn); };
+export const save = () => { S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* keep going in memory */ } hooks.forEach((f) => f(S)); };
+// another device's save, taken up whole (cloud.js, after sign-in)
+export const adopt = (state, owner) => { S = { ...blank(), ...state, owner }; save(); };
+export const setOwner = (owner) => { S.owner = owner; save(); };
+const uuid = () => globalThis.crypto?.randomUUID?.() || 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); });
 export const soul = () => S;
 export const life = () => S.life;
 
@@ -22,27 +30,33 @@ export const STAGES = [
 ];
 export const stageOf = (age) => STAGES.reduce((m, s) => (age >= s.from ? s : m), STAGES[0]);
 
-// ---- birth: where the soul is born follows what it carries (a place and a circumstance, never a caste) ----
-const BIRTHS = {
-  s: { place: 'A forest ashram', line: 'You are born where the rishis keep their fires. Stillness comes easily to you.' },
-  r: { place: 'A busy river town', line: 'You are born among traders and boatmen on the ghats. The world pulls at you from the first day.' },
-  t: { place: 'A village at the forest’s edge', line: 'You are born poor, where the forest is close and the nights are long. Life will test you early.' },
-};
+// ---- birth: where the soul is born follows what it carries (karma.js birthOf; the server uses the same rules) ----
 export function birth() {
-  const k = S.samskara?.lean || 's', B = BIRTHS[k];
-  const g = { s: 0, r: 0, t: 0 }; if (S.samskara?.g) for (const x in S.samskara.g) g[x] += S.samskara.g[x];
-  const boon = (id) => S.boons.includes(id);
+  const B = birthOf({ samskara: S.samskara, boons: S.boons, practice: S.practice });
   S.life = {
-    n: S.lives + 1, born: new Date().toISOString(), place: B.place, line: B.line, lean: k,
-    age: 0, played: 0, span: 62 + Math.round(Math.random() * 20) + (boon('long') ? 12 : 0),
-    pranaMax: 100 + (boon('prana') ? 25 : 0), prana: 100 + (boon('prana') ? 25 : 0),
-    g, punya: 0, papa: 0, tags: {}, wrongs: [], yields: {}, ledger: [], seen: {}, missions: {}, last: null, cause: null,
-    // tapas: half of the soul's best practice returns (Gita 6.43); tejas begins part full; pride begins at nothing
-    tapas: Math.floor((S.practice || 0) * 0.5), tejas: 40, pride: 0, hunger: 0,
+    id: uuid(), n: S.lives + 1, born: new Date().toISOString(), place: B.place, line: B.line, lean: B.lean,
+    age: 0, played: 0, span: B.span, pranaMax: B.pranaMax, prana: B.prana,
+    g: B.g, g0: { ...B.g }, punya: 0, papa: 0, tags: {}, wrongs: [], yields: {}, ledger: [], seen: {}, missions: {}, last: null, cause: null,
+    // tejas begins part full; pride begins at nothing
+    tapas: B.tapas, tejas: 40, pride: 0, hunger: 0,
+    // for the server: the boons bought for this birth, whether the soul began again, and what has been sent
+    boons: [...S.boons], fresh: !S.lives && !S.last, sync: { row: false, n: 0, end: false },
   };
   S.boons = []; save();
   return S.life;
 }
+// the server chose the birth (cloud.js): its choice replaces the one made here, before the life has begun
+export function reborn(b) {
+  const L = S.life; if (!L || L.played > 0) return;
+  Object.assign(L, { n: b.n, place: b.place, lean: b.lean, span: b.span });
+  if (b.line) L.line = b.line;
+  if (b.g) { L.g = { ...b.g }; L.g0 = { ...b.g }; }
+  if (b.pranaMax) { L.pranaMax = b.pranaMax; L.prana = b.pranaMax; }
+  if (b.tapas != null) L.tapas = b.tapas;
+  L.sync.row = true; save();
+}
+// the server's verdict: its numbers stand in place of this browser's
+export function judged(v) { const L = S.life; if (!L || !v?.end) return; L.judged = v; L.punya = v.punya; L.papa = v.papa; if (v.g) L.g = v.g; save(); }
 
 // ---- Chitragupta's book: one event per act ----
 export function record(type, data = {}) {
@@ -69,9 +83,15 @@ export function close(end, samskara) {
   S.lives++; S.endings[end] ||= new Date().toISOString();
   S.practice = Math.max(S.practice || 0, Math.floor(L.tapas || 0)); // the yoga practised is not lost
   S.last = { n: L.n, end, cause: L.cause, age: Math.round(L.age), punya: L.punya, papa: L.papa, place: L.place };
+  // a signed-in soul keeps the ended life until all of it has reached the server
+  if (S.owner && L.id && !(L.sync?.row && L.sync.n >= L.ledger.length && L.sync.end)) {
+    const { seen, missions, ...keep } = L; S.pending = [...(S.pending || []), keep].slice(-5);
+  }
   S.samskara = samskara; S.life = null; save();
 }
 export const addBoon = (id) => { if (!S.boons.includes(id)) S.boons.push(id); save(); };
 export const spend = (n) => { if (S.life) { S.life.punya = Math.max(0, S.life.punya - n); save(); } };
 export const purify = (n) => { if (S.life) { S.life.papa = Math.max(0, S.life.papa - n); save(); } };
-export const reset = () => { S = blank(); save(); };
+// a new soul: every life forgotten here (the account's past lives stay in the server's book, and the next birth is
+// asked for fresh, so nothing carries over from them)
+export const reset = () => { S = { ...blank(), owner: S.owner }; save(); };

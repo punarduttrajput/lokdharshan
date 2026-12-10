@@ -22,6 +22,7 @@ import { janmaView, mountJanma } from './game/janma.js';
 import { lifeView, mountLife, closeLife } from './life/live.js';
 import { t, applyLang, lang, speechLang, voiceFor } from './i18n/index.js';
 import { titleCard } from './views/titleCard.js';
+import * as cloud from './life/cloud.js';
 
 const view = document.getElementById('view');
 const cosmosEl = document.getElementById('cosmos');
@@ -257,6 +258,9 @@ function trackVisit(a, b) {
 }
 const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', worlds: 'Choose a world', cards: 'Darshan cards', prashna: 'Prashna', lila: 'Lila', janma: 'Janma', life: 'Your life' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
 addEventListener('hashchange', render);
+// the account (Phase C): a no-op unless js/config.js names a Supabase project; a soul taken up from the account is shown
+cloud.init();
+addEventListener('soul-adopted', render);
 
 // ---- interactions inside views (event delegation) ----
 function selectRing(id, kind) {
