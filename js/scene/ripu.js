@@ -25,8 +25,11 @@ export function inside(x, y, z, kind) {
   if (kind === 'mada' && y > 5.55 && y < 6.15 && Math.abs(Math.hypot(x, z) - 0.48) < 0.12) return true; // a crown
   if (kind === 'kama' && cap(0, 4.6, 0.55, 0, 3.4, 0.75, 0.1)) return true; // a hanging garland
   // the monsters of the life game (js/life/monsters.js): a rakshasa's curved horns and tusks, a bhuta's long arms
-  if (kind === 'rakshasa' && (cap(0.4, 5.45, 0, 1.05, 6.1, -0.2, 0.15) || cap(-0.4, 5.45, 0, -1.05, 6.1, -0.2, 0.15) || cap(0.22, 4.75, 0.5, 0.3, 4.35, 0.78, 0.07) || cap(-0.22, 4.75, 0.5, -0.3, 4.35, 0.78, 0.07))) return true;
+  if ((kind === 'rakshasa' || kind === 'baka') && (cap(0.4, 5.45, 0, 1.05, 6.1, -0.2, 0.15) || cap(-0.4, 5.45, 0, -1.05, 6.1, -0.2, 0.15) || cap(0.22, 4.75, 0.5, 0.3, 4.35, 0.78, 0.07) || cap(-0.22, 4.75, 0.5, -0.3, 4.35, 0.78, 0.07))) return true;
   if (kind === 'bhuta' && (cap(1.9, 3.0, 0.55, 2.2, 1.6, 0.8, 0.22) || cap(-1.9, 3.0, 0.55, -2.2, 1.6, 0.8, 0.22))) return true;
+  // Phase D: a vetala's wings, folded like a bat's that hangs from the trees; a yaksha's tall crown and round belly
+  if (kind === 'vetala' && z < 0 && Math.abs(x) > 0.9 && Math.abs(x) < 2.15 && y > 2.2 && y < 5.8 - Math.abs(x) * 0.55 && Math.abs(z + 0.45) < 0.12) return true;
+  if (kind === 'yaksha' && ((y > 5.5 && y < 6.35 && Math.hypot(x, z) < 0.42 - (y - 5.5) * 0.3) || e(0, 3.2, 0.25, 1.15, 0.9, 0.85))) return true;
   return false;
 }
 export function sample(n, kind) {

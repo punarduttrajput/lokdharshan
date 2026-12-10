@@ -3,10 +3,12 @@
 // events stored there, so the verdict never rests on numbers the browser claims. (Offline, the court reads the
 // life's running numbers, kept by the same rules in soul.record.) Pure: no browser API; imports only data and rules.
 import { rule, verdict, worstWrong, samskaraOf, SIDDHIS } from './karma.js';
-import { SITUATIONS, LAST, ENDINGS } from '../data/janma.js';
+import { SITUATIONS, LAST, ENDINGS, YAKSHA } from '../data/janma.js';
 
-// acts that count once in a life, however often they are sent
-const ONCE = { darshan: 1, place: 1, siddhi: 1, overcome: 1 };
+// acts that count once in a life, however often they are sent (by name; an answer by its question)
+const ONCE = { darshan: 1, place: 1, siddhi: 1, overcome: 1, protect: 1, astra: 1, vrata: 1, drink: 1 };
+// the names these acts may carry: anything else is not in the game, and counts for nothing
+const NAMED = { astra: ['Agneya', 'Varuna', 'Vayavya'], vrata: ['Ekadashi', 'Shivaratri', 'Purnima'], protect: ['Ekachakra’s carter', 'the rishi’s fire', 'Gajendra'] };
 const clampG = (g) => { const o = { s: 0, r: 0, t: 0 }; if (g) for (const k in o) o[k] = Math.max(-2, Math.min(2, Math.round(+g[k] || 0))); return o; };
 
 // events: [{ seq, type, data }]; start: { g, cause, last }. A choice is resolved from the situation's own options
@@ -22,7 +24,10 @@ export function judgeLife(events, { g, cause = null, last = null } = {}) {
       const opts = SITUATIONS.find((x) => x.id === d.id)?.options || [], o = opts[d.k ?? opts.findIndex((x) => x.text === d.option?.text)];
       if (!o || seen.has('choice:' + d.id)) continue; seen.add('choice:' + d.id); d = { id: d.id, option: o };
     }
-    if (e.type === 'offer') d = { ...d, amount: Math.max(0, Math.min(Math.floor(+d.amount || 0), L.punya)) };
+    // the yaksha's question: right only if the index names the first answer in the list
+    if (e.type === 'answer') { const Q = YAKSHA.find((x) => x.id === d.q); if (!Q || seen.has('answer:' + Q.id)) continue; seen.add('answer:' + Q.id); d = { q: Q.id, right: d.k === 0, a: Q.a[0] }; }
+    if (NAMED[e.type] && !NAMED[e.type].includes(d.name)) continue;
+    if (e.type === 'offer') d ={ ...d, amount: Math.max(0, Math.min(Math.floor(+d.amount || 0), L.punya)) };
     if (e.type === 'siddhi') { const s = SIDDHIS.find((x) => x.name === d.name); if (!s) continue; practice = Math.max(practice, s.need); }
     const r = rule(e.type, d); counted++;
     L.punya += r.punya || 0; L.papa += r.papa || 0;

@@ -1,4 +1,4 @@
-﻿// Run: node tests/judge.test.mjs
+// Run: node tests/judge.test.mjs
 import { pathToFileURL, fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { judgeLife, toEvents } = await import(pathToFileURL(root + '/js/life/judge.js'));
@@ -38,7 +38,34 @@ ok(judgeLife([], {}).end === null, 'no verdict while the life goes on');
 const n = judgeLife([{ seq: 0, type: 'harm', data: { what: 'deer' } }, { seq: 1, type: 'harm', data: { what: 'deer' } }], { cause: { kind: 'slain' } });
 ok(n.end === 'naraka' && n.naraka === 15 && n.samskara, `naraka ${n.naraka}, samskara ${n.samskara?.why}`);
 
+// Phase D: the story missions, the yaksha, the vows and the astras
+const { YAKSHA } = await import(pathToFileURL(root + '/js/data/janma.js'));
+const D = [
+  { type: 'answer', data: { q: YAKSHA[0].id, k: 0, right: true } },          // right: +3, jnana
+  { type: 'answer', data: { q: YAKSHA[1].id, k: 2, right: true } },          // claims right, but index 2 is wrong: 0
+  { type: 'answer', data: { q: YAKSHA[0].id, k: 0, right: true } },          // the same question again: 0
+  { type: 'answer', data: { q: 'nope', k: 0, right: true } },                // no such question: 0
+  { type: 'vrata', data: { name: 'Ekadashi' } }, { type: 'vrata', data: { name: 'Ekadashi' } }, { type: 'vrata', data: { name: 'Diwali' } }, // +5 once; unknown: 0
+  { type: 'astra', data: { name: 'Agneya' } }, { type: 'astra', data: { name: 'Brahmastra' } },       // +2; unknown: 0
+  { type: 'protect', data: { name: 'the rishi’s fire' } }, { type: 'protect', data: { name: 'everyone' } }, // +6; unknown: 0
+  { type: 'drink', data: {} }, { type: 'drink', data: {} },                  // +2 papa once
+].map((e, seq) => ({ seq, ...e }));
+const d = judgeLife(D, { cause: { kind: 'age' } });
+ok(d.punya === 3 + 5 + 2 + 6 && d.papa === 2, `the yaksha's answers checked by index, unknown names and repeats ignored (punya ${d.punya}, papa ${d.papa})`);
+ok(d.tags.jnana === 1 && d.tags.bhakti === 1, `one answer is jnana, one vow is bhakti (${JSON.stringify(d.tags)})`);
+ok(SITUATIONS.filter((s) => s.stage === 'mission').length === 3, 'the three story choices are kept out of the random pool (stage "mission")');
+
 // birth
 const b = birthOf({ samskara: { lean: 't', g: { t: 9 } }, boons: ['ashram', 'long'], practice: 61 }, () => 0.5);
 ok(b.lean === 's' && b.g.t === 2 && b.span === 84 && b.tapas === 30, `birth: ${b.place}, g ${JSON.stringify(b.g)}, span ${b.span}, tapas ${b.tapas}`);
+const b2 = birthOf({ boons: ['tejas', 'astra'] });
+ok(b2.tejas === 100 && b2.astras[0] === 'agneya' && birthOf({}).tejas === 40 && !birthOf({}).astras.length, 'the new boons: full tejas, and Agneya remembered');
+
+// the lunar days
+const { tithiOf, tithiName, festivalOn } = await import(pathToFileURL(root + '/js/life/tithi.js'));
+ok(tithiOf(new Date(Date.UTC(2000, 0, 6, 20))) === 0 && tithiName(14) === 'Purnima' && tithiName(10) === 'Shukla Ekadashi' && tithiName(28) === 'Krishna Chaturdashi', 'tithis: the new moon of 6 Jan 2000 is the first, and the names');
+ok(festivalOn(25)?.id === 'ekadashi' && festivalOn(28)?.id === 'shivaratri' && festivalOn(14)?.id === 'purnima' && !festivalOn(3), 'festivals fall on their tithis');
+const full = tithiOf(new Date(Date.UTC(2024, 3, 23, 23, 49))); // the full moon of 23 April 2024
+// (Purnima is the tithi that ends at the full moon, so the moment itself falls on its last edge)
+ok(full === 14 || full === 15, `the full moon of 23 April 2024 is at the end of Purnima (tithi ${full})`);
 process.exit(fails ? 1 : 0);

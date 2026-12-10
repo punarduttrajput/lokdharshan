@@ -52,9 +52,11 @@ Nothing waits on the network during play. Offline, the browser decides as before
 The project `ngjdmsynsgthmlfbjgtx` was set up on 2026-12-10 through the Supabase MCP server, not the CLI:
 - The migration was applied as `soul_ledger`.
 - Both functions were deployed with JWT verification off. Each bundle carries the rule files under their repository
-  paths. `birth`'s copies of `karma.js` and `janma.js` were trimmed to what it reads.
-- After any change to `js/life/judge.js`, `js/life/karma.js` or `js/data/janma.js`, deploy both functions again
-  (the CLI commands above send the full files).
+  paths: `judge.js` and `karma.js` whole, and for `js/data/janma.js` the trimmed copy kept in
+  `supabase/deploy/js/data/janma.js` (only what the judge reads: each choice's gunas, tags and wrongs, the yaksha's
+  right answers, the last thoughts, which endings return). `node tests/server-copy.test.mjs` checks it against the game.
+- After any change to `js/life/judge.js`, `js/life/karma.js` or `js/data/janma.js`, update that copy if needed and
+  deploy both functions again. Phase D (2026-12-10) was deployed this way: version 2 of `judge` and `birth`.
 
 ## Things to know
 

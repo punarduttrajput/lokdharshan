@@ -7,7 +7,7 @@ import { esc } from '../views/pages.js';
 import { worldFor, NARAKAS } from '../data/worlds.js';
 import { devataById } from '../data/devatas.js';
 import { ripuById } from '../data/ripus.js';
-import { SITUATIONS, LAST, ENDINGS } from '../data/janma.js';
+import { SITUATIONS, LAST, ENDINGS, YAKSHA } from '../data/janma.js';
 import { stationCard, stationStrip } from '../views/worldView.js';
 import * as soul from './soul.js';
 import { verdict, worstWrong, samskaraOf, BOONS } from './karma.js';
@@ -15,6 +15,8 @@ import * as cloud from './cloud.js';
 import { lifeSystem } from './system.js';
 import { LORE } from './animals.js';
 import { SIDDHIS, siddhiById, TEJAS_MAX } from './siddhi.js';
+import { ASTRAS, astraById } from './astra.js';
+import { festivalOn, tithiName } from './tithi.js';
 
 const art = (id) => `img/devatas/art/${id}.webp`;
 const sky = (id) => `url("${new URL(`img/sky/${id}.webp`, document.baseURI)}")`;
@@ -25,6 +27,8 @@ const HOUR_TOAST = {
   day: ['The sun rises', 'A new day in Bhurloka'],
 };
 const STAGE_SIT ={ balya: 'child', yauvana: 'youth', grihastha: 'house', vanaprastha: 'elder' };
+// whom the monsters of each errand were sent against (a monster slain while they are protected is punya)
+const PROTECT = { village: 'the village', cart: 'Ekachakra’s cart', yajna: 'the rishi’s fire' };
 
 // ---- the missions of a life in Bhurloka (Phase A): each is checked against the life's own record ----
 const seen = (L, k) => !!L.seen[k];
@@ -41,9 +45,15 @@ export const MISSIONS = [
   { id: 'garima', title: 'The mountain does not move', text: 'With garima, take a monster’s blow and stand unmoved.', after: 'garima', done: (L) => L.missions.garima === 'done' },
   { id: 'anima', title: 'Unseen', text: 'With anima, slip away from a monster that hunts you.', after: 'anima', done: (L) => L.missions.anima === 'done' },
   { id: 'mahima', title: 'Scatter the host', text: 'With mahima, throw back two monsters or more at once.', after: 'mahima', done: (L) => L.missions.mahima === 'done' },
+  // Phase D: the stories of Bhurloka, each at its own place (js/life/sites.js); from youth (12) or the householder's years (24)
+  { id: 'ekachakra', title: 'Ekachakra’s cart', text: 'The village must send Baka a cart of food, and its driver, every week. Go with the cart and bring the carter home.', station: 'dwellers', from: 12, done: (L) => L.missions.ekachakra === 'done' },
+  { id: 'yajna', title: 'The rishi’s fire', text: 'In the forest a rishi keeps a sacrificial fire, and rakshasas break it by night. Guard it through one night.', site: 'yajna', from: 12, done: (L) => L.missions.yajna === 'done' },
+  { id: 'yaksha', title: 'The yaksha’s lake', text: 'A yaksha keeps a lake in the forest. Answer his questions before you drink.', site: 'lake', from: 12, done: (L) => L.missions.yaksha === 'done' },
+  { id: 'gajendra', title: 'Gajendra', text: 'An elephant has come to the yaksha’s lake to bathe. Something is wrong.', site: 'lake', from: 24, done: (L) => !!L.missions.gajendra },
+  { id: 'astras', title: 'The rishi’s astras', text: 'After each deed of protection, go back to the rishi: he teaches Agneya for his fire, Varuna for Gajendra, Vayavya for the yaksha’s answers.', site: 'yajna', from: 12, needs: 'yajna', done: (L) => (L.astras || []).length >= 3 },
 ];
-// a mission that waits on a siddhi is shown once the siddhi has come
-const shownMission = (m, L) => !m.after || (L.tapas || 0) >= siddhiById(m.after).need;
+// a mission that waits on a siddhi is shown once the siddhi has come; a story, once the life is old enough for it
+const shownMission = (m, L) => (!m.after || (L.tapas || 0) >= siddhiById(m.after).need) && (!m.from || L.age >= m.from) && (!m.needs || L.missions[m.needs] === 'done');
 
 let open = null; // the life being lived: its world, timers and listeners
 export function closeLife() { if (!open) return; open.world?.dispose(); open.timers.forEach(clearTimeout); open.off?.(); document.body.classList.remove('free-walk', 'ripu-on', 'life-on'); open = null; }
@@ -60,7 +70,7 @@ export function lifeView(b) {
           <button class="world-narrate" data-lmissions>Missions</button></div></div>
       <section class="world-card" id="worldCard" aria-label="About this place"></section>
       <section class="world-strip" id="worldStrip" aria-live="polite"></section>
-      <p class="world-hint">W A S D to walk · Shift to run · F to strike · Q to dodge · G to feed a cow · 1–4 siddhis · drag to look</p>
+      <p class="world-hint">W A S D to walk · Shift to run · F to strike · Q to dodge · G to feed a cow · 1–4 siddhis · 5–7 astras · drag to look</p>
       <div class="life-event" id="lifeEvent" hidden></div>
       <div class="world-loading" id="worldLoading"><span class="spin"></span>Opening your eyes in Bhurloka…</div>
     </div>`;
@@ -157,7 +167,7 @@ function live(q) {
     $('lifeKicker').textContent = `Life ${L.n} · ${L.place}`;
     $('lifePrana').style.width = `${(L.prana / L.pranaMax) * 100}%`; $('lifePrana').parentElement.classList.toggle('low', L.prana < 30);
     $('lifeAge').innerHTML = `<span class="sa">${st.sa}</span> ${st.name} · ${Math.floor(L.age)} yrs`;
-    const h = sys?.hours.part; if (h) { $('lifeHour').innerHTML = `<i class="lh-sun" style="--n:${sys.hours.night().toFixed(2)}"></i>${h.name}`; $('lifeHour').title = h.sa; }
+    const h = sys?.hours.part; if (h) { const F = today(); $('lifeHour').innerHTML = `<i class="lh-sun" style="--n:${sys.hours.night().toFixed(2)}"></i>${h.name}${F ? ` · <b class="lh-fest">${F.name}</b>` : ''}`; $('lifeHour').title = `${h.sa} · ${tithiName(sys.tithi)}`; }
     $('lifeKarma').innerHTML = `<b>${L.punya}</b> punya · <b class="pp">${L.papa}</b> papa`;
     const hg = $('lifeHunger'); hg.style.setProperty('--h', `${L.hunger || 0}%`); hg.classList.toggle('low', (L.hunger || 0) > 70); hg.title = `Hunger ${Math.round(L.hunger || 0)}%`;
     $('lifePrana').parentElement.classList.toggle('venom', !!sys?.venom);
@@ -171,24 +181,38 @@ function live(q) {
 
   // ---- the journal of missions ----
   function missions() {
-    card.innerHTML = `<button class="world-card-x" data-lx aria-label="Close">×</button><p class="kicker">Life ${L.n}</p><h2>Missions</h2>
-      <ul class="life-missions">${MISSIONS.filter((m) => shownMission(m, L)).map((m) => `<li class="${m.done(L) ? 'done' : L.missions[m.id] === 'active' ? 'active' : ''}"><b>${m.done(L) ? '✦' : '○'} ${esc(m.title)}</b><span>${esc(m.text)}</span>${!m.done(L) && m.station ? `<button class="btn" data-lgo="${m.station}">Walk there</button>` : ''}</li>`).join('')}</ul>
+    const fest = today();
+    card.innerHTML = `<button class="world-card-x" data-lx aria-label="Close">×</button><p class="kicker">Life ${L.n} · ${esc(tithiName(sys?.tithi ?? L.tithi0 ?? 0))}</p><h2>Missions</h2>
+      ${fest ? `<div class="life-fest"><b>Today is ${esc(fest.name)} <span class="sa">${fest.sa}</span></b><span>${esc(fest.text)}</span>${L.seen['v:' + fest.name] ? '<span class="muted">The vow is kept.</span>' : ''}<small>${esc(fest.source)}</small></div>` : ''}
+      <ul class="life-missions">${MISSIONS.filter((m) => shownMission(m, L)).map((m) => `<li class="${m.done(L) ? 'done' : L.missions[m.id] === 'active' ? 'active' : ''}"><b>${m.done(L) ? '✦' : '○'} ${esc(m.title)}</b><span>${esc(m.text)}</span>${!m.done(L) && m.station ? `<button class="btn" data-lgo="${m.station}">Walk there</button>` : !m.done(L) && m.site ? `<button class="btn" data-lsite="${m.site}">Walk there</button>` : ''}</li>`).join('')}</ul>
       <h3>Chitragupta’s book so far</h3><ul class="life-ledger">${L.ledger.slice(-8).reverse().map((e) => `<li>${esc(e.note || e.type)}${e.punya ? ` <b>+${e.punya}</b>` : ''}${e.papa ? ` <b class="pp">+${e.papa} papa</b>` : ''}</li>`).join('') || '<li class="muted">Nothing yet.</li>'}</ul>`;
     card.classList.add('show'); card.scrollTop = 0;
   }
 
   // ---- a life event: a situation from the Puranas, met at a place, answered with a choice ----
-  function event(S) {
+  // (a story mission passes `after`, called with the option chosen once the player goes on, and may pass `pick`,
+  // which answers an option itself instead of recording it: Gajendra's "strike at the crocodile")
+  function event(S, { art: pic, after, pick, hide = [] } = {}) {
     setFrozen(true); L.seen['s:' + S.id] = 1;
-    ev.innerHTML = `<div class="le-card"><p class="kicker">${esc(S.story)}</p><p class="jm-text">${esc(S.text)}</p>
-      <div class="jm-opts">${S.options.map((o, k) => `<button class="jm-opt" data-lo="${k}">${esc(o.text)}${o.ripu && o.ripu === soul.soul().samskara?.ripu ? '<small class="jm-pull">An old habit pulls this way</small>' : ''}</button>`).join('')}</div><p class="jm-src">${esc(S.source)}</p></div>`;
+    ev.innerHTML = `<div class="le-card">${pic ? `<img class="le-art" src="${art(pic)}" alt="" onerror="this.remove()">` : ''}<p class="kicker">${esc(S.story)}</p><p class="jm-text">${esc(S.text)}</p>
+      <div class="jm-opts">${S.options.map((o, k) => hide.includes(k) ? '' : `<button class="jm-opt" data-lo="${k}">${esc(o.text)}${o.ripu && o.ripu === soul.soul().samskara?.ripu ? '<small class="jm-pull">An old habit pulls this way</small>' : ''}</button>`).join('')}</div><p class="jm-src">${esc(S.source)}</p></div>`;
     ev.hidden = false; ev.querySelector('.jm-opt').focus({ preventScroll: true });
-    ev.onclick = (e) => { const b = e.target.closest('[data-lo]'); if (!b) return; const o = S.options[+b.dataset.lo];
-      const r = soul.record('choice', { id: S.id, k: +b.dataset.lo, option: o }); if (S.id === 'guest' && o.tags?.includes('dana')) L.hunger = Math.min(95, (L.hunger || 0) + 40); // you gave your own food
+    ev.onclick = (e) => { const b = e.target.closest('[data-lo]'); if (!b) return; const k = +b.dataset.lo, o = S.options[k];
+      if (pick?.(k, o)) return;
+      const r = soul.record('choice', { id: S.id, k, option: o }); if (S.id === 'guest' && o.tags?.includes('dana')) L.hunger = Math.min(95, (L.hunger || 0) + 40); // you gave your own food
       ev.innerHTML = `<div class="le-card"><p class="jm-text">${esc(o.note)}.</p><p class="le-res">${r.punya ? `+${r.punya} punya` : ''}${r.punya && r.papa ? ' · ' : ''}${r.papa ? `+${r.papa} papa` : ''}</p><div class="row"><button class="btn gold" data-lgo-on>Go on</button></div></div>`;
-      ev.querySelector('[data-lgo-on]').onclick = () => { ev.hidden = true; setFrozen(false); hud(); };
+      ev.querySelector('[data-lgo-on]').onclick = () => { ev.hidden = true; setFrozen(false); hud(); after?.(k, o); };
       ev.querySelector('[data-lgo-on]').focus({ preventScroll: true });
     };
+    lastEvent = L.played;
+  }
+  // a card that only speaks (a rishi, the yaksha): its buttons are [label, fn]; a fn returning true keeps it open
+  function say({ pic, kicker, title, text, src, buttons }) {
+    setFrozen(true);
+    ev.innerHTML = `<div class="le-card">${pic ? `<img class="le-art" src="${art(pic)}" alt="" onerror="this.remove()">` : ''}<p class="kicker">${esc(kicker)}</p>${title ? `<h2>${esc(title)}</h2>` : ''}<p class="jm-text">${esc(text)}</p>
+      <div class="jm-opts">${buttons.map(([label], k) => `<button class="jm-opt" data-ls="${k}">${esc(label)}</button>`).join('')}</div>${src ? `<p class="jm-src">${esc(src)}</p>` : ''}</div>`;
+    ev.hidden = false; ev.querySelector('.jm-opt')?.focus({ preventScroll: true });
+    ev.onclick = (e) => { const b = e.target.closest('[data-ls]'); if (!b) return; const fn = buttons[+b.dataset.ls][1]; if (fn?.() === true) return; ev.hidden = true; setFrozen(false); hud(); };
     lastEvent = L.played;
   }
   const setFrozen = (on) => { if (open?.Y) open.Y.frozen = on; };
@@ -199,11 +223,100 @@ function live(q) {
     if (pool.length) event(pool[Math.floor(Math.random() * pool.length)]);
   }
 
+  // ---- the story missions (Phase D): the rishi's fire, the yaksha's lake, Gajendra, Ekachakra's cart ----
+  const sit = (id) => SITUATIONS.find((x) => x.id === id);
+  let atSite = null;
+  // arriving at a mission's place (checked with the HUD, a few times a second)
+  function sites() {
+    const St = sys?.sites; if (!St || !ev.hidden || !open?.Y) return;
+    let here = null;
+    for (const id of ['yajna', 'lake']) { const p = St.at(id); if (p && Math.hypot(open.Y.pos.x - p.x, open.Y.pos.z - p.z) < p.r) here = id; }
+    if (here === atSite) return; atSite = here;
+    if (here === 'yajna') atFire(); else if (here === 'lake') atLake();
+  }
+  function guardFire() { L.missions.yajna = 'active'; sys.sites.guard(true); soul.save(); toast('Stay by the fire when night falls', 'The rakshasas come in the dark'); }
+  function atFire() {
+    if (L.age < 12) { toast('A rishi keeps his fire here', 'Come back when you are grown'); return; }
+    const m = L.missions.yajna;
+    if (!m) { event(sit('yajna'), { art: 'bhrigu', after: (k) => { if (k === 0) guardFire(); else { L.missions.yajna = 'declined'; soul.save(); } } }); return; }
+    if (m === 'declined' || m === 'broken') {
+      say({ pic: 'bhrigu', kicker: 'The rishi’s fire', title: m === 'broken' ? 'The fire was broken' : 'The rishi asks again', text: m === 'broken' ? '“They came, and the fire is fouled. I will light it again. Will you guard it tonight?”' : '“The rakshasas came again last night. Will you guard the fire now?”', buttons: [['Guard it tonight', guardFire], ['Not now', null]] });
+      return;
+    }
+    if (m === 'active') { toast('The rishi tends his fire', sys.hours.night() > 0.5 ? 'Guard it: they are coming' : 'Stay near when night falls'); return; }
+    // the fire guarded: the rishi teaches an astra for each deed of protection done
+    const next = [['agneya', 'yajna'], ['varuna', 'gajendra'], ['vayavya', 'yaksha']].find(([a, ms]) => !L.astras.includes(a) && L.missions[ms] === 'done');
+    if (!next) { toast('The rishi blesses you', L.astras.length >= 3 ? 'He has taught you all he knows' : 'Protect others, and he will teach you more'); return; }
+    const A = astraById(next[0]), why = { agneya: 'You kept my fire burning through the night', varuna: 'You called the Lord for Gajendra in Varuna’s own waters', vayavya: 'You answered the yaksha, and drank only when he allowed' }[A.id];
+    say({ pic: 'bhrigu', kicker: 'The rishi teaches', title: `The ${A.name} astra · ${A.sa}`, text: `“${why}. Take this mantra; use it only to protect.” ${A.text}`, src: 'Ramayana, Bala Kanda 27 (the astras given by a rishi)',
+      buttons: [['Receive it', () => { L.astras.push(A.id); soul.record('astra', { name: A.name }); toast(`${A.name} astra · ${A.sa}`, `Press ${A.key} when a monster is near`); }]] });
+  }
+  function atLake() {
+    if (L.age < 12) { toast('A still lake in the forest', 'Someone watches from the shore'); return; }
+    if (L.missions.yaksha !== 'done') { yakshaAsks(); return; }
+    if (!L.missions.gajendra && L.age >= 24 && sys.sites.gajendra()) { gajendra(); return; }
+    if ((L.hunger || 0) > 30) { sys.eat(15); toast('You drink from the yaksha’s lake', 'He lets you drink · hunger eased'); }
+  }
+  function yakshaAsks() {
+    say({ kicker: 'A voice from the shore', title: 'The yaksha’s lake', text: '“Stop! This lake is mine. Answer my questions, then drink, and take water away.” A figure of light stands on the shore. Your throat is dry.', src: 'Mahabharata, Aranyaka Parva (the Yaksha Prashna)',
+      buttons: [['Answer him', () => { quiz(); return true; }],
+        ['Drink first; it is only water', () => { sys.faint(45); L.hunger = 0; if (!L.seen.drank) { L.seen.drank = 1; soul.record('drink'); } toast('You fall senseless at the water’s edge', '+2 papa · as the yaksha warned'); }],
+        ['Leave the lake', null]] });
+  }
+  function quiz() {
+    // three questions, the ones not yet answered first; the answers in a new order each time
+    const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+    const pool = shuffle(YAKSHA).sort((a, b) => !!L.seen['q:' + a.id] - !!L.seen['q:' + b.id]).slice(0, 3);
+    let right = 0, i = 0;
+    const ask = () => {
+      const Q = pool[i];
+      say({ kicker: `The yaksha asks · ${i + 1} of 3`, text: Q.q, buttons: shuffle([0, 1, 2]).map((k) => [Q.a[k], () => {
+        const ok = k === 0, fresh = !L.seen['q:' + Q.id]; if (ok) right++;
+        if (fresh) { L.seen['q:' + Q.id] = 1; soul.record('answer', { q: Q.id, k, right: ok, a: Q.a[0] }); }
+        toast(ok ? 'The yaksha nods' : `“${Q.a[0]}”, says the yaksha`, ok ? (fresh ? '+3 punya' : 'You knew it') : 'That was the answer');
+        if (++i < pool.length) ask(); else done(); return true;
+      }]) });
+    };
+    const done = () => {
+      if (right >= 2) { L.missions.yaksha = 'done'; soul.save(); sys.eat(30); hud();
+        say({ kicker: 'The yaksha', title: 'Drink, and be refreshed', text: `“${right === 3 ? 'All three' : 'Two of three'}. You have listened to the wise. Drink, and take water with you.” As you drink, the figure on the shore smiles like someone you have always known.`, buttons: [['Drink', () => toast('Mission complete: The yaksha’s lake', 'Hunger eased · prana returns')]] }); }
+      else say({ kicker: 'The yaksha', title: 'Not yet', text: `“${['None', 'One'][right]} of three. Go, and come back when you know more. The water will wait.”`, buttons: [['Leave the lake', null]] });
+    };
+    ask();
+  }
+  function gajendra() {
+    const S = sit('gajendra');
+    const opts = (hide) => ({ hide,
+      pick: (k) => { if (k !== 0) return false; sys.faint(15); toast('The crocodile holds on', 'Force does not free him, and the water tires you'); event(S, opts([0])); return true; },
+      after: (k) => { if (k === 1) { sys.sites.freeGajendra(); L.missions.gajendra = 'done'; toast('A light comes over the water', 'Gajendra is free: the Lord came when he called'); } else L.missions.gajendra = 'left'; soul.save(); } });
+    event(S, opts([]));
+  }
+  function startCart() {
+    if (!sys.sites.startCart()) return;
+    L.missions.ekachakra = 'active'; soul.save(); toast('The cart sets out from the village', 'Walk beside it: it rolls only while you are near');
+  }
+
+  // ---- the festivals: each day in Bhurloka is a tithi; on Ekadashi, Shivaratri and Purnima a vow can be kept ----
+  const today = () => festivalOn(sys?.tithi ?? L.tithi0 ?? 0);
+  function vow(name) { if (L.seen['v:' + name]) return; L.seen['v:' + name] = 1; soul.record('vrata', { name }); toast(`You kept the vow of ${name}`, '+5 punya · bhakti grows'); hud(); }
+  function festivals() {
+    if (!sys) return;
+    const day = sys.hours.day, V = L.vrata;
+    if (!V || V.day !== day) {
+      // the day that ended: Ekadashi is kept by a day without a meal, with darshan of Vishnu
+      if (V?.fest === 'Ekadashi' && !V.ate && V.vishnu) vow('Ekadashi');
+      const F = today(); L.vrata = { day, fest: F?.name || null, ate: false, vishnu: false, night: 0 };
+      if (F && !L.seen['v:' + F.name]) toast(`Today is ${F.name} · ${F.sa}`, F.text);
+    }
+    if (L.vrata.fest === 'Shivaratri' && sys.siddhis.state.sitting && sys.hours.night() > 0.5 && (L.vrata.night += 0.2) >= 20) vow('Shivaratri');
+  }
+
   // ---- arriving at a place ----
   function onStation(i) {
     at = i; const s = W.stations[i];
     strip.innerHTML = stationStrip('bhur', i).replace('<button class="btn gold" data-wread>', `${s.id === 'shiva' ? '<button class="btn" data-ltapas>Sit in tapas</button>' : ''}${s.kind === 'devata' && L.punya >= 10 ? '<button class="btn" data-loffer>Offer punya</button>' : ''}${s.id === 'dwellers' ? '<button class="btn" data-leat>Eat at home</button>' : s.kind === 'devata' ? '<button class="btn" data-leat>Take prasad</button>' : ''}<button class="btn gold" data-lread>`).replace('data-wclose', 'data-lclose');
     strip.classList.add('show');
+    if (s.id === 'vishnu' && L.vrata) L.vrata.vishnu = true;
     if (s.kind === 'devata') {
       clearTimeout(darshanT);
       darshanT = setTimeout(() => { if (at !== i || seen(L, 'd:' + s.id)) return; L.seen['d:' + s.id] = 1; const dawn = sys?.hours.part?.id === 'dawn'; const e = soul.record('darshan', { name: s.title, dawn }); hud(); toast(`Darshan of ${s.title}`, `+${e.punya} punya${dawn ? ' · in Brahma muhurta' : ''}`); }, 3500);
@@ -212,6 +325,8 @@ function live(q) {
     if (s.id === 'dwellers') {
       if (!L.missions.village) { L.missions.village = 'active'; raid = sys.raid(open.Y.pos.x + 6, open.Y.pos.z + 6, 2, 'village'); toast('Rakshasas raid the village!', 'Strike with F, dodge with Q'); }
       else if (L.missions.village === 'done' && !seen(L, 's:guest')) event(SITUATIONS.find((x) => x.id === 'guest'));
+      else if (L.age >= 12 && !L.missions.ekachakra) event(sit('ekachakra'), { after: (k) => { if (k === 0) startCart(); else { L.missions.ekachakra = 'declined'; soul.save(); } } });
+      else if (L.missions.ekachakra === 'declined') say({ kicker: 'Ekachakra', title: 'Another week, another cart', text: 'The cart for Baka stands loaded again, and another family is weeping.', buttons: [['Go with the cart', startCart], ['Not this week', null]] });
     } else if (s.kind !== 'devata') maybeEvent(s);
     hud();
   }
@@ -224,9 +339,9 @@ function live(q) {
 
   // ---- death ----
   function death(cause) {
-    if (raid.some((m) => m.state !== 'gone' && m.state !== 'dying')) cause.protecting = true;
+    if (raid.some((m) => m.state !== 'gone' && m.state !== 'dying') || sys?.monsters.list.some((m) => (m.tag === 'cart' || m.tag === 'yajna') && m.state !== 'gone' && m.state !== 'dying' && Math.hypot(m.pos.x - open.Y.pos.x, m.pos.z - open.Y.pos.z) < 60)) cause.protecting = true;
     soul.die(cause); strip.classList.remove('show'); card.classList.remove('show');
-    const why = LAST_WORDS[cause.kind] || `The ${cause.by}’s blow is the last. ${cause.protecting ? 'You fall defending the village.' : 'Your prana leaves the body.'}`;
+    const why = LAST_WORDS[cause.kind] || `The ${cause.by}’s blow is the last. ${cause.protecting ? 'You fall defending others.' : 'Your prana leaves the body.'}`;
     ev.innerHTML = `<div class="le-card le-death"><p class="kicker">The end of life ${L.n}, at ${Math.floor(L.age)}</p><h2>${esc(why)}</h2><p class="jm-text">${esc(LAST.text)}</p>
       <div class="jm-opts">${LAST.options.map((o, k) => `<button class="jm-opt" data-ll="${k}">${esc(o.text)}</button>`).join('')}</div><p class="jm-src">${esc(LAST.source)}</p></div>`;
     ev.hidden = false; document.body.classList.add('life-dying');
@@ -246,13 +361,13 @@ function live(q) {
       onYield: (r) => { if (yields++ >= 2) return; soul.record('give_way', { ripu: r, name: ripuById(r).name }); hud(); },
       life: (api) => { open.Y = api.Y; open.ground = api.ground; sys = lifeSystem(L, { fast,
         // life comes to you as well: a situation every minute or so, when nothing is attacking and no enemy is near
-        onHUD: ({ near }) => { hud(); saveSoon(); if (!near && L.played - lastEvent > 75 && ev.hidden && !document.body.classList.contains('ripu-on') && !sys?.siddhis.state.sitting) maybeEvent(); },
-        onSlay: (m) => { soul.record('slay', { what: m.K.name.toLowerCase(), protecting: m.tag === 'village', whom: 'the village' }); toast(`The ${m.K.name.toLowerCase()} dissolves into light`, m.tag ? '+8 punya: you protect the village' : '+2 punya');
+        onHUD: ({ near }) => { hud(); saveSoon(); sites(); festivals(); if (!near && L.played - lastEvent > 75 && ev.hidden && !document.body.classList.contains('ripu-on') && !sys?.siddhis.state.sitting) maybeEvent(); },
+        onSlay: (m) => { const whom = PROTECT[m.tag]; soul.record('slay', { what: m.K.name.toLowerCase(), protecting: !!whom, whom }); toast(`The ${m.K.name.toLowerCase()} dissolves into light`, whom ? `+8 punya: you protect ${whom}` : '+2 punya');
           if (m.tag === 'village' && raid.every((x) => x === m || x.state === 'gone' || x.state === 'dying')) { L.missions.village = 'done'; soul.save(); open.timers.push(setTimeout(() => toast('The village is safe', 'Mission complete'), 1500)); } hud(); },
         onHurt: () => hud(),
         // the creatures: a line of lore at the first sight of each kind in a life, and the karma of what is done to them
         onSight: (a) => { if (seen(L, 'a:' + a.kind)) return; L.seen['a:' + a.kind] = 1; toast(`${a.K.name} · ${a.K.sa}`, LORE[a.kind]); },
-        onTend: (a) => { soul.record('tend', { what: a.K.name.toLowerCase() }); toast('You feed the cow', '+3 punya · seva'); hud(); },
+        onTend: (a) => { soul.record('tend', { what: a.K.name.toLowerCase() }); toast('You feed the cow', '+3 punya · seva'); if (today()?.id === 'purnima') vow('Purnima'); hud(); },
         onHarm: (a) => { if (a.harmed) return; a.harmed = true; soul.record('harm', { what: a.K.name.toLowerCase() }); toast(`You struck a ${a.K.name.toLowerCase()}`, '+4 papa · it did you no harm'); hud(); },
         onBitten: () => { toast('A naga bites you!', 'Venom burns: get away, and let it be'); hud(); },
         onHungry: () => toast('You are hungry', 'Eat at home in the village, or take prasad at a shrine'),
@@ -273,8 +388,26 @@ function live(q) {
           onWater: () => { L.missions.water = 'done'; soul.save(); toast('You walk upon the waters', 'Mission complete: Light as air'); },
           onAbsorb: () => { if (L.missions.garima) return; L.missions.garima = 'done'; soul.save(); toast('The blow breaks on you like a wave on rock', 'Mission complete: The mountain does not move'); },
         },
+        // the astras (Phase D)
+        astra: {
+          onUse: (a, n) => { toast(`The ${a.name} astra`, n ? `It reaches ${n} monster${n > 1 ? 's' : ''}` : 'It finds no monster in its path'); hud(); },
+          onNone: (a) => toast('An astra is not loosed on nothing', `${a.name} comes only when a monster is near`),
+          onVaruna: () => hud(),
+        },
+        // the places of the story missions (Phase D)
+        sites: {
+          onAmbush: () => toast('Baka’s servants block the road!', 'Protect the cart: it waits until the road is clear'),
+          onDeliver: () => { L.missions.ekachakra = 'done'; soul.record('protect', { name: 'Ekachakra’s carter' }); hud();
+            say({ kicker: 'Baka’s grove', title: 'The cart is delivered', text: 'Baka comes out of the trees, eats the rice and the buffaloes, and this week lets the carter go. He will not trouble Ekachakra for ever: one day a stranger lodging in the village, Bhima, will drive the cart himself and end him.', src: 'Mahabharata, Adi Parva (the slaying of Baka)', buttons: [['Bring the carter home', () => toast('Mission complete: Ekachakra’s cart', '+6 punya')]] }); },
+          onFireBroken: (why) => { L.missions.yajna = 'broken'; soul.save(); toast(why === 'away' ? 'The rishi’s fire was broken while you were away' : 'A rakshasa reached the fire and fouled it', 'Go back to the rishi'); },
+          onFireSaved: () => { L.missions.yajna = 'done'; soul.record('protect', { name: 'the rishi’s fire' }); toast('The fire burns on till dawn', 'Mission complete: go back to the rishi'); hud(); },
+        },
         onDeath: (c) => { soul.save(); open.timers.push(setTimeout(() => death(c), 900)); },
-      })(api); return sys; },
+      })(api);
+        // a mission under way when the page was left takes up again: the fire guarded, the cart from the village
+        if (L.missions.yajna === 'active') sys.sites.guard(true);
+        if (L.missions.ekachakra === 'active') sys.sites.startCart();
+        return sys; },
     });
     if (!stage.isConnected) { w.dispose(); return; }
     open.world = w; document.body.classList.add('free-walk'); hud();
@@ -288,12 +421,13 @@ function live(q) {
     else if (t.closest('[data-lx]')) card.classList.remove('show');
     else if (t.closest('[data-lread]') && at >= 0) { card.innerHTML = '<button class="world-card-x" data-lx aria-label="Close">×</button>' + stationCard('bhur', at); card.classList.add('show'); card.scrollTop = 0; }
     else if (t.closest('[data-lclose]')) strip.classList.remove('show');
-    else if (t.closest('[data-leat]') && at >= 0) { if ((L.hunger || 0) < 15) toast('You are not hungry'); else { sys?.eat(W.stations[at].kind === 'devata' ? 12 : 25); toast(W.stations[at].kind === 'devata' ? 'You take prasad' : 'You eat at home', 'Hunger eased · prana returns'); hud(); } }
+    else if (t.closest('[data-leat]') && at >= 0) { if ((L.hunger || 0) < 15) toast('You are not hungry'); else { if (L.vrata?.fest === 'Ekadashi' && !L.vrata.ate && !L.seen['v:Ekadashi']) toast('You break the Ekadashi fast', 'The vow is for another Ekadashi now'); if (L.vrata) L.vrata.ate = true; sys?.eat(W.stations[at].kind === 'devata' ? 12 : 25); toast(W.stations[at].kind === 'devata' ? 'You take prasad' : 'You eat at home', 'Hunger eased · prana returns'); hud(); } }
     else if (t.closest('[data-ltapas]')) { const Sd = sys?.siddhis; if (!Sd) return; if (Sd.state.sitting) { Sd.stopSitting(); return; }
       if (sys.monsters.active().length) { toast('Not now', 'A monster hunts you: tapas needs stillness'); return; }
       Sd.sit(); if (!L.missions.tapas) L.missions.tapas = 'active';
       const nx = SIDDHIS.find((s) => (L.tapas || 0) < s.need); toast('You sit in tapas', nx ? `Be still. ${nx.name} comes at ${nx.need} tapas; you have ${Math.floor(L.tapas || 0)}` : 'Be still, and tejas gathers'); }
-    else if (t.closest('[data-loffer]') && at >= 0) { const n = L.punya; soul.record('offer', { amount: n, where: W.stations[at].title }); toast('You offer the fruit of your deeds', `${n} punya given up · bhakti grows`); t.closest('[data-loffer]').remove(); hud(); }
+    else if (t.closest('[data-loffer]') && at >= 0) { const n = L.punya; soul.record('offer', { amount: n, where: W.stations[at].title }); toast('You offer the fruit of your deeds', `${n} punya given up · bhakti grows`); t.closest('[data-loffer]').remove(); if (today()?.id === 'purnima') vow('Purnima'); hud(); }
+    else if (t.closest('[data-lsite]')) { const p = sys?.sites.at(t.closest('[data-lsite]').dataset.lsite); card.classList.remove('show'); if (p) w?.walkTo(p.x, p.z); }
     else if (t.closest('[data-lgo]')) { const i = W.stations.findIndex((s) => s.id === t.closest('[data-lgo]').dataset.lgo); card.classList.remove('show'); if (i >= 0) w?.go(i); }
   };
   document.addEventListener('click', onClick);
@@ -307,6 +441,15 @@ function live(q) {
 // the book kept there (cloud.js); offline, this browser reads its own copy by the same rules (judge.js).
 function court(stage) {
   const L = soul.life(); if (!L || !L.cause) { location.hash = '#/life'; return; }
+  // the page was left while the last thought was being chosen: it is chosen here, before the book is read (and
+  // before the end of the life can be sent to the server, which waits for it)
+  if (!L.last && !L.judged) {
+    show(stage, `<div class="jm-card"><p class="kicker">The end of life ${L.n}, at ${Math.floor(L.age)}</p><h2>${esc(LAST.text)}</h2>
+      <div class="jm-opts">${LAST.options.map((o, k) => `<button class="jm-opt" data-ll="${k}">${esc(o.text)}</button>`).join('')}</div><p class="jm-src">${esc(LAST.source)}</p></div>`, sky('pitriloka'), 'dusk');
+    stage.onclick = (e) => { const b = e.target.closest('[data-ll]'); if (!b) return; stage.onclick = null; const o = LAST.options[+b.dataset.ll];
+      soul.setLast(o.id); if (o.ripu) L.yields[o.ripu] = (L.yields[o.ripu] || 0) + 1; soul.save(); court(stage); };
+    return;
+  }
   if (!L.judged && cloud.enabled) {
     show(stage, `<div class="jm-card"><p class="kicker">The court of Yama</p><div class="sa">चित्रगुप्त</div><h2>Chitragupta opens his book…</h2></div>`, sky('pitriloka'), 'after');
     cloud.judge(L).then((v) => { if (v?.end) soul.judged(v); if (stage.isConnected && soul.life() === L) courtOf(stage, L); });
@@ -325,6 +468,9 @@ function courtOf(stage, L) {
   } else if (L.cause.protecting) {
     list.push({ art: 'indra', bg: 'svar', kicker: 'Slain protecting others', title: 'Indra’s chariot comes', text: '“Slain, you will attain heaven” (Gita 2.37). One who falls defending the helpless is carried to Svarga, and the southern road is not walked.' });
   } else {
+    // an untimely death leaves the soul a preta for a while, until the rites of the ten days give it a body to walk
+    // south in (Garuda Purana, Preta Khanda); the rites go swiftly for one who gave in life
+    if (L.cause.kind !== 'age') list.push({ preta: true, art: null, bg: 'pitriloka', kicker: 'An untimely death', title: 'You linger as a preta', text: 'Your life was cut short. For a time you stay near the cremation ground, a bodiless shade, hungry and thirsty, and watch your family perform your rites.' });
     list.push({ art: 'yama', bg: 'pitriloka', kicker: 'The southern road', title: 'Yama’s messengers lead you south', text: `You die ${howDied(L.cause)}, and walk the long road to Samyamani, Yama’s city.` });
     list.push({ art: null, bg: 'pitriloka', kicker: 'The border of Yama’s realm', title: 'The river Vaitarani', text: dana >= 2 ? 'A boat is waiting. The gifts you gave in life carry you across.' : dana ? 'A small raft comes, for the little you gave. The crossing is slow, but safe.' : 'No boat comes. You wade the dark river slowly, for you gave nothing away.' });
     list.push({ art: 'chitragupta', bg: 'pitriloka', kicker: 'Keeper of the record', title: 'Chitragupta reads your life', record: true });
@@ -339,7 +485,21 @@ function courtOf(stage, L) {
       ${s.text ? `<p class="jm-text">${esc(s.text)}</p>` : ''}${s.record ? `<ul class="jm-record">${notable || '<li>Little was done in this life.</li>'}</ul><p class="jm-text">Punya <b>${L.punya}</b> · papa <b class="pp">${L.papa}</b></p>${bars(L.g)}${J ? '<p class="jm-src">Read from the book kept safe for your account.</p>' : ''}` : ''}
       <div class="row"><button class="btn gold" data-lnext>Go on ›</button></div></div></div>`, sky(s.bg), 'after');
     stage.querySelector('[data-lnext]').onclick = () => scene(k + 1);
+    if (s.preta) preta(stage.querySelector('.jm-scene > div'), stage.querySelector('[data-lnext]'));
   };
+  // the ten days of pinda: each day's offering forms a part of the body the preta will travel in
+  function preta(box, next) {
+    const DAYS = ['the head', 'the neck and shoulders', 'the heart', 'the back', 'the navel', 'the hips', 'the thighs', 'the knees and feet', 'the breath', 'hunger and thirst, satisfied at last'];
+    const quick = (L.tags.dana || 0) >= 1, ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 60 : quick ? 380 : 1100;
+    const p = document.createElement('div'); p.className = 'jm-preta';
+    p.innerHTML = `<p class="jm-src">${quick ? 'You gave in life, and your family’s rites are full and swift.' : 'Little was given in your life, and the rites are slow and thin.'}</p><ol></ol>`;
+    box.insertBefore(p, next.closest('.row')); next.hidden = true;
+    let d = 0;
+    const tick = () => { if (!p.isConnected) return;
+      p.querySelector('ol').insertAdjacentHTML('beforeend', `<li>Day ${d + 1}: the pinda forms ${DAYS[d]}</li>`);
+      if (++d < DAYS.length) open?.timers.push(setTimeout(tick, ms)); else { p.insertAdjacentHTML('beforeend', '<p class="jm-text">On the eleventh day the preta has a body, and Yama’s messengers come for it.</p>'); next.hidden = false; next.focus({ preventScroll: true }); } };
+    tick();
+  }
   // (the ashram boon's birth is chosen by birthOf in karma.js, here and on the server)
   const finish = () => { soul.close(end, E.returns ? (J?.samskara || samskaraOf(L, end)) : null); location.hash = '#/life'; };
 

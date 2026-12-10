@@ -37,7 +37,7 @@ export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, 
   // was there need? A siddhi used with no monster near, and no water to cross, is used for show
   const WL = real.waterLevel;
   function waterNear() { for (let a = 0; a < 8; a++) for (const r of [8, 18]) { const x = Y.pos.x + Math.sin(a * 0.785) * r, z = Y.pos.z + Math.cos(a * 0.785) * r; if (real.standHeight(x, z) < WL + 0.35) return true; } return false; }
-  const need = (id) => M.active().length > 0 || M.list.some((m) => m.state !== 'gone' && m.state !== 'dying' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 22) || (id === 'laghima' && waterNear());
+  const need = (id) => M.active().length > 0 || M.near(Y.pos.x, Y.pos.z, 22) || (id === 'laghima' && waterNear());
 
   function use(id) {
     const s = siddhiById(id);

@@ -1286,4 +1286,14 @@ body.life-dying .world-stage { filter: grayscale(.8) brightness(.6); transition:
 .life-ledger li { font-size: 14px; }
 .life-after { margin-top: 10px; }
 .life-boons .btn[disabled] { opacity: .45; cursor: default; }
-@media (max-width: 640px) { .lh-prana i { width: 110px; } .life-pad { bottom: 120px; right: 10px; } .life-siddhis { bottom: 172px; right: 10px; flex-wrap: wrap; justify-content: flex-end; } }
+/* Phase D: the astras above the siddhis; a speaker's picture on a card; the day's festival; the preta's ten days */
+.life-siddhis.life-astras { bottom: 196px; }
+.life-astras button { border-color: rgba(255,150,80,.55); color: #ffd2b0; }
+.le-art { float: right; width: 92px; height: 92px; object-fit: cover; border-radius: 50%; margin: 0 0 8px 12px; border: 1px solid rgba(242,181,68,.45); }
+.life-fest { display: grid; gap: 4px; padding: 10px 12px; margin: 6px 0 4px; border-radius: 10px; background: rgba(242,181,68,.1); border: 1px solid rgba(242,181,68,.35); }
+.life-fest b { color: var(--gold-hi); } .life-fest span { font-size: 14px; color: rgba(255,255,255,.8); } .life-fest small { font-size: 12px; color: rgba(255,255,255,.55); }
+.lh-fest { color: var(--gold-hi); font-weight: 600; }
+.jm-preta ol { list-style: none; margin: 6px 0 8px; padding-left: 0; display: grid; gap: 3px; font-size: 14px; color: rgba(255,255,255,.8); }
+.jm-preta li { animation: pretaDay .5s ease-out; }
+@keyframes pretaDay { from { opacity: 0; transform: translateY(6px); } }
+@media (max-width: 640px) { .lh-prana i { width: 110px; } .life-pad { bottom: 120px; right: 10px; } .life-siddhis { bottom: 172px; right: 10px; flex-wrap: wrap; justify-content: flex-end; } .life-siddhis.life-astras { bottom: 218px; } }

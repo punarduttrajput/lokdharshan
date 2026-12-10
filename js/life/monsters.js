@@ -10,6 +10,12 @@ const C = (h) => new THREE.Color(h), GOLD = C('#ffd77a');
 export const KINDS = {
   rakshasa: { name: 'Rakshasa', sa: 'राक्षस', color: '#ff3b2a', hp: 3, dmg: 15, speed: 7, lunge: 26, aggro: 30, scale: 1.35, wind: 0.8 },
   bhuta: { name: 'Bhuta', sa: 'भूत', color: '#7fd0ff', hp: 2, dmg: 9, speed: 9, lunge: 30, aggro: 24, scale: 1.05, wind: 0.6 },
+  // Phase D: the vetala that wakes on the darkest nights (slow, and its blow is heavy), and the yaksha who keeps the
+  // lake: no monster at all, he never hunts and cannot be struck
+  vetala: { name: 'Vetala', sa: 'वेताल', color: '#b8ff9a', hp: 4, dmg: 20, speed: 5.5, lunge: 22, aggro: 26, scale: 1.2, wind: 1.0 },
+  // Baka, who waits in his grove for Ekachakra's cart: he is Bhima's to end, not the yatri's (Mahabharata, Adi Parva)
+  baka: { name: 'Baka', sa: 'बक', color: '#c2281a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 2.6, wind: 1, friend: true },
+  yaksha: { name: 'Yaksha', sa: 'यक्ष', color: '#ffe08a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 1.5, wind: 1, friend: true },
 };
 
 export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y, ground, walkable, sfx, onHit, onSlay, onHunt }) {
@@ -38,11 +44,13 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   // ---- adding one: at its home, waiting ----
   function add(kind, x, z, extra = {}) {
     const K = KINDS[kind], f = figure(kind), y = ground(x, z);
-    const m = { kind, K, f, hp: K.hp, home: new THREE.Vector3(x, y, z), pos: new THREE.Vector3(x, y, z), state: 'idle', t: 0, hitT: -9, aim: new THREE.Vector3(), ...extra };
+    const m = { kind, K, f, hp: K.hp, home: new THREE.Vector3(x, y, z), pos: new THREE.Vector3(x, y, z), state: 'idle', t: 0, hitT: -9, aim: new THREE.Vector3(), dormant: !!K.friend, ...extra };
     f.group.position.copy(m.pos); list.push(m); return m;
   }
 
   const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  // what a blow or an astra can reach: not the dead, not the dissolving, and never a friend
+  const foe = (m) => m.state !== 'gone' && m.state !== 'dying' && !m.K.friend;
   function glide(m, tx, tz, speed, dt) {
     const dx = tx - m.pos.x, dz = tz - m.pos.z, l = Math.hypot(dx, dz); if (l < 0.05) return;
     const s = Math.min(l, speed * dt), nx = m.pos.x + (dx / l) * s, nz = m.pos.z + (dz / l) * s;
@@ -53,11 +61,11 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   function strike() {
     // the blow turns toward the nearest monster within reach, so a strike is never wasted on the camera's angle
     let near = null, nd = 5.2;
-    for (const m of list) { if (m.state === 'gone' || m.state === 'dying') continue; const d = flat(m.pos, Y.pos); if (d < nd) { nd = d; near = m; } }
+    for (const m of list) { if (!foe(m)) continue; const d = flat(m.pos, Y.pos); if (d < nd) { nd = d; near = m; } }
     if (near) Y.heading = Math.atan2(near.pos.x - Y.pos.x, near.pos.z - Y.pos.z);
     const fx = Math.sin(Y.heading), fz = Math.cos(Y.heading); let hit = 0;
     for (const m of list) {
-      if (m.state === 'gone' || m.state === 'dying') continue;
+      if (!foe(m)) continue;
       const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, d = Math.hypot(dx, dz);
       if (d > 5.2 || (dx * fx + dz * fz) / (d || 1) < 0.2) continue;
       m.hp -= m.state === 'open' ? 2 : 1; m.f.U.uFlash.value = 1; hit++;
@@ -68,7 +76,7 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
     }
     return hit;
   }
-  const active = () => list.filter((m) => m.state !== 'gone' && m.state !== 'dying' && m.state !== 'idle');
+  const active = () => list.filter((m) => foe(m) && m.state !== 'idle');
 
   function update(dt, t, dodging) {
     px.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y * camera.projectionMatrix.elements[5] / 2;
@@ -108,14 +116,14 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       f.group.position.set(m.pos.x, ground(m.pos.x, m.pos.z) + 0.25 + Math.sin(t * 1.4 + m.home.x) * 0.15, m.pos.z);
       f.group.rotation.y = Math.atan2(Y.pos.x - m.pos.x, Y.pos.z - m.pos.z);
       f.group.scale.setScalar(K.scale * (m.state === 'open' ? 0.92 : 1));
-      f.group.visible = flat(m.pos, camera.position) < 240;
+      f.group.visible = !m.hide && flat(m.pos, camera.position) < 240;
     }
   }
   // mahima's shockwave: every monster within r is struck and thrown back; returns how many it reached
   function blast(x, z, r, dmg) {
     let n = 0;
     for (const m of list) {
-      if (m.state === 'gone' || m.state === 'dying') continue;
+      if (!foe(m)) continue;
       const dx = m.pos.x - x, dz = m.pos.z - z, d = Math.hypot(dx, dz); if (d > r) continue;
       n++; m.hp -= dmg; m.f.U.uFlash.value = 1; m.state = 'open'; m.t = 0; m.stun = 2;
       for (let k = 0; k < 8; k++) glide(m, m.pos.x + (dx / (d || 1)) * 9, m.pos.z + (dz / (d || 1)) * 9, 100, 0.12);
@@ -123,8 +131,22 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
     }
     return n;
   }
+  // the Agneya astra: fire in a cone ahead (fx, fz: the way the yatri faces); returns how many it reached
+  function cone(x, z, fx, fz, r, dmg) {
+    let n = 0;
+    for (const m of list) {
+      if (!foe(m)) continue;
+      const dx = m.pos.x - x, dz = m.pos.z - z, d = Math.hypot(dx, dz);
+      if (d > r || (dx * fx + dz * fz) / (d || 1) < 0.55) continue;
+      n++; m.hp -= dmg; m.f.U.uFlash.value = 1; m.state = 'open'; m.t = 0; m.stun = 1.5;
+      if (m.hp <= 0) { m.state = 'dying'; m.t = 0; sfx('dissolve', 0.8); onSlay?.(m); }
+    }
+    return n;
+  }
+  // any foe within r of a point (a siddhi or an astra used where there is need)
+  const near = (x, z, r) => list.some((m) => foe(m) && Math.hypot(m.pos.x - x, m.pos.z - z) < r);
   // garima: a monster that strikes a yatri as heavy as a mountain is left reeling
   const stun = (m, s = 2.6) => { if (m && m.state !== 'dying' && m.state !== 'gone') { m.state = 'open'; m.t = 0; m.stun = s; } };
   let nightK = 0, hidden = false;
-  return { add, strike, update, list, active, blast, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
+  return { add, strike, update, list, active, blast, cone, near, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
 }

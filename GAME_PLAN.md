@@ -22,7 +22,7 @@ near. Five missions: tapas, and one for each siddhi. A siddhi used with no monst
 water) is used for show: +2 papa, pride grows and Mada with it, and from pride 3 tapas and tejas come at half
 speed. Half of a life's tapas carries into the next birth.
 
-**Phase C is built, not yet deployed** (`supabase/`, `js/life/cloud.js`; setup in `supabase/README.md`). Guest
+**Phase C is done and live** (`supabase/`, `js/life/cloud.js`; setup in `supabase/README.md`). Guest
 play is unchanged. With a project named in `js/config.js`, a player signs in by email link from the landing page.
 Signing in sends their save, and each life's acts into an append-only `karma_events` table. Row security keeps every
 player to their own rows, and the browser cannot write a verdict or alter an event. The `judge` function replays a
@@ -31,6 +31,22 @@ forged choices and impossible offers count for nothing. The `birth` function cho
 samskara, the soul's practice and the boons the judged punya pays for. Offline, the browser decides as before and
 sends the acts later. A guest's soul becomes the account's on first sign-in. The `missions` table is left out:
 missions travel in the save. Tests: `node tests/judge.test.mjs`, `node tests/sync.test.mjs`.
+
+**Phase D is done, except Hindi and Tamil** (`js/life/sites.js`, `astra.js`, `tithi.js`). Four stories have their
+own places in Bhurloka, from youth on:
+- **Ekachakra's cart:** escort it from the village to Baka's grove through three ambushes. Baka himself is left to
+  Bhima.
+- **The rishi's fire:** a new altar in the forest. Guard it through a night against rakshasas of Tataka's kind.
+- **The yaksha's lake:** a new lake in the terrain. Three of his nine questions; the server checks each answer by
+  its index, and drinking first is papa.
+- **Gajendra:** from the householder's years, at the same lake. Force fails; calling on Narayana frees him.
+
+Each deed of protection earns an **astra** from the rishi: Agneya, Varuna, then Vayavya (keys 5–7, never loosed with
+no monster near). Each day in Bhurloka is a **tithi**, starting from the real one on the day of birth, with three
+vows: Ekadashi, Shivaratri and Purnima. An untimely death passes through the **preta** state, through the ten days
+of pinda, which go faster for one who gave in life. Svarga has two new boons, full tejas and Agneya remembered. The
+dark half of the month wakes a **vetala** at night. **Not yet:** Hindi and Tamil for the text inside a life, the river
+ghat and the cremation ground as places, and new animal models (that needs a download).
 
 ## 1. The idea in one paragraph
 

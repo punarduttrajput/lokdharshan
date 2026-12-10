@@ -4,6 +4,7 @@
 // browser first, so play never waits on the network; when the player is signed in, cloud.js sends the same events to
 // the server, which gives the verdict and chooses the birth (Phase C).
 import { rule, birthOf } from './karma.js';
+import { tithiOf } from './tithi.js';
 
 const KEY = 'lokdharshan.soul.v1';
 // owner: the account this soul belongs to, once signed in; pending: ended lives not yet all sent to the server
@@ -38,7 +39,9 @@ export function birth() {
     age: 0, played: 0, span: B.span, pranaMax: B.pranaMax, prana: B.prana,
     g: B.g, g0: { ...B.g }, punya: 0, papa: 0, tags: {}, wrongs: [], yields: {}, ledger: [], seen: {}, missions: {}, last: null, cause: null,
     // tejas begins part full; pride begins at nothing
-    tapas: B.tapas, tejas: 40, pride: 0, hunger: 0,
+    tapas: B.tapas, tejas: B.tejas ?? 40, pride: 0, hunger: 0,
+    // Phase D: the astras the rishi has taught, and the lunar day the life began on (festivals follow from it)
+    astras: [...(B.astras || [])], tithi0: tithiOf(new Date()),
     // for the server: the boons bought for this birth, whether the soul began again, and what has been sent
     boons: [...S.boons], fresh: !S.lives && !S.last, sync: { row: false, n: 0, end: false },
   };
@@ -53,6 +56,8 @@ export function reborn(b) {
   if (b.g) { L.g = { ...b.g }; L.g0 = { ...b.g }; }
   if (b.pranaMax) { L.pranaMax = b.pranaMax; L.prana = b.pranaMax; }
   if (b.tapas != null) L.tapas = b.tapas;
+  if (b.tejas != null) L.tejas = b.tejas;
+  if (Array.isArray(b.astras)) L.astras = [...b.astras];
   L.sync.row = true; save();
 }
 // the server's verdict: its numbers stand in place of this browser's

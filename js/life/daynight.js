@@ -58,12 +58,14 @@ export function dayNight({ scene, renderer, Y, own }, { speed = 1 } = {}) {
   const flame = new THREE.PointLight(new THREE.Color('#ffb35a'), 0, 26, 1.4);
   flame.position.set(0, 0.6, 0); (Y.y.flame || Y.y).add(flame);
 
-  let f = 0, last = null;
+  let f = 0, last = null, day = 0;
   return {
     get f() { return f; }, get part() { return last; },
+    // the days lived so far in this life (each is one tithi, js/life/tithi.js)
+    get day() { return day; },
     // played: the life's seconds of play; returns the part of the day when it changes, else null
     update(played, t) {
-      f = ((played * speed) / DAY_SECONDS + 0.04) % 1;
+      day = Math.floor((played * speed) / DAY_SECONDS + 0.04); f = ((played * speed) / DAY_SECONDS + 0.04) % 1;
       const H = hourOf(f), n = H.night, gw = H.glow;
       U.uNight.value = n; U.uGlow.value = gw; U.uTime.value = t;
       sky.visible = n > 0.001 || gw > 0.001;

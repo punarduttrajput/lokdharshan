@@ -456,7 +456,7 @@ export function createReal(ctx) {
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);
   }
 
-  let shape = () => 0, walkable = () => true, update = () => {}, bloom = null, waterLevel = -99, stone, build = () => {}, station = () => null, shadowsPending = false, stand = null;
+  let lake = null, shape = () => 0, walkable = () => true, update = () => {}, bloom = null, waterLevel = -99, stone, build = () => {}, station = () => null, shadowsPending = false, stand = null;
   const anims = []; // per-frame animations of station scenes (waterfalls, fire, the Earth rising)
   const staticShadows = () => { if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; shadowsPending = true; } };
   scene.background = null;
@@ -481,7 +481,10 @@ export function createReal(ctx) {
       (x, z) => (x < -70 ? Math.abs(z - (0.12 * (x + 70) + Math.sin(x * 0.028) * 8)) : 1e9),
       (x, z) => (z < -70 ? Math.abs(x - (0.12 * (-z - 70) + Math.sin(z * 0.031) * 6)) : 1e9),
     ];
-    const riverD = (x, z) => Math.min(RIVERS[0](x, z), RIVERS[1](x, z), RIVERS[2](x, z), RIVERS[3](x, z));
+    // and a lake in the forest between the places, where a yaksha keeps the water and Gajendra came to bathe (the
+    // story game's missions, js/life/sites.js): to the land it is one more river, a round one
+    const LAKE = { x: -84, z: 94, r: 15 }; lake = LAKE;
+    const riverD = (x, z) => Math.min(RIVERS[0](x, z), RIVERS[1](x, z), RIVERS[2](x, z), RIVERS[3](x, z), Math.max(0, Math.hypot(x - LAKE.x, z - LAKE.z) - LAKE.r));
     const LAND = line[0]; // where the yatri steps ashore
     shape = (x, z) => {
       const r = Math.hypot(x, z), c = coast(x, z);
@@ -940,7 +943,7 @@ export function createReal(ctx) {
 
   const baseUpdate = update;
   return {
-    kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, get bloom() { return bloom; },
+    kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; },
     // where the yatri's feet are: the ground, or a bridge deck over a river
     standHeight: (x, z) => (stand ? stand(x, z) : shape(x, z)),
     build: (curve) => build(curve), station: (s, g, kit) => station(s, g, kit),

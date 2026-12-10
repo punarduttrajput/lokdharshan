@@ -127,6 +127,43 @@ export const SITUATIONS = [
       { text: 'Set your affairs in order first', g: { r: 2 }, note: 'You spent your last days on your affairs' },
       { text: 'Rage at the curse that brought death near', g: { t: 2 }, ripu: 'krodha', note: 'You raged against death' },
     ] },
+
+  // ---- the story missions of a life in Bhurloka (Phase D): met at their own places, never drawn at random ----
+  // The player helps in these places; the deed that ends each story belongs to its own hero.
+  { stage: 'mission', id: 'ekachakra', source: 'Mahabharata, Adi Parva (the slaying of Baka)', story: 'Ekachakra and the rakshasa Baka',
+    text: 'Each week this village must send Baka a cart of rice, two buffaloes and the man who drives them. This week it is a poor family’s turn, and they are weeping over which of them will go.',
+    options: [
+      { text: 'Go with the cart yourself, and bring the carter home', g: { s: 1, r: 1 }, tags: ['dana'], note: 'You went with Ekachakra’s cart so the carter would come home' },
+      { text: 'Give the family food for their journey, and stay', g: { r: 1 }, note: 'You gave the family food, and stayed behind' },
+      { text: 'It is not your turn; shut your door', g: { t: 1 }, wrong: N.abandon, note: 'You shut your door on Ekachakra’s family' },
+    ] },
+  { stage: 'mission', id: 'yajna', source: 'Ramayana, Bala Kanda 24–30', story: 'The rishi’s fire',
+    text: 'A rishi keeps a sacrificial fire in the forest. Every night rakshasas of Tataka’s kind come to pour filth on it and break his vow. “Will you guard the fire until dawn?”',
+    options: [
+      { text: 'Stay, and guard the fire through the night', g: { s: 1 }, note: 'You promised to guard the rishi’s fire' },
+      { text: 'Tell him you have your own work to do', g: { r: 1 }, note: 'You left the rishi to guard his own fire' },
+    ] },
+  { stage: 'mission', id: 'gajendra', source: 'Bhagavata Purana 8.2–4', story: 'Gajendra in the lake',
+    text: 'At the lake a great elephant is held fast by a crocodile. He has pulled for a long time; his strength is going. He lifts a lotus in his trunk toward the sky.',
+    options: [
+      { text: 'Strike at the crocodile', note: 'You struck at the crocodile' },
+      { text: 'Call on Narayana with him, as Gajendra calls', g: { s: 2 }, tags: ['bhakti'], note: 'You called on the Lord with Gajendra, and the crocodile let go' },
+      { text: 'It is the way of the wild; walk on', g: { t: 1 }, note: 'You left the elephant to the water' },
+    ] },
+];
+
+// The yaksha's questions at the lake (Mahabharata, Aranyaka Parva, the Yaksha Prashna; Yudhishthira's answers, in our words).
+// The first answer is the right one; the game shuffles them, and the judge checks the index against this list.
+export const YAKSHA = [
+  { id: 'earth', q: 'What is heavier than the earth?', a: ['A mother', 'A mountain of gold', 'The ocean'] },
+  { id: 'sky', q: 'What is higher than the sky?', a: ['A father', 'Mount Meru', 'The pole star'] },
+  { id: 'wind', q: 'What is swifter than the wind?', a: ['The mind', 'Garuda', 'Lightning'] },
+  { id: 'grass', q: 'What is more numerous than the grass?', a: ['Thoughts', 'The stars', 'Grains of sand'] },
+  { id: 'wonder', q: 'What is the greatest wonder?', a: ['Every day beings go to Yama’s house, yet those left behind live as if they never will', 'The sun rising each morning', 'The Ganga falling from Vishnu’s foot'] },
+  { id: 'path', q: 'Arguments lead nowhere and the sages differ. What, then, is the path?', a: ['The way the great ones have walked', 'The way that brings the most wealth', 'Whatever way one’s mind likes'] },
+  { id: 'pride', q: 'What, given up, makes one dear to all?', a: ['Pride', 'Wealth', 'Home'] },
+  { id: 'anger', q: 'What, given up, leaves no sorrow behind?', a: ['Anger', 'Food', 'Sleep'] },
+  { id: 'friend', q: 'Who is the friend of one who is dying?', a: ['The gifts they gave', 'Their physician', 'Their enemies'] },
 ];
 
 // The last thought: "whatever state one remembers on leaving the body, that one attains" (Gita 8.6).

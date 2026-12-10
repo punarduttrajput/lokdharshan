@@ -31,6 +31,14 @@ const RULES = {
   siddhi: (d) => ({ punya: 3, g: { s: 1 }, tags: ['tapas'], note: `By tapas, ${d.name} came to you` }),
   siddhi_show: (d) => ({ papa: 2, g: { r: 1 }, ripu: 'mada', note: `You used ${d.name} for show` }),
   injured: () => ({}),
+  // the story missions (Phase D): a place or a person kept safe; the yaksha answered (the judge checks the answer
+  // against the list, by index); his water drunk before answering, as Yudhishthira's brothers did, is pride
+  protect: (d) => ({ punya: 6, g: { s: 1 }, tags: ['protect'], note: `You kept ${d.name} safe` }),
+  answer: (d) => d.right ? { punya: 3, g: { s: 1 }, tags: ['jnana'], note: `You answered the yaksha: “${d.a}”` } : { note: 'The yaksha told you the answer you did not know' },
+  drink: () => ({ papa: 2, g: { r: 1 }, ripu: 'mada', note: 'You drank from the yaksha’s lake before answering him' }),
+  // an astra is taught to one who has protected others; a vow kept on its festival day (Ekadashi, Shivaratri, Purnima)
+  astra: (d) => ({ punya: 2, g: { s: 1 }, note: `The rishi taught you the ${d.name} astra` }),
+  vrata: (d) => ({ punya: 5, g: { s: 1 }, tags: ['bhakti'], note: `You kept the vow of ${d.name}` }),
 };
 export function rule(type, data) { return (RULES[type] || (() => ({})))(data) || {}; }
 
@@ -75,6 +83,8 @@ export const BOONS = [
   { id: 'prana', name: 'Strong prana', text: 'Begin your next life with a quarter more prana.', cost: 15 },
   { id: 'long', name: 'A long life', text: 'Twelve more years in your next life.', cost: 20 },
   { id: 'ashram', name: 'Birth near the rishis', text: 'Be born in a forest ashram, where stillness comes easily.', cost: 25 },
+  { id: 'tejas', name: 'A bright fire within', text: 'Begin your next life with tejas full.', cost: 10 },
+  { id: 'astra', name: 'The rishi’s teaching remembered', text: 'Begin your next life knowing the Agneya astra.', cost: 20 },
 ];
 export function birthOf({ samskara = null, boons = [], practice = 0 } = {}, rand = Math.random) {
   const has = (id) => boons.includes(id);
@@ -82,7 +92,8 @@ export function birthOf({ samskara = null, boons = [], practice = 0 } = {}, rand
   const g = { s: 0, r: 0, t: 0 }; if (samskara?.g) for (const x in samskara.g) if (x in g) g[x] += Math.max(-2, Math.min(2, +samskara.g[x] || 0));
   const pranaMax = 100 + (has('prana') ? 25 : 0);
   // tapas: half of the soul's best practice returns (Gita 6.43)
-  return { place: B.place, line: B.line, lean, g, span: 62 + Math.round(rand() * 20) + (has('long') ? 12 : 0), pranaMax, prana: pranaMax, tapas: Math.floor((practice || 0) * 0.5) };
+  return { place: B.place, line: B.line, lean, g, span: 62 + Math.round(rand() * 20) + (has('long') ? 12 : 0), pranaMax, prana: pranaMax, tapas: Math.floor((practice || 0) * 0.5),
+    tejas: has('tejas') ? 100 : 40, astras: has('astra') ? ['agneya'] : [] };
 }
 
 // what carries into the next birth

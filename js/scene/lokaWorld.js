@@ -700,6 +700,13 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (reduce) { camera.position.copy(pos); controls.target.copy(target); controls.update(); then?.(); return; }
     flight = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: clock.getElapsedTime(), dur, then, lift: Math.min(14, camera.position.distanceTo(pos) * 0.18) };
   }
+  // walking freely: to any point of the land (a mission's site), along the path and then straight to it
+  function walkTo(x, z) {
+    if (!Y || ripus?.active) return;
+    const from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), to = Y.nearestOnTrail(x, z), step = to >= from ? 2 : -2, way = [];
+    for (let k = from; step > 0 ? k <= to : k >= to; k += step) { const [px, pz] = Y.trail[k]; if (!Y.spots.some((o) => o.r && Math.hypot(px - o.x, pz - o.z) < o.r + 1.5)) way.push([px, pz]); }
+    Y.auto = { i: null, way, x, z, far: way.length > 30 };
+  }
   function go(i) {
     i = Math.max(0, Math.min(stations.length - 1, i));
     // walking freely: the yatri sets off toward the station and it opens on arrival
@@ -824,7 +831,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
     free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null, get moved() { return Y?.moved || 0; },
-    go, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
+    go, walkTo, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
       disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
