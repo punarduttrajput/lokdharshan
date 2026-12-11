@@ -21,7 +21,13 @@ export function hourOf(f) {
   return { night, glow, part: PARTS.reduce((m, p) => (f >= p.from ? p : m), PARTS[0]) };
 }
 
-export function dayNight({ scene, renderer, Y, own }, { speed = 1 } = {}) {
+// still: a world with no day or night (the bila-svargas, lit by jewels, SB 5.24.11): the days are counted, nothing changes
+export function dayNight({ scene, renderer, Y, own }, { speed = 1, still = false } = {}) {
+  if (still) {
+    let f = 0, day = 0, last = null;
+    return { get f() { return f; }, get part() { return last; }, get day() { return day; }, night: () => 0, dispose() {},
+      update(played) { day = Math.floor((played * speed) / DAY_SECONDS + 0.04); f = ((played * speed) / DAY_SECONDS + 0.04) % 1; const p = PARTS[0], ch = p !== last; last = p; return ch ? p : null; } };
+  }
   // what the world was built with, to grade from
   const hemis = [], suns = [];
   scene.traverse((o) => { if (o.isHemisphereLight) hemis.push([o, o.intensity, o.color.clone(), o.groundColor.clone()]); else if (o.isDirectionalLight) suns.push([o, o.intensity, o.color.clone()]); });

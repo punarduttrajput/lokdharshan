@@ -39,6 +39,8 @@ const RULES = {
   // an astra is taught to one who has protected others; a vow kept on its festival day (Ekadashi, Shivaratri, Purnima)
   astra: (d) => ({ punya: 2, g: { s: 1 }, note: `The rishi taught you the ${d.name} astra` }),
   vrata: (d) => ({ punya: 5, g: { s: 1 }, tags: ['bhakti'], note: `You kept the vow of ${d.name}` }),
+  // Phase E: a monster's rage turned by vashitva instead of its life taken; while protecting, as much as a slaying
+  calm: (d) => ({ punya: d.protecting ? 8 : 3, g: { s: 1 }, note: d.protecting ? `You turned a ${d.what} from ${d.whom || 'others'} without a blow` : `You turned a ${d.what} from its rage without a blow` }),
 };
 export function rule(type, data) { return (RULES[type] || (() => ({})))(data) || {}; }
 
@@ -67,6 +69,11 @@ export const SIDDHIS = [
   { id: 'garima', name: 'Garima', sa: 'गरिमा', key: '2', need: 35, cost: 30, dur: 5, text: 'Heavy as a mountain: no blow moves or hurts you, and the one who strikes is left reeling.' },
   { id: 'anima', name: 'Anima', sa: 'अणिमा', key: '3', need: 60, cost: 30, dur: 7, text: 'Small as an atom: the monsters lose sight of you.' },
   { id: 'mahima', name: 'Mahima', sa: 'महिमा', key: '4', need: 90, cost: 55, dur: 2.6, text: 'Vast: you grow huge, and the shock of it throws back every monster near.' },
+  // Phase E: the other four of the Bhagavata's eight (11.15.4–5), on the second row of keys
+  { id: 'prapti', name: 'Prapti', sa: 'प्राप्ति', key: 'z', need: 130, cost: 35, dur: 0, text: 'Reach: be at once at any tirtha where you have had darshan.' },
+  { id: 'prakamya', name: 'Prakamya', sa: 'प्राकाम्य', key: 'x', need: 175, cost: 40, dur: 9, text: 'Will unobstructed: pass through rock and water as through air.' },
+  { id: 'ishitva', name: 'Ishitva', sa: 'ईशित्व', key: 'c', need: 225, cost: 50, dur: 6, text: 'Lordship over the elements: fire and wind ring you, and burn every monster that comes near.' },
+  { id: 'vashitva', name: 'Vashitva', sa: 'वशित्व', key: 'v', need: 280, cost: 45, dur: 0, text: 'Mastery over beings: the nearest monster’s rage goes out of it, and it leaves in peace.' },
 ];
 export const siddhiById = (id) => SIDDHIS.find((s) => s.id === id);
 export const TEJAS_MAX = 100;

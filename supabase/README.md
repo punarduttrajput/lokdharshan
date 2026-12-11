@@ -57,6 +57,7 @@ The project `ngjdmsynsgthmlfbjgtx` was set up on 2026-12-10 through the Supabase
   right answers, the last thoughts, which endings return). `node tests/server-copy.test.mjs` checks it against the game.
 - After any change to `js/life/judge.js`, `js/life/karma.js` or `js/data/janma.js`, update that copy if needed and
   deploy both functions again. Phase D (2026-12-10) was deployed this way: version 2 of `judge` and `birth`.
+  Phase E (2026-12-12, the `calm` deed, the siddha, the bali and bhogavati situations): version 3 of both.
 
 ## Things to know
 

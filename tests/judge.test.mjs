@@ -2,7 +2,7 @@
 import { pathToFileURL, fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { judgeLife, toEvents } = await import(pathToFileURL(root + '/js/life/judge.js'));
-const { rule, verdict, birthOf } = await import(pathToFileURL(root + '/js/life/karma.js'));
+const { rule, verdict, birthOf, SIDDHIS } = await import(pathToFileURL(root + '/js/life/karma.js'));
 const { SITUATIONS } = await import(pathToFileURL(root + '/js/data/janma.js'));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
@@ -26,7 +26,7 @@ for (let i = 0; i < 50; i++) cheat.push({ seq: 100 + i, type: 'darshan', data: {
 cheat.push({ seq: 200, type: 'choice', data: { id: S.id, k: 0, option: { g: { s: 99 }, tags: ['dana'] } } });
 cheat.push({ seq: 201, type: 'choice', data: { id: 'nope', k: 0 } });
 cheat.push({ seq: 202, type: 'offer', data: { amount: -500, where: 'x' } });
-cheat.push({ seq: 203, type: 'siddhi', data: { name: 'Ishitva' } });
+cheat.push({ seq: 203, type: 'siddhi', data: { name: 'Kamavasayita' } }); // the Bhagavata's eighth, not in this game
 const c = judgeLife(cheat, { g: { s: 50 }, cause: { kind: 'age' } });
 ok(c.punya === j.punya && c.papa === j.papa, `repeats, forged options, a negative offer and unknown siddhis add nothing (${c.punya})`);
 ok(c.g.s <= j.g.s + 2, `starting gunas clamped (s ${c.g.s})`);
@@ -53,7 +53,20 @@ const D = [
 const d = judgeLife(D, { cause: { kind: 'age' } });
 ok(d.punya === 3 + 5 + 2 + 6 && d.papa === 2, `the yaksha's answers checked by index, unknown names and repeats ignored (punya ${d.punya}, papa ${d.papa})`);
 ok(d.tags.jnana === 1 && d.tags.bhakti === 1, `one answer is jnana, one vow is bhakti (${JSON.stringify(d.tags)})`);
-ok(SITUATIONS.filter((s) => s.stage === 'mission').length === 3, 'the three story choices are kept out of the random pool (stage "mission")');
+ok(SITUATIONS.filter((s) => s.stage === 'mission').length === 6, 'the six story choices are kept out of the random pool (stage "mission")');
+
+// ---- Phase E: the last four siddhis, vashitva's calming, the siddha, Bali and Bhogavati ----
+const E = [
+  { type: 'siddhi', data: { name: 'Vashitva' } }, { type: 'siddhi', data: { name: 'Prapti' } },   // +3 each; practice 280
+  { type: 'calm', data: { what: 'rakshasa' } }, { type: 'calm', data: { what: 'bhuta', protecting: true, whom: 'the siddha' } }, // +3, +8
+  { type: 'protect', data: { name: 'the siddha' } },                                                // +6
+  { type: 'choice', data: { id: 'bali', k: 0 } },                                                   // s 2: +6, bhakti
+  { type: 'choice', data: { id: 'bhogavati', k: 2 } },                                              // t 2: +6 papa, +2 (a wrong): 8
+].map((e, seq) => ({ seq, ...e }));
+const e = judgeLife(E, { cause: { kind: 'age' } });
+ok(e.punya === 3 + 3 + 3 + 8 + 6 + 6 && e.papa === 8, `phase E acts by the same rules (punya ${e.punya}, papa ${e.papa})`);
+ok(e.practice === 280, `vashitva's practice is the deepest (${e.practice})`);
+ok(SIDDHIS.length === 8 && new Set(SIDDHIS.map((s) => s.key)).size === 8 && SIDDHIS.every((s, i) => !i || s.need > SIDDHIS[i - 1].need), 'eight siddhis, each with its own key, each deeper than the last');
 
 // birth
 const b = birthOf({ samskara: { lean: 't', g: { t: 9 } }, boons: ['ashram', 'long'], practice: 61 }, () => 0.5);

@@ -8,7 +8,7 @@ import { SITUATIONS, LAST, ENDINGS, YAKSHA } from '../data/janma.js';
 // acts that count once in a life, however often they are sent (by name; an answer by its question)
 const ONCE = { darshan: 1, place: 1, siddhi: 1, overcome: 1, protect: 1, astra: 1, vrata: 1, drink: 1 };
 // the names these acts may carry: anything else is not in the game, and counts for nothing
-const NAMED = { astra: ['Agneya', 'Varuna', 'Vayavya'], vrata: ['Ekadashi', 'Shivaratri', 'Purnima'], protect: ['Ekachakra’s carter', 'the rishi’s fire', 'Gajendra'] };
+const NAMED = { astra: ['Agneya', 'Varuna', 'Vayavya'], vrata: ['Ekadashi', 'Shivaratri', 'Purnima'], protect: ['Ekachakra’s carter', 'the rishi’s fire', 'Gajendra', 'the siddha'] };
 const clampG = (g) => { const o = { s: 0, r: 0, t: 0 }; if (g) for (const k in o) o[k] = Math.max(-2, Math.min(2, Math.round(+g[k] || 0))); return o; };
 
 // events: [{ seq, type, data }]; start: { g, cause, last }. A choice is resolved from the situation's own options

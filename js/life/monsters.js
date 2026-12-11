@@ -84,7 +84,12 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       const f = m.f, K = m.K, d = flat(m.pos, Y.pos); m.t += dt;
       f.U.uFlash.value = Math.max(0, f.U.uFlash.value - dt * 2.5);
       if (m.state === 'gone') continue;
-      if (m.state === 'dying') { f.U.uDiss.value = Math.min(1, m.t / 2.2); f.eyes.forEach((e) => { e.material.opacity = Math.max(0, 1 - m.t * 2); }); f.aura.material.color.lerp(GOLD, 0.1); f.ring.material.opacity = 0;
+      if (m.state === 'dying' && m.calm) {
+        // calmed by vashitva: no blow, no dissolving; its rage gone, it turns and walks away and fades from sight
+        const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, l = Math.hypot(dx, dz) || 1; glide(m, m.pos.x + (dx / l) * 5, m.pos.z + (dz / l) * 5, 3, dt);
+        f.U.uAlpha.value = Math.max(0, 1 - Math.max(0, m.t - 2.5) / 2.5); f.eyes.forEach((e) => { e.material.opacity = Math.max(0, 1 - m.t); }); f.aura.material.color.lerp(C('#f4f0ff'), 0.05); f.ring.material.opacity = 0;
+        if (m.t > 5) { m.state = 'gone'; f.group.visible = false; }
+      } else if (m.state === 'dying') { f.U.uDiss.value = Math.min(1, m.t / 2.2); f.eyes.forEach((e) => { e.material.opacity = Math.max(0, 1 - m.t * 2); }); f.aura.material.color.lerp(GOLD, 0.1); f.ring.material.opacity = 0;
         if (m.t > 2.3) { m.state = 'gone'; f.group.visible = false; } }
       else if (Y.dead) { m.state = 'idle'; }
       else if (m.state === 'idle') {
@@ -145,8 +150,11 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   }
   // any foe within r of a point (a siddhi or an astra used where there is need)
   const near = (x, z, r) => list.some((m) => foe(m) && Math.hypot(m.pos.x - x, m.pos.z - z) < r);
+  // the nearest foe within r, and vashitva's calming of it: it counts as overcome, but nothing is slain
+  const nearest = (x, z, r) => { let b = null, bd = r; for (const m of list) { if (!foe(m)) continue; const d = Math.hypot(m.pos.x - x, m.pos.z - z); if (d < bd) { bd = d; b = m; } } return b; };
+  const calm = (m) => { if (!foe(m)) return false; m.state = 'dying'; m.calm = true; m.t = 0; return true; };
   // garima: a monster that strikes a yatri as heavy as a mountain is left reeling
   const stun = (m, s = 2.6) => { if (m && m.state !== 'dying' && m.state !== 'gone') { m.state = 'open'; m.t = 0; m.stun = s; } };
   let nightK = 0, hidden = false;
-  return { add, strike, update, list, active, blast, cone, near, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
+  return { add, strike, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
 }

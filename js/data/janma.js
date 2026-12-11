@@ -150,6 +150,27 @@ export const SITUATIONS = [
       { text: 'Call on Narayana with him, as Gajendra calls', g: { s: 2 }, tags: ['bhakti'], note: 'You called on the Lord with Gajendra, and the crocodile let go' },
       { text: 'It is the way of the wild; walk on', g: { t: 1 }, note: 'You left the elephant to the water' },
     ] },
+  // Phase E: the worlds the siddhis open, Bhuvarloka above and the bila-svargas below
+  { stage: 'mission', id: 'siddha', source: 'Bhagavata Purana 5.24.5 (the beings of the middle air)', story: 'A siddha in the clouds',
+    text: 'On a bank of cloud a siddha sits in meditation, far beyond the world. But the middle air belongs to pishachas and rakshasas too, and they are gathering round him. He does not open his eyes.',
+    options: [
+      { text: 'Stand over him and keep them off', g: { s: 1 }, note: 'You stood guard over a siddha in the clouds' },
+      { text: 'He is a siddha; he can look after himself', g: { r: 1 }, note: 'You left the siddha to his own powers' },
+    ] },
+  { stage: 'mission', id: 'bali', source: 'Bhagavata Purana 8.22–23 (Bali in Sutala)', story: 'Bali Maharaja’s court',
+    text: 'In Sutala, richer than Svarga, Bali receives you as a guest from the earth. He gave the three worlds to Vamana, and the Lord himself now keeps his door. “What can I give you?” he asks.',
+    options: [
+      { text: 'Ask him only how he gave everything away', g: { s: 2 }, tags: ['bhakti'], note: 'You asked Bali only how he gave himself away, and listened' },
+      { text: 'Accept the gold he gives every guest', g: { r: 1 }, note: 'You took a guest’s gift of gold in Sutala' },
+      { text: 'Ask for jewels enough to make you rich at home', g: { t: 2 }, ripu: 'lobha', note: 'You asked the king of Sutala for a fortune' },
+    ] },
+  { stage: 'mission', id: 'bhogavati', source: 'Vishnu Purana 2.5 (Narada’s praise of Patala)', story: 'Bhogavati, the city of the nagas',
+    text: 'Light from the jewels on a thousand hoods fills Bhogavati. Narada once said that Patala is more beautiful than Indra’s heaven. Music, gardens and rest are offered to you.',
+    options: [
+      { text: 'Bow to the city, and go back to the life that is yours', g: { s: 1 }, tags: ['jnana'], note: 'You saw Bhogavati and went back to your own life' },
+      { text: 'Stay a while among its pleasures', g: { r: 2 }, ripu: 'kama', note: 'You lost years among the pleasures of Bhogavati' },
+      { text: 'Take a jewel from a sleeping naga’s hood', g: { t: 2 }, ripu: 'lobha', wrong: N.steal, note: 'You took a jewel from a naga’s hood' },
+    ] },
 ];
 
 // The yaksha's questions at the lake (Mahabharata, Aranyaka Parva, the Yaksha Prashna; Yudhishthira's answers, in our words).

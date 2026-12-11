@@ -1296,4 +1296,14 @@ body.life-dying .world-stage { filter: grayscale(.8) brightness(.6); transition:
 .jm-preta ol { list-style: none; margin: 6px 0 8px; padding-left: 0; display: grid; gap: 3px; font-size: 14px; color: rgba(255,255,255,.8); }
 .jm-preta li { animation: pretaDay .5s ease-out; }
 @keyframes pretaDay { from { opacity: 0; transform: translateY(6px); } }
-@media (max-width: 640px) { .lh-prana i { width: 110px; } .life-pad { bottom: 120px; right: 10px; } .life-siddhis { bottom: 172px; right: 10px; flex-wrap: wrap; justify-content: flex-end; } .life-siddhis.life-astras { bottom: 218px; } }
+/* Phase E: the last four siddhis on a row above the first four (the astras move up above them once any has come);
+   the button that rises to Bhuvarloka; the second row's colour */
+.life-siddhis.life-siddhis2 { bottom: 196px; }
+.life-siddhis2 button { border-color: rgba(160,220,255,.55); color: #d8f0ff; }
+body:has(.life-siddhis2 button:not([hidden])) .life-siddhis.life-astras { bottom: 242px; }
+.life-rise { position: fixed; right: 24px; bottom: 292px; z-index: 7; pointer-events: auto; padding: 12px 22px; border-radius: 40px; border: 1px solid #bfe8ff; background: rgba(40,80,120,.82); color: #fff; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 0 22px rgba(160,220,255,.55); animation: riseGlow 2s ease-in-out infinite; }
+.life-rise[hidden] { display: none; }
+@keyframes riseGlow { 50% { box-shadow: 0 0 34px rgba(190,232,255,.9); } }
+body.ripu-on .life-rise, body.life-dying .life-rise { display: none; }
+@media (max-width: 640px) { .lh-prana i { width: 110px; } .life-pad { bottom: 120px; right: 10px; } .life-siddhis { bottom: 172px; right: 10px; flex-wrap: wrap; justify-content: flex-end; } .life-siddhis.life-astras { bottom: 218px; }
+  .life-siddhis.life-siddhis2 { bottom: 218px; } body:has(.life-siddhis2 button:not([hidden])) .life-siddhis.life-astras { bottom: 264px; } .life-rise { right: 10px; bottom: 312px; } }

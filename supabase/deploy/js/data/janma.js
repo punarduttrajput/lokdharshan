@@ -25,6 +25,9 @@ export const SITUATIONS = [
   { id: 'ekachakra', options: [o({ s: 1, r: 1 }, { tags: ['dana'], note: 'You went with Ekachakra’s cart so the carter would come home' }), o({ r: 1 }, { note: 'You gave the family food, and stayed behind' }), o({ t: 1 }, { wrong: N.abandon, note: 'You shut your door on Ekachakra’s family' })] },
   { id: 'yajna', options: [o({ s: 1 }, { note: 'You promised to guard the rishi’s fire' }), o({ r: 1 }, { note: 'You left the rishi to guard his own fire' })] },
   { id: 'gajendra', options: [{ note: 'You struck at the crocodile' }, o({ s: 2 }, { tags: ['bhakti'], note: 'You called on the Lord with Gajendra, and the crocodile let go' }), o({ t: 1 }, { note: 'You left the elephant to the water' })] },
+  { id: 'siddha', options: [o({ s: 1 }, { note: 'You stood guard over a siddha in the clouds' }), o({ r: 1 }, { note: 'You left the siddha to his own powers' })] },
+  { id: 'bali', options: [o({ s: 2 }, { tags: ['bhakti'], note: 'You asked Bali only how he gave himself away, and listened' }), o({ r: 1 }, { note: 'You took a guest’s gift of gold in Sutala' }), o({ t: 2 }, { ripu: 'lobha', note: 'You asked the king of Sutala for a fortune' })] },
+  { id: 'bhogavati', options: [o({ s: 1 }, { tags: ['jnana'], note: 'You saw Bhogavati and went back to your own life' }), o({ r: 2 }, { ripu: 'kama', note: 'You lost years among the pleasures of Bhogavati' }), o({ t: 2 }, { ripu: 'lobha', wrong: N.steal, note: 'You took a jewel from a naga’s hood' })] },
 ];
 export const YAKSHA = [
   { id: 'earth', a: ['A mother'] }, { id: 'sky', a: ['A father'] }, { id: 'wind', a: ['The mind'] }, { id: 'grass', a: ['Thoughts'] },

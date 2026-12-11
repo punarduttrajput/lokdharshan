@@ -10,9 +10,13 @@ import { createSiddhis } from './siddhi.js';
 import { createSites } from './sites.js';
 import { createAstras } from './astra.js';
 
-export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, siddhi, astra, sites: siteHooks, fast = 1 }) {
+// realm: the world the life is in for now (Phase E): Bhurloka, or Bhuvarloka above, or a bila-svarga below
+export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, siddhi, astra, sites: siteHooks, fast = 1, realm = 'bhur' }) {
   return (api) => {
     const { Y, container, stations, trail, ground, walkable } = api;
+    // only Bhurloka has its creatures and its story places; rakshasas and pishachas haunt the middle air too
+    // (SB 5.24.5); the bila-svargas below are lit by jewels, with no day or night and no monsters (SB 5.24.11)
+    const earth = realm === 'bhur', below = api.real?.kind === 'cavern', haunted = !below;
     // a blow: garima takes it (and the monster reels), or it lands
     const M = createMonsters({ ...api, onHit: (m, dmg) => { if (Sd.state.takes(m)) siddhi?.onAbsorb?.(m); else hurt(m, dmg); }, onSlay: (m) => onSlay?.(m) });
 
@@ -25,7 +29,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
       for (const side of [1, -1]) { const off = 16 + (k % 3) * 5, x = x0 + (-dz / l) * off * side, z = z0 + (dx / l) * off * side;
         if (walkable(x, z) && clearOf(x, z, 14)) { spots.push([x, z]); break; } }
     }
-    spots.forEach(([x, z], k) => M.add(k % 3 === 2 ? 'bhuta' : 'rakshasa', x, z));
+    if (haunted) spots.forEach(([x, z], k) => M.add(k % 3 === 2 ? 'bhuta' : 'rakshasa', x, z));
 
     // ---- the yatri's actions ----
     let strikeCd = 0, dodgeT = 0, dodgeCd = 0, swing = 0;
@@ -49,7 +53,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
     pad.querySelector('.lp-dodge').addEventListener('pointerdown', (e) => { e.preventDefault(); dodge(); });
     container.appendChild(pad);
     // the creatures of the land, and the button to feed a cow when one is near
-    const A = createAnimals(api, { onSight, onHarm, onTend, onSpare, onBite: (a) => bite(a), sfx: api.sfx });
+    const A = earth ? createAnimals(api, { onSight, onHarm, onTend, onSpare, onBite: (a) => bite(a), sfx: api.sfx })
+      : { list: [], update() {}, tend() {}, struck() {}, bindPrompt() {}, dispose() {} };
     const feed = document.createElement('button'); feed.type = 'button'; feed.className = 'lp-feed'; feed.hidden = true; feed.innerHTML = 'Feed the cow <kbd>G</kbd>';
     feed.addEventListener('pointerdown', (e) => { e.preventDefault(); tend(); }); pad.prepend(feed);
     A.bindPrompt({ get on() { return !feed.hidden; }, set(on) { feed.hidden = !on; } });
@@ -59,7 +64,10 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
     const shrine = stations.find((s) => s.s.id === 'shiva');
     const nearShrine = () => !!shrine && Math.hypot(Y.pos.x - shrine.x, Y.pos.z - shrine.z) < (shrine.r || 8) + 9;
     // Phase D: the places of the story missions, and the astras
-    const St = createSites(api, L, M, A, siteHooks || {});
+    const St = earth ? createSites(api, L, M, A, siteHooks || {})
+      : { at: () => null, update() {}, nightfall() {}, daybreak() {}, guard() {}, startCart: () => false, gajendra: () => false, freeGajendra() {}, dispose() {}, route: null, lake: null, guarding: false, cartOn: false };
+    // prakamya has need at the cave's mouth, where the way down is through the rock
+    Sd.state.rock = () => { const c = St.at('cave'); return !!c && Math.hypot(Y.pos.x - c.x, Y.pos.z - c.z) < c.r + 6; };
     const As = createAstras(api, L, M, { ...(astra || {}), onVaruna: () => { venom = 0; astra?.onVaruna?.(); } });
 
     // prana lost: to a monster's blow (the default cause), a naga's venom, or hunger
@@ -76,9 +84,10 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
     const HUNGER_PER_YEAR = 14; // about seven years from fed to starving
 
     // ---- the hours: day, dusk, night, Brahma muhurta; bhutas roam the night and fade at dawn ----
-    const DN = dayNight(api, { speed: Math.min(fast, 10) });
+    const DN = dayNight(api, { speed: Math.min(fast, 10), still: below });
     let nightOnes = [];
     function nightfall() {
+      if (!haunted) return;
       const out = [];
       for (let k = 0; k < 14 && out.length < 3; k++) {
         const a = Math.random() * 6.283, r = 38 + Math.random() * 22, x = Y.pos.x + Math.sin(a) * r, z = Y.pos.z + Math.cos(a) * r;
@@ -92,7 +101,9 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
 
     let calmT = 0, hudT = 0;
     return {
-      monsters: M, hours: DN, animals: A, siddhis: Sd, sites: St, astras: As, nearShrine,
+      monsters: M, hours: DN, animals: A, siddhis: Sd, sites: St, astras: As, nearShrine, realm,
+      // a naga's bite from a story (Bhogavati's jewel), as from a naga met on the way
+      bite() { bite(null); },
       get tithi() { return ((L.tithi0 || 0) + DN.day) % 30; },
       update(dt, t) {
         strikeCd -= dt; dodgeCd -= dt; dodgeT -= dt; t0 = t;
@@ -121,7 +132,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
         if (t - hudT > 0.2) { hudT = t; onHUD?.({ near: M.active().length }); }
       },
       // a mission can wake monsters at a place: they come for the yatri from there
-      raid(x, z, n = 2, tag) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; made.push(M.add('rakshasa', x + Math.sin(a) * 14, z + Math.cos(a) * 14, { tag })); } return made; },
+      raid(x, z, n = 2, tag, kinds = ['rakshasa']) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; let px = x + Math.sin(a) * 14, pz = z + Math.cos(a) * 14; if (!walkable(px, pz)) { px = x + Math.sin(a) * 7; pz = z + Math.cos(a) * 7; } made.push(M.add(kinds[k % kinds.length], px, pz, { tag })); } return made; },
       revive() { Y.dead = false; Y.frozen = false; },
       // the yaksha's water drunk unasked: the yatri falls senseless at the shore (never to death)
       faint(n) { L.prana = Math.max(8, L.prana - n); calmT = 0; },

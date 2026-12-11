@@ -3,10 +3,13 @@
 //                     Tataka's kind come for it by night (Ramayana, Bala Kanda)
 //   the lake          a yaksha keeps it (Mahabharata, the Yaksha Prashna); Gajendra is seized in it (Bhagavata 8.2)
 //   Ekachakra's cart  rolls from the village along the path to the grove where Baka waits (Mahabharata, Adi Parva)
+//   the cave          (Phase E) at a cliff's foot in the west: with anima or prakamya, the way down to the bila-svargas
 // What the missions mean (the choices, the karma, the words) is decided in live.js; this file is the world's side.
 import * as THREE from 'three';
+import { rockGeometry } from '../scene/realWorlds.js';
 
 const YAJNA = { x: 178, z: -44 };
+const CAVE = { x: -214, z: -92 }; // near where the cliffs of the west rise from the plain
 
 export function createSites({ scene, own, glowTex, Y, real, ground, walkable, stations, trail }, L, M, A, { onAmbush, onDeliver, onFireBroken, onFireSaved } = {}) {
   const C = (h) => new THREE.Color(h), g0 = new THREE.Group(); scene.add(g0);
@@ -60,6 +63,32 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
   const baka = route ? (() => { const [x, z] = route[route.length - 1], [px, pz] = route[route.length - 3]; const dx = x - px, dz = z - pz, l = Math.hypot(dx, dz) || 1;
     return M.add('baka', x + (dx / l) * 16, z + (dz / l) * 16, { hide: true }); })() : null;
   const C_ = { on: false, s: 0, ambush: [0.22, 0.52, 0.8], raiders: [], done: false };
+
+  // ---- Phase E: the cave at a cliff's foot in the west, the way down to the bila-svargas (SB 5.24.7) ----
+  // the walkable spot near the anchor with the steepest rock behind it; the mouth is set into that rock
+  const cave = (() => {
+    let best = null;
+    for (const r of [0, 4, 8, 12, 16]) for (let a = 0; a < 16; a++) {
+      const x = CAVE.x + Math.sin(a * 0.3927) * r, z = CAVE.z + Math.cos(a * 0.3927) * r; if (!walkable(x, z)) continue;
+      const h = ground(x, z); let rise = 0, dir = 0;
+      for (let b = 0; b < 16; b++) { const d = ground(x + Math.sin(b * 0.3927) * 9, z + Math.cos(b * 0.3927) * 9) - h; if (d > rise) { rise = d; dir = b * 0.3927; } }
+      if (rise > 5 && (!best || rise > best.rise)) best = { x, z, rise, dir };
+    }
+    return best;
+  })();
+  if (cave) {
+    // (right at the foot: the slope behind is steep, and a mouth set further in would be buried in it)
+    const mouth = new THREE.Group(), mx = cave.x + Math.sin(cave.dir) * 1.2, mz = cave.z + Math.cos(cave.dir) * 1.2;
+    mouth.position.set(mx, ground(cave.x, cave.z) - 0.3, mz); mouth.rotation.y = cave.dir + Math.PI; g0.add(mouth);
+    // the jambs and lintel: weathered rocks like the land's own boulders, set into the slope
+    const rockMat = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    const rock = (seed, sx, sy, sz, x, y, z, ry) => { const m = new THREE.Mesh(own(rockGeometry(seed)), rockMat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; mouth.add(m); };
+    rock(11, 1.7, 3.4, 2.2, -3.9, 1.7, -0.4, 0.4); rock(12, 1.6, 3.2, 2.1, 3.9, 1.6, -0.3, 1.1); rock(13, 4.6, 1.5, 2.4, 0, 5.0, -0.8, 0.2);
+    rock(14, 1.3, 1.0, 1.2, -5.8, 0.4, 0.8, 2); rock(15, 1.1, 0.9, 1.0, 5.6, 0.3, 0.9, 0.7);
+    const dark = new THREE.Mesh(own(new THREE.CircleGeometry(2.1, 24)), own(new THREE.MeshBasicMaterial({ color: '#030408' })));
+    dark.scale.y = 1.3; dark.position.set(0, 2.5, 0.7); mouth.add(dark); // in front of the slope, which rises fast behind the foot
+    const breath = glow('#7fd8ff', 4, 0.18); breath.position.set(0, 1.6, 0.2); mouth.add(breath); // jewel-light from below
+  }
   function cartAt(s) { // a point along the route, and the way it faces
     const i = Math.min(route.length - 2, Math.floor(s)), f = Math.min(1, s - i), [x0, z0] = route[i], [x1, z1] = route[i + 1];
     return { x: x0 + (x1 - x0) * f, z: z0 + (z1 - z0) * f, h: Math.atan2(x1 - x0, z1 - z0) };
@@ -79,6 +108,7 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
     if (id === 'yajna') return { x: YAJNA.x, z: YAJNA.z + 6, r: 12 };
     if (id === 'lake') return lake && { x: lake.shore.x, z: lake.shore.z, r: 14 };
     if (id === 'cart') return C_.on && { ...cartAt(C_.s), r: 18 };
+    if (id === 'cave') return cave && { x: cave.x, z: cave.z, r: 9 };
     return null;
   };
 

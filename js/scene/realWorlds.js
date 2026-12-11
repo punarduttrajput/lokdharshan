@@ -69,6 +69,8 @@ function lump(r, seed, squash = 0.85, rough = 0.5, detailLevel = 1) {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + (vnoise(v.x * 1.3 + seed * 17, v.y * 1.3 + v.z * 1.1) - 0.5) * rough; p.setXYZ(i, v.x * k, v.y * k * squash, v.z * k); }
   return plain(g);
 }
+// one weathered rock, coloured dark below and pale above like the boulders of the land (the story game's cave uses it)
+export const rockGeometry = (seed = 40, lo = '#5a554e', hi = '#8f887d') => tint(lump(1, seed, 0.7, 0.9, 2), (cc, x, y) => cc.copy(C(lo)).lerp(C(hi), smooth(-0.6, 0.7, y) * 0.8));
 
 // per-world skies and colours (el is the sun's height in each world's photographed sky, img/sky/<id>.webp)
 const HEAVEN = {

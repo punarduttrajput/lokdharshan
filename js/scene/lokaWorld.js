@@ -566,8 +566,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         const d2 = Math.hypot(nxt.x - s.x, nxt.z - s.z); if (d2 < s.r) { nxt.x = s.x + ((nxt.x - s.x) / (d2 || 1)) * s.r; nxt.z = s.z + ((nxt.z - s.z) / (d2 || 1)) * s.r; }
       }
       const h = real.standHeight(nxt.x, nxt.z);
-      // weightless (laghima), the yatri walks on water too, as far as the shallows off the coast
-      if (real.walkable(nxt.x, nxt.z, h) || (Y.light && h < 7 && Math.hypot(nxt.x, nxt.z) < 380)) { Y.pos.x = nxt.x; Y.pos.z = nxt.z; }
+      // weightless (laghima), the yatri walks on water too, as far as the shallows off the coast; with prakamya,
+      // through rock and water alike, as far as the land goes
+      if (real.walkable(nxt.x, nxt.z, h) || (Y.light && h < 7 && Math.hypot(nxt.x, nxt.z) < 380) || (Y.ghost && Math.hypot(nxt.x, nxt.z) < 380)) { Y.pos.x = nxt.x; Y.pos.z = nxt.z; }
       else { Y.speed *= 0.3; if (Y.auto) Y.auto = null; }
     }
     ripus?.update(dt, amount > 0.05 && !(Y.auto && Math.abs(ix) + Math.abs(iy) < 0.05)); // pulls, push-backs and the solid bodies of the enemies
@@ -701,6 +702,13 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     flight = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: clock.getElapsedTime(), dur, then, lift: Math.min(14, camera.position.distanceTo(pos) * 0.18) };
   }
   // walking freely: to any point of the land (a mission's site), along the path and then straight to it
+  // the yatri set down at a point at once (prapti; coming back from another world), the camera with them
+  function place(x, z, heading) {
+    if (!Y) return;
+    Y.pos.set(x, real.standHeight(x, z), z); Y.auto = null; Y.speed = 0; if (heading != null) Y.heading = heading;
+    // the camera comes too: behind the way the yatri faces, at its usual distance and height
+    const h = Y.heading; camera.position.set(x - Math.sin(h) * 15, Y.pos.y + 7, z - Math.cos(h) * 15); controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z);
+  }
   function walkTo(x, z) {
     if (!Y || ripus?.active) return;
     const from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), to = Y.nearestOnTrail(x, z), step = to >= from ? 2 : -2, way = [];
@@ -831,7 +839,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
     free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null, get moved() { return Y?.moved || 0; },
-    go, walkTo, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
+    go, walkTo, place, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
       disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();

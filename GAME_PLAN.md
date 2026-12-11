@@ -48,6 +48,26 @@ of pinda, which go faster for one who gave in life. Svarga has two new boons, fu
 dark half of the month wakes a **vetala** at night. **Not yet:** Hindi and Tamil for the text inside a life, the river
 ghat and the cremation ground as places, and new animal models (that needs a download).
 
+**Phase E is done, except Hindi and Tamil** (`js/life/siddhi.js`, `live.js`, `sites.js`). The last four of the
+eight siddhis are on a second row of keys (Z X C V), from tapas 130 to 280:
+- **Prapti:** be at once at any shrine of Bhurloka where darshan was had.
+- **Prakamya:** pass through rock and water.
+- **Ishitva:** a ring of fire burns monsters that come near.
+- **Vashitva:** turns the nearest monster from its rage without a blow. It is recorded as `calm`: +3 punya, or +8
+  while protecting, as for a slaying.
+
+A use with no threat, water, rock or sky near counts as for show, as before. The life can now leave Bhurloka and
+come back (`L.realm`); its years go on passing:
+- **Bhuvarloka:** holding laghima with tapas 130 or more, rise on the wind. A siddha meditates among its beings;
+  keep three pishachas off him for his blessing (+20 tapas, full tejas).
+- **The bila-svargas:** a cave at a cliff's foot in the west opens with prakamya or anima. Below lie **Sutala**,
+  where Bali receives guests with Vishnu at his door, and **Patala**, with the naga city of Bhogavati (stay and
+  lose five years; take a jewel and be bitten).
+
+The bila-svargas are still, with no monsters and no day and night grading. The judge knows `calm`, the siddha and
+the three new situations, so the `judge` and `birth` functions were redeployed. **Not yet:** Hindi and Tamil; Atala,
+Vitala, Talatala and Mahatala as places of their own (the cave passes them by); flight in Bhuvarloka itself.
+
 ## 1. The idea in one paragraph
 
 You are a soul. Every play begins with a **janma**, a birth, on the landing page. You are born into **Bhurloka**,
