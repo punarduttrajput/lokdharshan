@@ -41,6 +41,12 @@ const RULES = {
   vrata: (d) => ({ punya: 5, g: { s: 1 }, tags: ['bhakti'], note: `You kept the vow of ${d.name}` }),
   // Phase E: a monster's rage turned by vashitva instead of its life taken; while protecting, as much as a slaying
   calm: (d) => ({ punya: d.protecting ? 8 : 3, g: { s: 1 }, note: d.protecting ? `You turned a ${d.what} from ${d.whom || 'others'} without a blow` : `You turned a ${d.what} from its rage without a blow` }),
+  // Phase F, the ways out. Arpana: the fruit of every deed after this is offered to the Lord (Gita 9.27–28), so it
+  // buys no heaven, and does not bind. Laying down the siddhis, which "waste the time" of one who seeks the Lord
+  // (Bhagavata 11.15.33), is a large step in bhakti. A vision of the higher worlds in deep tapas is jnana.
+  arpana: () => ({ g: { s: 1 }, tags: ['bhakti', 'bhakti', 'arpana'], note: 'You vowed to offer the fruit of every deed to the Lord' }),
+  renounce: () => ({ g: { s: 2 }, tags: ['bhakti', 'bhakti', 'bhakti', 'renounced'], note: 'You laid the siddhis down at the Lord’s feet' }),
+  vision: (d) => ({ punya: 2, g: { s: 1 }, tags: ['jnana'], note: `In deep tapas you saw ${d.name}` }),
 };
 export function rule(type, data) { return (RULES[type] || (() => ({})))(data) || {}; }
 
@@ -48,12 +54,14 @@ export function rule(type, data) { return (RULES[type] || (() => ({})))(data) ||
 // (Gita 2.37: slain protecting dharma, heaven; 8.6: the last thought; 9.21: heaven ends; 14.18: the gunas)
 export function verdict(L) {
   const { s, r, t } = L.g, b = L.tags.bhakti || 0, j = L.tags.jnana || 0;
-  if (L.last === 'name') return b >= 4 && s > t ? 'vaikuntha' : 'grace';
+  // the name at the end: Vaikuntha for a life of bhakti, or one whose deeds or siddhis were given to the Lord (Phase F)
+  if (L.last === 'name') return (b >= 4 || L.tags.arpana || L.tags.renounced) && s > t ? 'vaikuntha' : 'grace';
   if (L.cause?.protecting) return 'svarga';
   const sattva = s > r && s > t;
   if (sattva && L.last === 'self' && j >= 2) return 'brahmaloka';
   if (L.papa > L.punya && L.papa >= 6) return 'naraka';
-  if (L.punya >= 20 && L.punya > L.papa * 2 && L.last !== 'family' && L.last !== 'wealth') return 'svarga';
+  // offered fruit is not enjoyed in heaven: a life under the vow of arpana does not go to Svarga by its punya
+  if (!L.tags.arpana && L.punya >= 20 && L.punya > L.papa * 2 && L.last !== 'family' && L.last !== 'wealth') return 'svarga';
   return 'bhur';
 }
 // the naraka: the wrong done most often (latest if tied); with none named, the enemy given way to most decides
@@ -76,6 +84,12 @@ export const SIDDHIS = [
   { id: 'vashitva', name: 'Vashitva', sa: 'वशित्व', key: 'v', need: 280, cost: 45, dur: 0, text: 'Mastery over beings: the nearest monster’s rage goes out of it, and it leaves in peace.' },
 ];
 export const siddhiById = (id) => SIDDHIS.find((s) => s.id === id);
+// Phase F: the higher worlds seen in deep tapas at Shiva's shrine, as teachings (GAME_PLAN 3.8), each at a depth
+export const VISIONS = [
+  { name: 'Maharloka', world: 'mahar', need: 60 },
+  { name: 'Janaloka', world: 'jana', need: 130 },
+  { name: 'Tapoloka', world: 'tapa', need: 225 },
+];
 export const TEJAS_MAX = 100;
 
 // ---- birth: where the soul is born follows what it carries (a place and a circumstance, never a caste) ----

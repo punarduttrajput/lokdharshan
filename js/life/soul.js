@@ -86,6 +86,8 @@ export function setLast(last) { if (S.life) { S.life.last = last; save(); } }
 export function close(end, samskara) {
   const L = S.life; if (!L) return;
   S.lives++; S.endings[end] ||= new Date().toISOString();
+  // a liberation is remembered by the soul's record, even across new cycles (Phase F)
+  if (!samskara && (end === 'vaikuntha' || end === 'brahmaloka')) S.freed = [...(S.freed || []), { end, n: L.n, lives: S.lives, at: new Date().toISOString() }];
   S.practice = Math.max(S.practice || 0, Math.floor(L.tapas || 0)); // the yoga practised is not lost
   S.last = { n: L.n, end, cause: L.cause, age: Math.round(L.age), punya: L.punya, papa: L.papa, place: L.place };
   // a signed-in soul keeps the ended life until all of it has reached the server
@@ -100,3 +102,6 @@ export const purify = (n) => { if (S.life) { S.life.papa = Math.max(0, S.life.pa
 // a new soul: every life forgotten here (the account's past lives stay in the server's book, and the next birth is
 // asked for fresh, so nothing carries over from them)
 export const reset = () => { S = { ...blank(), owner: S.owner }; save(); };
+// after moksha, the play begins again as a new soul (Phase F): nothing carries over, but the record of the ways
+// out already found stays, and the endings seen
+export const newCycle = () => { S = { ...blank(), owner: S.owner, freed: S.freed || [], endings: S.endings || {} }; save(); };

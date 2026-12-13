@@ -2,13 +2,13 @@
 // papa, gunas and verdict. The server's judge function (supabase/functions/judge) runs this same file on the
 // events stored there, so the verdict never rests on numbers the browser claims. (Offline, the court reads the
 // life's running numbers, kept by the same rules in soul.record.) Pure: no browser API; imports only data and rules.
-import { rule, verdict, worstWrong, samskaraOf, SIDDHIS } from './karma.js';
+import { rule, verdict, worstWrong, samskaraOf, SIDDHIS, VISIONS } from './karma.js';
 import { SITUATIONS, LAST, ENDINGS, YAKSHA } from '../data/janma.js';
 
 // acts that count once in a life, however often they are sent (by name; an answer by its question)
-const ONCE = { darshan: 1, place: 1, siddhi: 1, overcome: 1, protect: 1, astra: 1, vrata: 1, drink: 1 };
+const ONCE = { darshan: 1, place: 1, siddhi: 1, overcome: 1, protect: 1, astra: 1, vrata: 1, drink: 1, arpana: 1, renounce: 1, vision: 1 };
 // the names these acts may carry: anything else is not in the game, and counts for nothing
-const NAMED = { astra: ['Agneya', 'Varuna', 'Vayavya'], vrata: ['Ekadashi', 'Shivaratri', 'Purnima'], protect: ['Ekachakra’s carter', 'the rishi’s fire', 'Gajendra', 'the siddha'] };
+const NAMED = { astra: ['Agneya', 'Varuna', 'Vayavya'], vrata: ['Ekadashi', 'Shivaratri', 'Purnima'], protect: ['Ekachakra’s carter', 'the rishi’s fire', 'Gajendra', 'the siddha'], vision: VISIONS.map((v) => v.name) };
 const clampG = (g) => { const o = { s: 0, r: 0, t: 0 }; if (g) for (const k in o) o[k] = Math.max(-2, Math.min(2, Math.round(+g[k] || 0))); return o; };
 
 // events: [{ seq, type, data }]; start: { g, cause, last }. A choice is resolved from the situation's own options

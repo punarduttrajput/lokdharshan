@@ -11,7 +11,8 @@ export { SIDDHIS, siddhiById, TEJAS_MAX };
 
 export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, L, M, { onGain, onUse, onShow, onBroken, onBlast, onWater, onReach, onCalm, onBurn } = {}) {
   L.tapas ??= 0; L.tejas ??= 40; L.pride ??= 0;
-  const has = (s) => L.tapas >= s.need;
+  // (laid down at the Lord's feet, Phase F, they are gone for the rest of the life, though tapas still deepens)
+  const has = (s) => !L.tags?.renounced && L.tapas >= s.need;
   const active = {}; // id -> seconds left
   let sitting = false, sitT = 0, cool = 0, waterT = 0, burnT = 0, burned = 0;
 

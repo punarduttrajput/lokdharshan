@@ -208,7 +208,7 @@ function render() {
   particles?.dispose(); particles = null;
   coach?.dispose(); coach = null;
   world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk', 'ripu-on');
-  const inWorld = (a === 'explore' && !!worldFor(b) && yatra.isOpen(b)) || (a === 'life' && b === 'live');
+  const inWorld = (a === 'explore' && !!worldFor(b) && yatra.isOpen(b)) || (a === 'life' && (b === 'live' || b === 'beyond'));
   view.classList.toggle('over-world', inWorld); document.body.classList.toggle('in-world', inWorld);
   view.innerHTML = html;
   showSpeakButtons();

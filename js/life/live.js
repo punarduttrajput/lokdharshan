@@ -5,12 +5,13 @@
 //                 then Svarga (spend punya on boons until it runs out), a naraka (purify), or an ending of no return
 import { esc } from '../views/pages.js';
 import { worldFor, NARAKAS } from '../data/worlds.js';
+import { lokaById } from '../data/lokas.js';
 import { devataById } from '../data/devatas.js';
 import { ripuById } from '../data/ripus.js';
 import { SITUATIONS, LAST, ENDINGS, YAKSHA } from '../data/janma.js';
 import { stationCard, stationStrip } from '../views/worldView.js';
 import * as soul from './soul.js';
-import { verdict, worstWrong, samskaraOf, BOONS } from './karma.js';
+import { verdict, worstWrong, samskaraOf, BOONS, VISIONS } from './karma.js';
 import * as cloud from './cloud.js';
 import { lifeSystem } from './system.js';
 import { LORE } from './animals.js';
@@ -60,9 +61,22 @@ export const MISSIONS = [
   { id: 'nagas', title: 'Bhogavati', text: 'In Patala, see the city of the nagas, lit by the jewels on their hoods.', realm: 'patala', station: 'wonder1', needs: 'descend', done: (L) => seen(L, 's:bhogavati') },
   { id: 'ishitva', title: 'Lord of fire', text: 'With ishitva held, let the ring of fire burn the monsters that come at you.', after: 'ishitva', done: (L) => L.missions.ishitva === 'done' },
   { id: 'vashitva', title: 'The rage goes out of it', text: 'With vashitva, turn a monster from its rage without a blow.', after: 'vashitva', done: (L) => L.missions.vashitva === 'done' },
+  // Phase F: the ways out. Each is offered at a shrine; none is required, and each closes a door as it opens one
+  { id: 'arpana', title: 'The fruit of every deed', text: 'At Vishnu’s shrine, vow to offer the fruit of all you do to the Lord. It will buy no heaven, and it will not bind you.', station: 'vishnu', from: 24, way: true, done: (L) => !!L.tags.arpana },
+  { id: 'visions', title: 'The worlds above', text: 'Sit in deep tapas at Shiva’s shrine. As it deepens, Maharloka, Janaloka and Tapoloka are shown to you.', station: 'shiva', after: 'anima', way: true, done: (L) => VISIONS.every((v) => seen(L, 'v:' + v.name)) },
+  { id: 'renounce', title: 'Lay them down', text: 'The siddhis hinder one who seeks the Lord. In old age, or once all eight have come, you may lay them down at Vishnu’s shrine.', station: 'vishnu', after: 'laghima', way: true, done: (L) => !!L.tags.renounced },
 ];
 // a mission that waits on a siddhi is shown once the siddhi has come; a story, once the life is old enough for it
-const shownMission = (m, L) => (!m.after || (L.tapas || 0) >= siddhiById(m.after).need) && (!m.from || L.age >= m.from) && (!m.needs || L.missions[m.needs] === 'done');
+// (once the siddhis are laid down, the missions that need them are put away; the ways out stay)
+const shownMission = (m, L) => (!m.after || (L.tapas || 0) >= siddhiById(m.after).need) && (!m.from || L.age >= m.from) && (!m.needs || L.missions[m.needs] === 'done')
+  && !(L.tags.renounced && m.after && !m.way);
+// Phase F: what each of the higher worlds shows in deep tapas (Bhagavata 3.11, 5.1; Vishnu Purana 2.7)
+const VISION_TEXT = {
+  Maharloka: { art: 'bhrigu', text: 'Above the three worlds that burn at the end of Brahma’s day lies Maharloka, where Bhrigu and the great sages live through the cycles. The fire of dissolution only warms it. You see that a world can last while all you know is consumed.' },
+  Janaloka: { art: 'narada', text: 'Higher still is Janaloka, home of the four Kumaras, Brahma’s sons who would not marry or rule, but stayed children in body and sages in mind. You see that one may live in the world untouched by its pull.' },
+  Tapoloka: { art: 'shiva', text: 'Above it is Tapoloka, where the Vairajas live in tapas so pure that the fire at the end of things cannot burn them. You see the fire you have been kindling all your life, and what it can become.' },
+};
+const FINAL = (end) => !ENDINGS[end]?.returns && (end === 'vaikuntha' || end === 'brahmaloka');
 // Phase E: the worlds a life can go to besides Bhurloka, and how each is reached and left
 const REALMS = {
   bhur: { name: 'Bhurloka', sa: 'भूर्लोक' },
@@ -92,6 +106,19 @@ export function lifeView(b) {
       <div class="life-event" id="lifeEvent" hidden></div>
       <div class="world-loading" id="worldLoading"><span class="spin"></span><span id="lifeLoadText">Opening your eyes in Bhurloka…</span></div>
     </div>`;
+  // Phase F: the world of an ending of no return, walked once the life is closed
+  if (b === 'beyond') { const E = ENDINGS[soul.soul().last?.end] || ENDINGS.vaikuntha;
+    return `<div class="world-stage" id="worldStage" aria-hidden="true"></div>
+    <div class="world-ui life-ui life-beyond">
+      <div class="world-head"><a class="world-back" href="#/life">‹ Leave</a>
+        <p class="kicker">${esc(E.kicker)}</p><h1>${esc(E.title)} <span class="sa">${E.sa}</span></h1>
+        <p class="lb-line">${esc(E.line)}</p></div>
+      <section class="world-card" id="worldCard" aria-label="About this place"></section>
+      <section class="world-strip" id="worldStrip" aria-live="polite"></section>
+      <div class="life-fest lb-cycle"><b>The cycle is ended</b><span>Walk here as long as you wish. When you are ready, the play can begin again, as a new soul.</span><button class="btn gold" data-lcycle>Begin a new cycle</button></div>
+      <p class="world-hint">W A S D to walk · Shift to run · drag to look</p>
+      <div class="world-loading" id="worldLoading"><span class="spin"></span>${E.title === 'Satyaloka' ? 'By fire, day and the sun, you rise…' : 'Beyond the shell of the egg…'}</div>
+    </div>`; }
   return `<div class="page fade-in life-page"><div class="janma-stage" id="lifeStage"></div></div>`;
 }
 
@@ -99,6 +126,7 @@ export function mountLife(root, b, q) {
   closeLife();
   open = { world: null, timers: [], off: null };
   if (b === 'live') return live(q);
+  if (b === 'beyond') return beyond();
   const stage = root.querySelector('#lifeStage'); if (!stage) return;
   if (b === 'court') return court(stage);
   return landing(stage);
@@ -148,9 +176,14 @@ function landing(stage) {
       ${S.samskara ? `<p class="jm-samskara">You carry: ${esc(S.samskara.why)}.</p>` : ''}${S.boons.length ? `<p class="jm-samskara">Boons from Svarga: ${S.boons.map((x) => BOONS.find((b) => b.id === x)?.name).join(', ')}.</p>` : ''}`
     : `<p class="kicker">Lokdharshan</p><div class="sa">जन्म</div><h1>You are a soul, about to be born</h1>
       <p class="jm-text">You will be born into Bhurloka, the world of action, the only world where karma is made. Live as you choose. Every act is written in Chitragupta’s book. When this life ends, by a rakshasa’s blow, a naga’s bite, hunger or old age, Yama will read it, and you will go where your deeds lead: up to Svarga, down to a naraka, or back to the earth. Two ways lead out of the cycle for good.</p>`;
-  show(stage, `<div class="jm-card">${intro}<div class="row"><button class="btn gold" data-lborn>${last ? 'Be born again' : 'Be born'}</button>${S.lives ? `<span class="muted">${S.lives} ${S.lives === 1 ? 'life' : 'lives'} lived</span>` : ''}</div></div>`, sky('bhur'));
+  // Phase F: the ways out the soul has found are remembered, across new cycles
+  const freedNote = (S.freed || []).length ? `<p class="jm-samskara">Set free ${S.freed.length === 1 ? 'once' : `${S.freed.length} times`}: ${S.freed.map((f) => `${ENDINGS[f.end]?.title} after ${f.lives} ${f.lives === 1 ? 'life' : 'lives'}`).join('; ')}.</p>` : '';
+  const ended = last && FINAL(last.end);
+  show(stage, `<div class="jm-card">${intro}${freedNote}<div class="row"><button class="btn gold" data-lborn>${ended ? 'Begin a new cycle' : last ? 'Be born again' : 'Be born'}</button>${ended ? `<a class="btn" href="#/life/beyond">Walk in ${esc(E.title)} again</a>` : ''}${S.lives ? `<span class="muted">${S.lives} ${S.lives === 1 ? 'life' : 'lives'} lived</span>` : ''}</div></div>`, sky(ended ? E.sky : 'bhur'));
   stage.querySelector('[data-lborn]').addEventListener('click', () => {
-    const firstEver = !S.lives && !S.last, N = soul.birth();
+    // after moksha the play begins again as a new soul: no samskara, no practice, life 1 (the record of freedom stays)
+    if (ended) soul.newCycle();
+    const S = soul.soul(), firstEver = !S.lives && !S.last, N = soul.birth();
     // signed in, the server chooses the birth (it replaces this browser's choice when it answers in time)
     const asked = cloud.birth(N).then((b) => { if (b?.server && soul.life() === N) soul.reborn(b); });
     // the very first birth: darkness, then a lamp, then light (GAME_PLAN 3.1)
@@ -192,7 +225,7 @@ function live(q) {
     $('lifePrana').style.width = `${(L.prana / L.pranaMax) * 100}%`; $('lifePrana').parentElement.classList.toggle('low', L.prana < 30);
     $('lifeAge').innerHTML = `<span class="sa">${st.sa}</span> ${st.name} · ${Math.floor(L.age)} yrs`;
     const h = sys?.hours.part; if (h) { const F = today(); $('lifeHour').innerHTML = `<i class="lh-sun" style="--n:${sys.hours.night().toFixed(2)}"></i>${h.name}${F ? ` · <b class="lh-fest">${F.name}</b>` : ''}`; $('lifeHour').title = `${h.sa} · ${tithiName(sys.tithi)}`; }
-    $('lifeKarma').innerHTML = `<b>${L.punya}</b> punya · <b class="pp">${L.papa}</b> papa`;
+    $('lifeKarma').innerHTML = `<b>${L.punya}</b> punya · <b class="pp">${L.papa}</b> papa${L.tags.arpana ? ' · <b class="lh-fest" title="Every deed is offered to the Lord">arpana</b>' : ''}`;
     const hg = $('lifeHunger'); hg.style.setProperty('--h', `${L.hunger || 0}%`); hg.classList.toggle('low', (L.hunger || 0) > 70); hg.title = `Hunger ${Math.round(L.hunger || 0)}%`;
     $('lifePrana').parentElement.classList.toggle('venom', !!sys?.venom);
     // tejas shows once tapas has begun; pride dims it
@@ -322,6 +355,31 @@ function live(q) {
     L.missions.ekachakra = 'active'; soul.save(); toast('The cart sets out from the village', 'Walk beside it: it rolls only while you are near');
   }
 
+  // ---- Phase F: the ways out ----
+  // arpana: from now on the fruit of every deed is the Lord's (Gita 9.27–28). It closes Svarga, which is a return.
+  function arpana() {
+    say({ pic: 'vishnu', kicker: 'Before Vishnu', title: 'The fruit of every deed', text: '“Whatever you do, eat, offer, give or endure, do it as an offering to Me. So you will be freed from the bonds of karma, good and bad” (Gita 9.27–28). Take this vow, and what you do from now on is done for the Lord. Its fruit will buy no heaven: Svarga is closed to you, as one who gave its price away.', src: 'Bhagavad Gita 9.27–28',
+      buttons: [['Take the vow', () => { soul.record('arpana'); toast('Every deed is offered now', 'Bhakti deepens · Svarga is no longer your road'); hud(); refresh(); }], ['Not yet', null]] });
+  }
+  // the siddhis laid down: in old age, or once all eight have come (Bhagavata 11.15.33–35)
+  function mayRenounce() { return !L.tags.renounced && (L.tapas || 0) >= SIDDHIS[0].need && (L.age >= 50 || (L.tapas || 0) >= SIDDHIS[SIDDHIS.length - 1].need); }
+  function renounce() {
+    say({ pic: 'vishnu', kicker: 'Before Vishnu', title: 'Lay them down', text: 'Krishna told Uddhava that the siddhis are hindrances to one who would join with the highest: they spend the time that could be given to the Lord. Lay them down here, and for the rest of this life you walk as anyone walks, with nothing but your staff, your feet and the Lord.', src: 'Bhagavata Purana 11.15.33–35',
+      buttons: [['Lay them down', () => { soul.record('renounce'); sys?.siddhis.stopSitting(); toast('You lay the siddhis at the Lord’s feet', 'They are gone · bhakti deepens greatly'); hud(); refresh(); }], ['Keep them', null]] });
+  }
+  // the strip at the shrine is drawn again, so a vow taken takes its button away
+  function refresh() { if (at >= 0) onStation(at); }
+  // visions in deep tapas: the first not yet seen whose depth is reached, while sitting at Shiva's shrine
+  function visions() {
+    const Sd = sys?.siddhis; if (!home || !Sd?.state.sitting || !ev.hidden) return;
+    const V = VISIONS.find((v) => (L.tapas || 0) >= v.need && !seen(L, 'v:' + v.name)); if (!V) return;
+    L.seen['v:' + V.name] = 1; Sd.stopSitting(); soul.record('vision', { name: V.name });
+    const T = VISION_TEXT[V.name], P = lokaById(V.world);
+    say({ pic: T.art, kicker: 'A vision in deep tapas', title: `${V.name}${P?.sa ? ` · ${P.sa}` : ''}`, text: T.text, src: 'Bhagavata Purana 3.11; Vishnu Purana 2.7',
+      buttons: [['Open your eyes', () => toast(`You have seen ${V.name}`, '+2 punya · jnana grows')]] });
+    hud();
+  }
+
   // ---- Phase E: the other worlds. A life goes to one and comes back; its years pass there too ----
   function travel(to) {
     if (!REALMS[to] || to === realm) return;
@@ -417,7 +475,7 @@ function live(q) {
   // ---- arriving at a place ----
   function onStation(i) {
     at = i; const s = W.stations[i];
-    strip.innerHTML = stationStrip(realm, i).replace('<button class="btn gold" data-wread>', `${!home && s.id === 'arrive' ? `<button class="btn gold" data-lhome>${esc(R.home)}</button>` : ''}${home && s.id === 'shiva' ? '<button class="btn" data-ltapas>Sit in tapas</button>' : ''}${s.kind === 'devata' && L.punya >= 10 ? '<button class="btn" data-loffer>Offer punya</button>' : ''}${home && s.id === 'dwellers' ? '<button class="btn" data-leat>Eat at home</button>' : s.kind === 'devata' ? '<button class="btn" data-leat>Take prasad</button>' : ''}<button class="btn ${home || s.id !== 'arrive' ? 'gold' : ''}" data-lread>`).replace('data-wclose', 'data-lclose');
+    strip.innerHTML = stationStrip(realm, i).replace('<button class="btn gold" data-wread>', `${!home && s.id === 'arrive' ? `<button class="btn gold" data-lhome>${esc(R.home)}</button>` : ''}${home && s.id === 'shiva' ? '<button class="btn" data-ltapas>Sit in tapas</button>' : ''}${home && s.id === 'vishnu' && !L.tags.arpana && L.age >= 24 ? '<button class="btn" data-larpana>Offer every deed</button>' : ''}${home && s.id === 'vishnu' && mayRenounce() ? '<button class="btn" data-lrenounce>Lay down the siddhis</button>' : ''}${s.kind === 'devata' && L.punya >= 10 ? '<button class="btn" data-loffer>Offer punya</button>' : ''}${home && s.id === 'dwellers' ? '<button class="btn" data-leat>Eat at home</button>' : s.kind === 'devata' ? '<button class="btn" data-leat>Take prasad</button>' : ''}<button class="btn ${home || s.id !== 'arrive' ? 'gold' : ''}" data-lread>`).replace('data-wclose', 'data-lclose');
     strip.classList.add('show');
     if (s.id === 'vishnu' && L.vrata) L.vrata.vishnu = true;
     if (s.kind === 'devata') {
@@ -474,7 +532,7 @@ function live(q) {
       onYield: (r) => { if (yields++ >= 2) return; soul.record('give_way', { ripu: r, name: ripuById(r).name }); hud(); },
       life: (api) => { open.Y = api.Y; open.ground = api.ground; open.walkable = api.walkable; sys = lifeSystem(L, { fast, realm,
         // life comes to you as well: a situation every minute or so, when nothing is attacking and no enemy is near
-        onHUD: ({ near }) => { hud(); saveSoon(); sites(); festivals(); riseShown();
+        onHUD: ({ near }) => { hud(); saveSoon(); sites(); festivals(); riseShown(); visions();
           if (home && !near && L.played - lastEvent > 75 && ev.hidden && !document.body.classList.contains('ripu-on') && !sys?.siddhis.state.sitting) maybeEvent(); },
         onSlay: (m) => { const whom = PROTECT[m.tag]; soul.record('slay', { what: m.K.name.toLowerCase(), protecting: !!whom, whom }); toast(`The ${m.K.name.toLowerCase()} dissolves into light`, whom ? `+8 punya: you protect ${whom}` : '+2 punya'); overcome(m); },
         onHurt: () => hud(),
@@ -547,6 +605,8 @@ function live(q) {
   const onClick = (e) => {
     const t = e.target;
     if (t.closest('#lifeRise')) riseUp();
+    else if (t.closest('[data-larpana]')) arpana();
+    else if (t.closest('[data-lrenounce]')) renounce();
     else if (t.closest('[data-lhome]')) { card.classList.remove('show'); travel('bhur'); }
     else if (t.closest('[data-lmissions]')) missions();
     else if (t.closest('[data-lx]')) card.classList.remove('show');
@@ -556,7 +616,9 @@ function live(q) {
     else if (t.closest('[data-ltapas]')) { const Sd = sys?.siddhis; if (!Sd) return; if (Sd.state.sitting) { Sd.stopSitting(); return; }
       if (sys.monsters.active().length) { toast('Not now', 'A monster hunts you: tapas needs stillness'); return; }
       Sd.sit(); if (!L.missions.tapas) L.missions.tapas = 'active';
-      const nx = SIDDHIS.find((s) => (L.tapas || 0) < s.need); toast('You sit in tapas', nx ? `Be still. ${nx.name} comes at ${nx.need} tapas; you have ${Math.floor(L.tapas || 0)}` : 'Be still, and tejas gathers'); }
+      // (with the siddhis laid down, what tapas deepens toward is the next vision)
+      const nx = L.tags.renounced ? null : SIDDHIS.find((s) => (L.tapas || 0) < s.need), nv = VISIONS.find((v) => !seen(L, 'v:' + v.name));
+      toast('You sit in tapas', nx ? `Be still. ${nx.name} comes at ${nx.need} tapas; you have ${Math.floor(L.tapas || 0)}` : nv ? `Be still. A vision of ${nv.name} comes at ${nv.need} tapas; you have ${Math.floor(L.tapas || 0)}` : 'Be still, and tejas gathers'); }
     else if (t.closest('[data-loffer]') && at >= 0) { const n = L.punya; soul.record('offer', { amount: n, where: W.stations[at].title }); toast('You offer the fruit of your deeds', `${n} punya given up · bhakti grows`); t.closest('[data-loffer]').remove(); if (today()?.id === 'purnima') vow('Purnima'); hud(); }
     else if (t.closest('[data-lsite]')) { const p = sys?.sites.at(t.closest('[data-lsite]').dataset.lsite); card.classList.remove('show'); if (p) w?.walkTo(p.x, p.z); }
     else if (t.closest('[data-lgo]')) { const i = W.stations.findIndex((s) => s.id === t.closest('[data-lgo]').dataset.lgo); card.classList.remove('show'); if (i >= 0) w?.go(i); }
@@ -565,6 +627,36 @@ function live(q) {
   const onHide = () => soul.save();
   addEventListener('pagehide', onHide);
   open.off = () => { document.removeEventListener('click', onClick); removeEventListener('pagehide', onHide); soul.save(); };
+}
+
+// ======================================================================================================
+// Phase F: the world an ending of no return leads to, walked as a soul set free: no life runs in it, nothing is
+// recorded, and nothing can be lost. Only after Vaikuntha or Satyaloka; anything else goes back to the janma.
+function beyond() {
+  const last = soul.soul().last, stage = document.getElementById('worldStage');
+  if (!stage || soul.life() || !FINAL(last?.end)) { location.hash = '#/life'; return; }
+  const E = ENDINGS[last.end], id = E.world, W = worldFor(id), strip = document.getElementById('worldStrip'), card = document.getElementById('worldCard');
+  document.body.classList.add('life-on');
+  let at = -1;
+  import('../scene/lokaWorld.js').then(({ mountLokaWorld }) => {
+    if (!stage.isConnected || !open) return;
+    const w = mountLokaWorld(stage, W, {
+      startAt: 0, nextPlace: () => -1,
+      onStation: (i) => { at = i; strip.innerHTML = stationStrip(id, i).replace('data-wread', 'data-lread').replace('data-wclose', 'data-lclose'); strip.classList.add('show'); },
+      onLeave: () => { at = -1; strip.classList.remove('show'); card.classList.remove('show'); },
+      onReady: () => document.getElementById('worldLoading')?.classList.add('done'),
+    });
+    open.world = w; document.body.classList.add('free-walk');
+  });
+  const onClick = (e) => {
+    const t = e.target;
+    if (t.closest('[data-lcycle]')) { soul.newCycle(); location.hash = '#/life'; }
+    else if (t.closest('[data-lread]') && at >= 0) { card.innerHTML = '<button class="world-card-x" data-lx aria-label="Close">×</button>' + stationCard(id, at); card.classList.add('show'); card.scrollTop = 0; }
+    else if (t.closest('[data-lx]')) card.classList.remove('show');
+    else if (t.closest('[data-lclose]')) strip.classList.remove('show');
+  };
+  document.addEventListener('click', onClick);
+  open.off = () => document.removeEventListener('click', onClick);
 }
 
 // ======================================================================================================
@@ -607,6 +699,12 @@ function courtOf(stage, L) {
     list.push({ art: 'chitragupta', bg: 'pitriloka', kicker: 'Keeper of the record', title: 'Chitragupta reads your life', record: true });
     list.push({ art: 'yama', bg: 'pitriloka', kicker: 'Lord of dharma', title: 'Yama’s verdict', text: { svarga: '“Your punya is great. Go and enjoy its fruit in heaven, until it is spent.”', naraka: '“Your deeds lead downward. Go where they lead, and be purified.”', bhur: '“You lived by action and desire. Return to the world of action, and act again.”' }[end] });
   }
+  // Phase F: what was given away is read out too: the vow of arpana, the siddhis laid down
+  // (after the messengers of the light; before Yama's verdict on the southern road)
+  const south = !['vaikuntha', 'grace', 'brahmaloka'].includes(end) && !L.cause.protecting;
+  if (L.tags.arpana || L.tags.renounced) list.splice(south ? list.length - 1 : list.length, 0, { art: 'chitragupta', bg: south ? 'pitriloka' : end === 'brahmaloka' ? 'satya' : L.cause.protecting ? 'svar' : 'vaikuntha', kicker: 'What was given away',
+    title: L.tags.renounced && L.tags.arpana ? 'The fruit, and the powers, were the Lord’s' : L.tags.renounced ? 'The siddhis were laid down' : 'The fruit was offered',
+    text: `${L.tags.arpana ? 'From the day of your vow, the fruit of what you did was offered to the Lord. It is not written to your account: there is no heaven to buy with it. ' : ''}${L.tags.renounced ? 'You held the eight siddhis, and laid them down at Vishnu’s feet. Chitragupta writes that in gold.' : ''}` });
   if (E.path === 'devayana') list.push({ art: 'surya-deva', bg: 'satya', kicker: 'Devayana · the bright path', title: 'By fire, day and the sun', text: 'The soul rises through the light of fire, the day and the northern course of the sun, to Brahma’s world (Gita 8.24).' });
   if (E.path === 'pitriyana' && !L.cause.protecting) list.push({ art: 'chandra-deva', bg: 'svar', kicker: 'Pitriyana · the smoky path', title: 'By smoke, night and the moon', text: 'The soul rises through smoke, the night and the southern course of the sun, and reaches the light of the moon (Gita 8.25).' });
 
@@ -632,7 +730,7 @@ function courtOf(stage, L) {
     tick();
   }
   // (the ashram boon's birth is chosen by birthOf in karma.js, here and on the server)
-  const finish = () => { soul.close(end, E.returns ? (J?.samskara || samskaraOf(L, end)) : null); location.hash = '#/life'; };
+  const finish = (to = '#/life') => { soul.close(end, E.returns ? (J?.samskara || samskaraOf(L, end)) : null); location.hash = to; };
 
   function ending() {
     const nk = end === 'naraka' ? NARAKAS[J?.naraka ?? worstWrong(L)] : null;
@@ -642,8 +740,11 @@ function courtOf(stage, L) {
       <div class="life-after" id="lifeAfter"></div><p class="jm-src">${esc(E.source)}</p></div></div>`, sky(E.sky), E.returns ? 'after' : 'after light');
     const box = stage.querySelector('#lifeAfter');
     if (end === 'svarga') svarga(box); else if (end === 'naraka') naraka(box);
-    else box.innerHTML = `${E.returns ? '' : '<p class="jm-samskara">The cycle ends here.</p>'}<div class="row"><button class="btn gold" data-lfin>${E.returns ? 'Be born again' : 'Begin a new cycle'}</button></div>`;
-    box.querySelector('[data-lfin]')?.addEventListener('click', finish);
+    // an ending of no return is a world: the soul walks into it (Phase F), and begins again from there if it wishes
+    else if (FINAL(end)) { box.innerHTML = `<p class="jm-samskara">The cycle ends here.</p><div class="row"><button class="btn gold" data-lenter>Enter ${esc(E.title)}</button></div>`;
+      box.querySelector('[data-lenter]').addEventListener('click', () => finish('#/life/beyond')); }
+    else box.innerHTML = `<div class="row"><button class="btn gold" data-lfin>Be born again</button></div>`;
+    box.querySelector('[data-lfin]')?.addEventListener('click', () => finish());
   }
   // Svarga: punya is enjoyed, and spent; what it buys is carried into the next birth (Gita 9.21)
   function svarga(box) {

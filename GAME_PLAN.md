@@ -68,6 +68,24 @@ The bila-svargas are still, with no monsters and no day and night grading. The j
 the three new situations, so the `judge` and `birth` functions were redeployed. **Not yet:** Hindi and Tamil; Atala,
 Vitala, Talatala and Mahatala as places of their own (the cave passes them by); flight in Bhuvarloka itself.
 
+**Phase F is done, except Hindi and Tamil** (`js/life/karma.js`, `live.js`, `soul.js`). The ways out:
+- **Arpana:** from age 24, a vow at Vishnu's shrine to offer the fruit of every deed (Gita 9.27–28). It is bhakti,
+  and Svarga is closed to that life: its punya buys no heaven.
+- **Renouncing the siddhis:** at Vishnu's shrine, from age 50 or tapas 280, the siddhis can be laid down
+  (Bhagavata 11.15.33–35). They are gone for that life, along with the missions that need them. It is a large step
+  in bhakti.
+- **Visions:** sitting in tapas, at tapas 60, 130 and 225, the yatri sees **Maharloka**, **Janaloka** and
+  **Tapoloka** (3.8). Each is jnana, and the next one is shown when the siddhis are gone.
+- **Vaikuntha** at the name of Narayana is now open to a life of bhakti, arpana or renouncing. Its court has a
+  scene for what was given away. **Satyaloka** (Brahmaloka) is unchanged: sattva, jnana, and the Self at the end.
+- **After moksha:** the court ends with "The cycle ends here" and a walk in Vaikuntha or Satyaloka
+  (`#/life/beyond`), where no life runs. The janma page keeps the record of each liberation and offers the walk
+  again, or a new cycle: a new soul (life 1, no samskara or practice, asked of the server as `fresh`). The record
+  and the endings seen are kept.
+
+The judge counts `arpana`, `renounce` and `vision` once each, and knows only the three vision names; both functions
+were redeployed (version 4). **Not yet:** Hindi and Tamil; walking the visions' worlds themselves.
+
 ## 1. The idea in one paragraph
 
 You are a soul. Every play begins with a **janma**, a birth, on the landing page. You are born into **Bhurloka**,

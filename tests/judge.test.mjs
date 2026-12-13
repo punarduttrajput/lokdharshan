@@ -68,6 +68,22 @@ ok(e.punya === 3 + 3 + 3 + 8 + 6 + 6 && e.papa === 8, `phase E acts by the same 
 ok(e.practice === 280, `vashitva's practice is the deepest (${e.practice})`);
 ok(SIDDHIS.length === 8 && new Set(SIDDHIS.map((s) => s.key)).size === 8 && SIDDHIS.every((s, i) => !i || s.need > SIDDHIS[i - 1].need), 'eight siddhis, each with its own key, each deeper than the last');
 
+// ---- Phase F: the ways out ----
+const F = [
+  { type: 'arpana', data: {} }, { type: 'arpana', data: {} },                                         // once: bhakti 2, s 1
+  { type: 'renounce', data: {} },                                                                     // bhakti 3, s 2
+  { type: 'vision', data: { name: 'Maharloka' } }, { type: 'vision', data: { name: 'Maharloka' } },   // +2 once, jnana
+  { type: 'vision', data: { name: 'Svarloka' } },                                                     // not a vision of this game: 0
+  { type: 'darshan', data: { name: 'Vishnu' } }, { type: 'darshan', data: { name: 'Shiva' } }, { type: 'darshan', data: { name: 'Bhumi' } }, // +4 each
+  { type: 'darshan', data: { name: 'Dikpalas' } }, { type: 'tend', data: { what: 'cow' } },            // +4, +3: punya 21
+].map((e, seq) => ({ seq, ...e }));
+const f = judgeLife(F, { cause: { kind: 'age' }, last: 'name' });
+ok(f.punya === 2 + 4 * 4 + 3 && f.tags.bhakti === 2 + 3 + 4 && f.tags.jnana === 1 && f.tags.arpana === 1 && f.tags.renounced === 1, `arpana and renouncing count once; unknown visions are ignored (punya ${f.punya}, ${JSON.stringify(f.tags)})`);
+ok(f.end === 'vaikuntha', `with the name at the end, a life given to the Lord reaches Vaikuntha (${f.end})`);
+const g0 = { g: { s: 2, r: 0, t: 0 }, punya: 0, papa: 0, wrongs: [], yields: {}, cause: { kind: 'age' } };
+ok(verdict({ ...g0, tags: { arpana: 1 }, last: 'name' }) === 'vaikuntha' && verdict({ ...g0, tags: { bhakti: 1 }, last: 'name' }) === 'grace', 'the name alone is grace; with arpana or renouncing, Vaikuntha');
+ok(verdict({ ...g0, punya: 40, tags: { arpana: 1 }, last: 'self' }) === 'bhur' && verdict({ ...g0, punya: 40, tags: {}, last: 'self' }) === 'svarga', 'offered fruit buys no Svarga');
+
 // birth
 const b = birthOf({ samskara: { lean: 't', g: { t: 9 } }, boons: ['ashram', 'long'], practice: 61 }, () => 0.5);
 ok(b.lean === 's' && b.g.t === 2 && b.span === 84 && b.tapas === 30, `birth: ${b.place}, g ${JSON.stringify(b.g)}, span ${b.span}, tapas ${b.tapas}`);
