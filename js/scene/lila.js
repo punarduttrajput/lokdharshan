@@ -6,10 +6,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { post, SHADER_OUT, SKY_TEXEL } from './post.js';
 import { LOKAS } from '../data/lokas.js';
 import { MERU, VARSHAS } from '../data/bhumandala.js';
 import { gfxLite, gfxLow } from './gfx.js';
@@ -38,15 +36,18 @@ function starField(n, radius, px, tex, pick = () => true) {
 }
 
 // ---- the shared stage: renderer, bloom, labels, resize, one animation loop, full disposal ----
+// Graphics: Low (gfx.js) draws as the walks do on Low: one pixel per pixel, and no bloom, the frame drawn straight to
+// the canvas (which then antialiases it itself; with the bloom on, the composer's target does: post.js)
 function stage(container, { fov = 50, bloom = 0.9, threshold = 0.2 } = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const low = gfxLow();
+  const renderer = new THREE.WebGLRenderer({ antialias: low });
+  renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
   const labels = new CSS2DRenderer(); labels.domElement.className = 'lila-labels'; container.appendChild(labels.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 3000);
-  const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom, 0.55, threshold); composer.addPass(bloomPass); composer.addPass(new OutputPass());
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom, 0.55, threshold); bloomPass.enabled = !low;
+  const composer = post(renderer, scene, camera, bloomPass);
   const frames = [], cleanups = [], clock = new THREE.Clock(), tex = glowTexture();
   const resize = () => { const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return; renderer.setSize(w, h); labels.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
@@ -61,14 +62,15 @@ function stage(container, { fov = 50, bloom = 0.9, threshold = 0.2 } = {}) {
     dispose() {
       renderer.setAnimationLoop(null); ro.disconnect(); cleanups.forEach((f) => f());
       scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => m.dispose()); });
-      tex.dispose(); bloomPass.dispose?.(); composer.dispose?.(); renderer.dispose(); renderer.forceContextLoss(); container.innerHTML = '';
+      tex.dispose(); composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); container.innerHTML = '';
     },
   };
 }
 // a flame or lamp that still shows in daylight: drawn over the scene's light, not added to it (an additive glow
-// vanishes against a sunlit ground), and untouched by the tone mapping
+// vanishes against a sunlit ground). (Tone mapped like the rest: the composer always did, and on Graphics: Low,
+// drawn without it, the lamps must look the same.)
 const daySprite = (tex, color, size, opacity = 1) => {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: C(color), transparent: true, opacity, depthWrite: false, toneMapped: false }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: C(color), transparent: true, opacity, depthWrite: false }));
   s.scale.setScalar(size); return s;
 };
 // a photographed sky (img/sky/<name>.webp to be seen, <name>_env.hdr to light): the same pair the walks use.
@@ -80,13 +82,13 @@ function photoSky(S, name) {
     import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync(`img/sky/${name}_env.hdr`)),
   ]).then(([tex, hdr]) => {
     if (gone) { tex.dispose(); hdr.dispose(); return; }
-    tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; S.cleanup(() => tex.dispose());
+    // mipmapped where the shader can take its own derivatives (WebGL2), so it does not shimmer as the view turns
+    const mips = S.renderer.capabilities.isWebGL2;
+    tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = mips; tex.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; S.cleanup(() => tex.dispose());
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { map: { value: tex } },
       vertexShader: 'varying vec3 vD; void main(){ vD = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',
-      fragmentShader: `uniform sampler2D map; varying vec3 vD;
-        void main(){ vec3 d = normalize(vD); gl_FragColor = texture2D(map, vec2(atan(d.z, d.x) * .1591549 + .5, asin(clamp(d.y, -1., 1.)) * .3183099 + .5)); gl_FragColor.rgb *= 4.;
-        #include <colorspace_fragment>
-        }` }));
+      fragmentShader: `uniform sampler2D map; varying vec3 vD; ${SKY_TEXEL}
+        void main(){ vec3 d = normalize(vD); gl_FragColor = skyTexel(map, d); gl_FragColor.rgb *= 4.;${SHADER_OUT}}` }));
     dome.renderOrder = -1; S.scene.add(dome);
     const pm = new THREE.PMREMGenerator(S.renderer), env = pm.fromEquirectangular(hdr); pm.dispose(); hdr.dispose();
     S.scene.environment = env.texture; S.cleanup(() => env.dispose());
@@ -103,12 +105,22 @@ function plant(S, beds) {
       const by = Object.fromEntries(loaded), put = Object.fromEntries(names.map((n) => [n, []]));
       beds.forEach((b) => b.pts.forEach((p, k) => put[b.names[k % b.names.length]].push(p)));
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      // materials of the same name (bark, leaves, grass) are one material and one set of textures for every model, as
+      // on the walks (realWorlds.js); a model without the kit's baked vertex shading keeps a material of its own
+      const mats = {};
+      const shared = (m) => {
+        const key = m.name + (m.vertexColors ? '+vc' : '');
+        if (mats[key]) { if (mats[key] !== m) m.dispose(); return mats[key]; }
+        if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.side = THREE.DoubleSide; } m.roughness = 0.88; m.metalness = 0;
+        S.cleanup(() => [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.emissiveMap, m.alphaMap].forEach((t) => t?.dispose()));
+        return (mats[key] = m);
+      };
       for (const n of names) {
         const pts = put[n]; if (!pts.length) continue;
         by[n].scene.updateMatrixWorld(true);
         by[n].scene.traverse((o) => {
           if (!o.isMesh) return;
-          const m = o.material; if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.side = THREE.DoubleSide; } m.roughness = 0.88; m.metalness = 0;
+          const m = shared(o.material);
           const im = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), m, pts.length);
           pts.forEach(([x, z, s, ry, y = 0], i) => im.setMatrixAt(i, m4.compose(v.set(x, y, z), q.setFromAxisAngle(up, ry), sc.setScalar(s))));
           im.castShadow = true; im.receiveShadow = true; S.scene.add(im);
@@ -145,6 +157,9 @@ export function meru(container, hud) {
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
     Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 20, far: 360 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+    // nothing that casts a shadow moves (the walker's lamp casts none): the shadows are drawn on the first frame, and
+    // once more when the trees have been planted
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   }
   photoSky(S, 'bhur');
 
@@ -207,7 +222,7 @@ export function meru(container, hud) {
     const bushes = ring(lite ? 16 : 34, 27, 33, 3).map((p) => (p[2] = 0.7 + rnd() * 0.4, p));
     const great = buttresses.map((b) => [Math.cos(b.a) * 9.5, Math.sin(b.a) * 9.5, 1.05, b.a, 8.6]);
     plant(S, [{ names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: woods }, { names: ['pine1', 'pine2'], pts: pines }, { names: ['flowers', 'plant_big'], pts: edge }, { names: ['bush'], pts: bushes }, { names: ['tree1'], pts: great }])
-      .then((ok) => { if (ok) buttresses.forEach((b) => { b.tree3d.visible = false; }); });
+      .then((ok) => { if (ok) buttresses.forEach((b) => { b.tree3d.visible = false; }); renderer.shadowMap.needsUpdate = true; });
   }
 
   // the path of the circuit and its eight lamps
@@ -250,6 +265,9 @@ export function meru(container, hud) {
   const keys = new Set();
   S.on(window, 'keydown', (e) => { if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'a', 'd', 'w', 's'].includes(e.key)) { keys.add(e.key); e.preventDefault(); } });
   S.on(window, 'keyup', (e) => keys.delete(e.key));
+  // the window losing focus swallows the key-ups (and the button's pointer-up): whatever was held is let go
+  const letGo = () => { keys.clear(); hold.back = false; };
+  S.on(window, 'blur', letGo); S.on(document, 'visibilitychange', () => { if (document.hidden) letGo(); });
   // Walk is a toggle (tap to set out, tap to pause), so no thumb has to hold it down for three circuits;
   // the back button is held, and the keys still work while pressed
   const hold = { fwd: false, back: false };
@@ -304,7 +322,7 @@ export function dhruva(container, hud) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec3 vD; void main(){ float y = vD.y; vec3 c = mix(vec3(.035,.05,.12), vec3(.004,.008,.025), smoothstep(0., .7, y));
-      c += vec3(.3,.2,.08) * exp(-y * y * 80.) * .35; gl_FragColor = vec4(c, 1.); }` }));
+      c += vec3(.3,.2,.08) * exp(-y * y * 80.) * .35; gl_FragColor = vec4(c, 1.);${SHADER_OUT}}` }));
   dome.renderOrder = -1; scene.add(dome);
 
   // the wheel: every star but Dhruva turns with it
@@ -414,7 +432,7 @@ export function brahmanda(container, hud) {
   // the golden egg (a fresnel shell) and Meru as the axis
   const egg = new THREE.Mesh(new THREE.SphereGeometry(18, 64, 48), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1. - abs(dot(vN, vV)), 2.6); gl_FragColor = vec4(vec3(1., .78, .35) * f * .6, f * .6); }' }));
+    fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1. - abs(dot(vN, vV)), 2.6); gl_FragColor = vec4(vec3(1., .78, .35) * f * .6, f * .6);${SHADER_OUT}}` }));
   egg.scale.set(1, 1.45, 1); scene.add(egg);
   const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 50, 12), new THREE.MeshBasicMaterial({ color: C('#ffd98a') })); scene.add(axis);
   // the diagram's line work: the egg's equator and meridians drawn in gold, as on the Brahmanda
@@ -465,7 +483,7 @@ export function brahmanda(container, hud) {
     if (step === ORDER.length) setTimeout(() => hud.done({ title: 'The Brahmanda is whole', sa: 'ब्रह्माण्ड', text: `Fourteen worlds strung on the axis of Meru, from Satyaloka at the crown to Patala at the root${slips ? '' : ', set without a single slip'}.` }), 1000);
     else ask();
   }
-  const ray = new THREE.Raycaster();
+  const ray = new THREE.Raycaster(), Q0 = new THREE.Quaternion(); // (Q0: a world's rest, upright on the axis)
   onTap(S, (e) => { ray.setFromCamera(S.ndc(e), camera); const hit = ray.intersectObjects(discs.filter((d) => !d.placed).map((d) => d.mesh))[0]; if (hit) pick(hit.object.userData.i); });
 
   S.frame((dt, t) => {
@@ -477,7 +495,7 @@ export function brahmanda(container, hud) {
       if (d.shake > 0) { d.shake = Math.max(0, d.shake - dt * 2.5); d.mesh.position.x = Math.sin(t * 50) * 0.5 * d.shake; }
       if (d.fly) { d.fly.t = Math.min(1, d.fly.t + dt * 1.1); const e = d.fly.t * d.fly.t * (3 - 2 * d.fly.t);
         d.holder.position.lerpVectors(d.fly.from, d.fly.to, e); d.holder.position.y += Math.sin(e * Math.PI) * 4;
-        d.holder.quaternion.slerpQuaternions(d.fly.q, new THREE.Quaternion(), e); d.holder.scale.setScalar(0.75 + 0.25 * e); if (d.fly.t >= 1) d.fly = null; }
+        d.holder.quaternion.slerpQuaternions(d.fly.q, Q0, e); d.holder.scale.setScalar(0.75 + 0.25 * e); if (d.fly.t >= 1) d.fly = null; }
     }
   });
   return { dispose: () => S.dispose() };

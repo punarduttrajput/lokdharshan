@@ -4,10 +4,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { post } from './post.js';
 
 // ---- procedural surfaces: smooth value noise painted onto canvases ----
 function noise2(seed) {
@@ -53,7 +51,8 @@ const EGG = { R: 34, yc: -2, half: 49 };
 const eggR = (y) => { const u = (y - EGG.yc) / EGG.half; return u <= -1 || u >= 1 ? 0 : EGG.R * Math.sqrt(1 - u * u) * (1 - 0.12 * u); };
 
 export function mountCosmos(container, { onFocus, onHover } = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  // (no antialiasing on the canvas: every frame goes through the bloom's composer, whose target is multisampled: post.js)
+  const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x02040c);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -363,7 +362,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
 
   // ---- interaction ----
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-  let hovered = null, focused = null, tween = null, active = true, follow = null;
+  let hovered = null, focused = null, tween = null, follow = null;
   const followLast = new THREE.Vector3();
   function hover(id) {
     if (hovered === id) return;
@@ -415,11 +414,8 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   const zoom = (k) => { const d = camera.position.clone().sub(controls.target); d.multiplyScalar(k); camera.position.copy(controls.target).add(d); };
 
   // ---- post-processing: a soft bloom makes the Sun, the stars, the jewels and the shell glow ----
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.7, 0.4, 0.82);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  const composer = post(renderer, scene, camera, bloom);
   const sunMap = objects['g:surya']?.obj.material.map;
   // ---- loop ----
   const clock = new THREE.Clock();
@@ -433,8 +429,8 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   }
   addEventListener('resize', resize); resize();
   const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-  renderer.setAnimationLoop(() => {
-    if (!active) return;
+  // (stopped altogether while a world is open over the cosmos: setActive below)
+  const loop = () => {
     const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
     shellMat.uniforms.uTime.value = t; timeU.value = t;
     for (const R of rings) R.ring.rotation.z = t * R.speed;
@@ -457,7 +453,8 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
     controls.update(); composer.render(); labels.render(scene, camera);
     labels.domElement.classList.toggle('far', camera.position.distanceTo(controls.target) > 70);
     if (++frameN % 6 === 0) declutter();
-  });
+  };
+  renderer.setAnimationLoop(loop);
 
   // Labels that would overlap one another, the page's own panels or the screen edge fade out.
   // The focused world keeps its label first, then the lokas, then minor labels.
@@ -465,20 +462,22 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   // the fourteen lokas claim their places first (top to bottom, so the stack keeps its order), then the other realms
   const LOKA_IDS = new Set(LOKAS.map((l) => l.id));
   const rank = (el) => (el.classList.contains('hot') ? 0 : el.classList.contains('other-eggs') ? 4 : el.classList.contains('minor') ? 3 : LOKA_IDS.has(el.dataset.id) ? 1 : 2);
-  const top = (el) => el.getBoundingClientRect().top - (parseFloat(el.style.marginTop) || 0);
+  // every rect is read first and every style written after, so the page lays out once per pass, not once per label
   function declutter() {
     const box = container.getBoundingClientRect();
     const placed = [...document.querySelectorAll('.cosmos-ui .intro h1, .cosmos-ui .intro p, .cosmos-ui .zoom-ctl, .cosmos-ui .focus-card.show, .cosmos-ui .yatra-welcome')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
-    const els = [...labels.domElement.querySelectorAll('.cosmos-label')].filter((el) => el.style.display !== 'none' && !el.closest('.far .minor'));
-    els.sort((a, b) => rank(a) - rank(b) || top(a) - top(b));
+    const els = [...labels.domElement.querySelectorAll('.cosmos-label')].filter((el) => el.style.display !== 'none' && !el.closest('.far .minor'))
+      .map((el) => ({ el, r0: el.getBoundingClientRect(), was: parseFloat(el.style.marginTop) || 0, wasX: parseFloat(el.style.marginLeft) || 0, rank: rank(el) }));
+    els.sort((a, b) => a.rank - b.rank || (a.r0.top - a.was) - (b.r0.top - b.was));
     const free = (r, [dx, dy]) => {
       const l = r.left + dx, rt = r.right + dx, t = r.top + dy, b = r.bottom + dy;
       if (l < box.left + 4 || rt > box.right - 4 || t < box.top + 4 || b > box.bottom - 4) return false;
       return !placed.some((p) => l < p.right + 3 && rt > p.left - 3 && t < p.bottom + 2 && b > p.top - 2);
     };
-    for (const el of els) {
-      // measure where the label sits unshifted, then nudge it up or down to the nearest free row before giving up
-      const was = parseFloat(el.style.marginTop) || 0, wasX = parseFloat(el.style.marginLeft) || 0, r0 = el.getBoundingClientRect(); if (!r0.width) continue;
+    const writes = [];
+    for (const { el, r0, was, wasX } of els) {
+      // where the label sits unshifted, then nudged up or down to the nearest free row before giving up
+      if (!r0.width) continue;
       // a label that would run off the side of a narrow screen slides back inside it first
       const L0 = r0.left - wasX, R0 = r0.right - wasX, dx = R0 > box.right - 6 ? box.right - 6 - R0 : L0 < box.left + 6 ? box.left + 6 - L0 : 0;
       const r = { left: L0 + dx, right: R0 + dx, top: r0.top - was, bottom: r0.bottom - was };
@@ -487,16 +486,19 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
       const h = r0.height + 3, w = r0.width + 10;
       const steps = LOKA_IDS.has(el.dataset.id) ? [[0, 0], [0, h / 2], [-w, 0], [-w, h / 2], [0, h], [-w, h]] : [[0, 0], [0, -h], [0, h], [0, -2 * h], [0, 2 * h]];
       const s = steps.find((d) => free(r, d));
-      el.classList.toggle('clash', !s);
-      el.style.marginLeft = dx + (s?.[0] || 0) ? dx + (s?.[0] || 0) + 'px' : '';
-      el.style.marginTop = s?.[1] ? s[1] + 'px' : '';
+      writes.push([el, !s, dx + (s?.[0] || 0) ? dx + (s?.[0] || 0) + 'px' : '', s?.[1] ? s[1] + 'px' : '']);
       if (s) placed.push({ left: r.left + s[0], right: r.right + s[0], top: r.top + s[1], bottom: r.bottom + s[1] });
+    }
+    for (const [el, clash, ml, mt] of writes) {
+      if (el.classList.contains('clash') !== clash) el.classList.toggle('clash', clash);
+      if (el.style.marginLeft !== ml) el.style.marginLeft = ml;
+      if (el.style.marginTop !== mt) el.style.marginTop = mt;
     }
   }
 
   return {
     focus, reset, zoom: (k) => zoom(k),
-    setActive(on) { active = on; container.classList.toggle('off', !on); labels.domElement.style.display = on ? '' : 'none'; if (on) { clock.getDelta(); resize(); } },
+    setActive(on) { container.classList.toggle('off', !on); labels.domElement.style.display = on ? '' : 'none'; renderer.setAnimationLoop(on ? loop : null); if (on) { clock.getDelta(); resize(); } },
     get focused() { return focused; },
   };
 }

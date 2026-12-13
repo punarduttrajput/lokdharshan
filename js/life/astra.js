@@ -17,6 +17,8 @@ export function createAstras({ Y, container, scene, own, glowTex, sfx }, L, M, {
   bar.innerHTML = ASTRAS.map((a) => `<button type="button" data-aid="${a.id}" hidden title="${a.text}"><b>${a.name}</b><kbd>${a.key}</kbd></button>`).join('');
   bar.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-aid]'); if (b) { e.preventDefault(); use(b.dataset.aid); } });
   container.appendChild(bar);
+  // each button found once, and its state written only when it changes (update() runs every frame)
+  const btns = ASTRAS.map((a) => [a, bar.querySelector(`[data-aid="${a.id}"]`), '']);
   const onKey = (e) => { if (e.repeat || /input|textarea|select/i.test(document.activeElement?.tagName)) return; const a = ASTRAS.find((x) => x.key === e.key); if (a) use(a.id); };
   addEventListener('keydown', onKey);
 
@@ -44,7 +46,7 @@ export function createAstras({ Y, container, scene, own, glowTex, sfx }, L, M, {
     bolt.material.opacity = boltT < 0.6 ? 1 - k * 0.8 : 0;
     bolt.position.set(Y.pos.x + dir.x * (2 + k * 16), Y.pos.y + 1.6, Y.pos.z + dir.z * (2 + k * 16)); bolt.scale.set(6 + k * 8, 3 + k * 3, 1);
     ringT += dt; ring.material.opacity = Math.max(0, 0.85 - ringT * 1.3); ring.scale.setScalar(2 + Math.min(1, ringT * 2) * ringR); ring.position.set(Y.pos.x, Y.pos.y + 0.25, Y.pos.z);
-    for (const a of ASTRAS) { const b = bar.querySelector(`[data-aid="${a.id}"]`); b.hidden = !L.astras.includes(a.id); b.classList.toggle('low', cool[a.id] > 0); }
+    for (const e of btns) { const [a, b] = e, hide = !L.astras.includes(a.id), low = cool[a.id] > 0, k = `${hide}${low}`; if (e[2] !== k) { e[2] = k; b.hidden = hide; b.classList.toggle('low', low); } }
   }
 
   return { update, use, dispose() { removeEventListener('keydown', onKey); bar.remove(); scene.remove(bolt, ring); } };

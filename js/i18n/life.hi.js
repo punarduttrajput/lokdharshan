@@ -786,6 +786,7 @@ export default {
   "You kept your head down": "आप चुपचाप अपने काम में लगे रहे",
   "You kept your vow": "आपने अपना व्रत निभाया",
   "You kept {0} safe": "आपने {0} को सुरक्षित रखा",
+  "You went to protect {0}": "आप {0} की रक्षा करने गए",
   "You knew it": "आप इसे जानते थे",
   "You laid the siddhis down at the Lord’s feet": "आपने सिद्धियाँ भगवान के चरणों में रख दीं",
   "You lay the siddhis at the Lord’s feet": "आप सिद्धियाँ भगवान के चरणों में रख देते हैं",

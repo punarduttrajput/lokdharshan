@@ -51,7 +51,7 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
       const m = clone(g.scene), s = K.h / Math.max(0.01, box.max.y - box.min.y);
       m.scale.setScalar(s); m.position.y = -box.min.y * s;
       m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-      root.add(m); root.visible = true;
+      root.add(m); root.visible = true; a.model = m; // (root.visible: it has come; a.model.visible: it is near enough to be drawn)
       if (g.animations.length) {
         a.mixer = new THREE.AnimationMixer(m);
         for (const clip of g.animations) a.acts[clip.name.split('|').pop()] = a.mixer.clipAction(clip);
@@ -108,12 +108,16 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
     return false;
   }
 
+  // beyond this a creature is neither drawn nor animated (it still keeps its little life: where it walks, it walks);
+  // the camera stays within 42 of the yatri, so it is never seen to vanish close by (monsters.js hides at 240 too)
+  const FAR = 200;
   function update(dt, t, frozen) {
     for (const a of list) {
       if (!a.root.visible) continue;
-      const K = a.K, dYat = Math.hypot(a.pos.x - Y.pos.x, a.pos.y - Y.pos.z);
+      const K = a.K, dYat = Math.hypot(a.pos.x - Y.pos.x, a.pos.y - Y.pos.z), near = dYat < FAR;
+      if (a.model.visible !== near) a.model.visible = near;
       if (!a.seen && dYat < 16) { a.seen = true; onSight?.(a); }
-      if (frozen) { a.mixer?.update(dt * 0.3); continue; }
+      if (frozen) { if (near) a.mixer?.update(dt * 0.3); continue; }
       a.t += dt;
       // the shy ones run from a yatri who comes close
       if (K.shy && a.state !== 'flee' && dYat < K.shy) { a.state = 'flee'; a.t = 0; a.away = Math.atan2(a.pos.x - Y.pos.x, a.pos.y - Y.pos.z); play(a, K.run, 0.2); }
@@ -142,7 +146,7 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
         if (a.t > (a.state === 'go' ? 6 : 3.5)) { a.home.copy(a.pos); a.state = 'rest'; a.t = 0; a.wait = 4; play(a, pick(K.idle)); }
       }
       a.root.position.set(a.pos.x, ground(a.pos.x, a.pos.y), a.pos.y); a.root.rotation.y = a.heading;
-      a.mixer?.update(dt);
+      if (near) a.mixer?.update(dt);
     }
     // the prompt to feed a cow
     const cow = nearest(4.5, (x) => x.K.tend && t - x.tended >= 90);

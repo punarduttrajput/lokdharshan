@@ -139,8 +139,11 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
         C_.raiders = [5, 7].map((k) => { const a = cartAt(Math.min(route.length - 1.001, C_.s + k)); return M.add('rakshasa', a.x, a.z, { tag: 'cart' }); });
         onAmbush?.();
       }
-      if (frac > 0.995 && !blocked) { C_.on = false; C_.done = true; if (baka) baka.hide = false; onDeliver?.(); setTimeout(() => { cart.visible = false; if (baka) baka.hide = true; }, 9000); }
+      if (frac > 0.995 && !blocked) { C_.on = false; C_.done = true; if (baka) baka.hide = false; onDeliver?.(); C_.left = 9; }
     }
+    // nine seconds of the game's own time after the delivery (none pass while the world waits, or after it is left),
+    // the cart and Baka are gone from the grove
+    if (C_.left > 0 && (C_.left -= dt) <= 0) { cart.visible = false; if (baka) baka.hide = true; }
     // Gajendra's struggle: ripples while he is held; the disc of light when he is freed
     if (gaj) { ripple.material.opacity = 0.5 + Math.sin(t * 6) * 0.2; ripple.scale.setScalar(4 + Math.sin(t * 3) * 0.8); }
     chakraT += dt; chakra.material.opacity = Math.max(0, 1 - chakraT * 0.5); chakra.scale.setScalar(6 + chakraT * 10); chakra.material.rotation = chakraT * 6;

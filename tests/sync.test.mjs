@@ -1,23 +1,48 @@
 ﻿// Run: node tests/sync.test.mjs
 import { pathToFileURL, fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// a browser's storage and window events, for soul.js (installed before it is loaded)
+const KEY = 'lokdharshan.soul.v1';
+const mem = new Map(); let full = false;
+const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { if (full) { const e = new Error('full'); e.name = 'QuotaExceededError'; throw e; } mem.set(k, String(v)); }, removeItem: (k) => mem.delete(k) };
+Object.defineProperty(globalThis, 'localStorage', { value: store, configurable: true, writable: true });
+const bus = new EventTarget(); globalThis.addEventListener = bus.addEventListener.bind(bus); globalThis.dispatchEvent = bus.dispatchEvent.bind(bus);
+const heard = {}; for (const n of ['soul-adopted', 'soul-save-failed']) bus.addEventListener(n, () => { heard[n] = (heard[n] || 0) + 1; });
+console.warn = () => {}; // (the warnings soul.js and cloud.js give are expected here)
+
 const cloud = await import(pathToFileURL(root + '/js/life/cloud.js'));
 const soul = await import(pathToFileURL(root + '/js/life/soul.js'));
-let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
-// a stand-in for the Supabase client: tables as arrays, with the same conflict rules as the migration
-const db = { souls: [], lives: [], karma_events: [] }; let failOn = null, calls = 0;
-const fake = {
-  from(table) {
-    const res = () => { calls++; if (failOn && failOn(table, calls)) return { error: new Error('network') }; return { error: null }; };
-    return {
-      upsert(rows, o = {}) { const r = res(); if (r.error) return r; for (const row of [].concat(rows)) {
-        const key = o.onConflict.split(','); const hit = db[table].find((x) => key.every((k) => x[k] === row[k]));
-        if (hit) { if (!o.ignoreDuplicates) Object.assign(hit, row); } else db[table].push({ ...row }); } return r; },
-      update(obj) { return { eq: (k, v) => { const r = res(); if (r.error) return r; db[table].filter((x) => x[k] === v).forEach((x) => Object.assign(x, obj)); return r; } }; },
-    };
-  },
-};
+// a stand-in for the Supabase client: tables as arrays, with the same conflict rules as the migrations (souls'
+// updated_at is the server's, and moves only when the save changes), and a hook to fail a call
+const db = { souls: [], lives: [], karma_events: [] }; let failOn = null, calls = 0, clock = 0;
+const stamp = () => new Date(Date.UTC(2026, 11, 13) + (++clock) * 1000).toISOString();
+const clone = (x) => JSON.parse(JSON.stringify(x));
+function from(table) {
+  const q = { op: 'select', filters: [], sel: false, single: false };
+  const run = () => {
+    calls++; const f = failOn && failOn(table, calls, q); if (f) return { data: null, error: f === true ? new Error('network') : f };
+    const match = (x) => q.filters.every(([k, v]) => x[k] === v);
+    if (q.op === 'upsert') { for (const row of [].concat(q.row)) { const key = q.o.onConflict.split(','), hit = db[table].find((x) => key.every((k) => x[k] === row[k]));
+      if (hit) { if (!q.o.ignoreDuplicates) Object.assign(hit, clone(row)); } else db[table].push(table === 'souls' ? { state: {}, lives: 0, updated_at: stamp(), ...clone(row) } : clone(row)); } return { data: null, error: null }; }
+    if (q.op === 'update') { const hits = db[table].filter(match);
+      for (const x of hits) { const was = JSON.stringify([x.state, x.lives]); Object.assign(x, clone(q.row)); if (table === 'souls' && JSON.stringify([x.state, x.lives]) !== was) x.updated_at = stamp(); }
+      return { data: q.sel ? hits.map((x) => ({ updated_at: x.updated_at })) : null, error: null }; }
+    const rows = clone(db[table].filter(match)); return { data: q.single ? rows[0] ?? null : rows, error: null };
+  };
+  const b = {
+    upsert(row, o = {}) { Object.assign(q, { op: 'upsert', row, o }); return b; }, update(row) { Object.assign(q, { op: 'update', row }); return b; },
+    select() { q.sel = true; return b; }, eq(k, v) { q.filters.push([k, v]); return b; }, single() { q.single = true; return b; }, maybeSingle() { q.single = true; return b; },
+    then(res, rej) { return Promise.resolve(run()).then(res, rej); },
+  };
+  return b;
+}
+const fake = { from };
+// another device writing the save (as push would there)
+const otherDevice = (state) => { const row = db.souls[0]; row.state = clone(state); row.lives = state.lives; row.updated_at = stamp(); };
 
 const uid = '00000000-0000-4000-8000-000000000001';
 soul.reset(); soul.setOwner(uid);
@@ -32,18 +57,77 @@ failOn = null; await cloud.push(fake, soul.soul(), uid);
 ok(db.karma_events.length === 250 && L.sync.n === 250, 'the rest goes on the next sync');
 ok(db.karma_events.every((e) => e.data.punya === undefined && e.data.note === undefined && e.type === 'place'), 'events carry the acts, not the browser\'s numbers');
 ok(db.lives.length === 1 && db.lives[0].id === L.id && db.souls[0].state.life.id === L.id, 'the life row and the whole save are there');
-ok(!('pending' in db.souls[0].state), 'the save sent leaves out the pending lives');
+ok(!('born_at' in db.lives[0]), 'the life row leaves its time of birth to the server');
+ok(['pending', 'rev', 'cloudAt', 'synced'].every((k) => !(k in db.souls[0].state)), 'the save sent leaves out the pending lives and this browser\'s own marks');
+ok(soul.soul().cloudAt === db.souls[0].updated_at, 'and this browser remembers which copy of the cloud it wrote');
 await cloud.push(fake, soul.soul(), uid);
 ok(db.karma_events.length === 250, 'syncing again sends nothing twice');
 
 // death and close while offline: the life waits in pending
 soul.record('tend', { what: 'cow' }); soul.die({ kind: 'age' }); soul.setLast('self');
+ok(L.cause.t === Math.round(L.age * 10) / 10 && L.cause.protecting === false, 'the age at death goes with the cause');
 soul.close('bhur', { lean: 's', g: { s: 1 }, why: 'x' });
 ok(soul.soul().pending.length === 1 && !soul.life(), 'an ended life not all sent waits in pending');
 await cloud.push(fake, soul.soul(), uid);
 ok(db.lives[0].cause?.kind === 'age' && db.lives[0].last_thought === 'self' && db.karma_events.length === 251, 'its end and last act are sent');
 ok(soul.soul().pending.length === 0, 'and it leaves pending');
 ok(cloud.unsent(soul.soul()) === 0, 'nothing unsent');
+
+// a death "protecting others" is read from the book in the browser too (judge.js defending)
+const P = soul.birth(); P.age = 20; soul.record('slay', { what: 'rakshasa', protecting: true, whom: 'the village' }); P.age = 21;
+const cause = { kind: 'slain', by: 'Rakshasa', protecting: true }; soul.die(cause);
+ok(P.cause.protecting === true && cause.protecting === true, 'slain a year after defending the village: protecting');
+soul.setLast('family'); soul.close('svarga', null);
+const Q = soul.birth(); Q.age = 30; soul.die({ kind: 'slain', by: 'Bhuta', protecting: true });
+ok(Q.cause.protecting === false, 'with nothing in the book to show it, not protecting');
+soul.setLast('family'); soul.close('bhur', null);
+await cloud.push(fake, soul.soul(), uid);
+
+// many lives ended offline: every one is kept (not only the last five), and they go oldest first
+failOn = () => true;
+for (let i = 0; i < 7; i++) { soul.birth(); soul.record('tend', { what: 'cow' }); soul.die({ kind: 'age' }); soul.setLast('self'); soul.close('bhur', null); }
+ok(soul.soul().pending.length === 7, `seven lives ended offline are all kept (${soul.soul().pending.length})`);
+failOn = null; const before = db.lives.length; await cloud.push(fake, soul.soul(), uid);
+const ns = db.lives.slice(before).map((r) => r.n);
+ok(ns.length === 7 && ns.every((n, i) => !i || n > ns[i - 1]) && soul.soul().pending.length === 0, `and reach the book in the order they were lived (${ns.join(', ')})`);
+
+// a life the book refuses for good (another account's, or judged already) is let go; the others still go
+failOn = null;
+for (let i = 0; i < 2; i++) { soul.birth(); soul.record('tend', { what: 'cow' }); soul.die({ kind: 'age' }); soul.setLast('self'); soul.close('bhur', null); }
+const [foreign, mine] = soul.soul().pending;
+failOn = (t, n, q) => t === 'karma_events' && [].concat(q.row)[0]?.life_id === foreign.id && Object.assign(new Error('row-level security'), { code: '42501' });
+await cloud.push(fake, soul.soul(), uid);
+ok(foreign.sync.lost === '42501' && mine.sync.end && soul.soul().pending.length === 0, 'a life refused by the row security is let go, and the next one is sent');
+failOn = (t, n, q) => t === 'karma_events' && true;
+soul.birth(); soul.record('tend', { what: 'cow' }); soul.die({ kind: 'age' }); soul.setLast('self'); soul.close('bhur', null);
+soul.birth(); soul.record('tend', { what: 'cow' }); soul.die({ kind: 'age' }); soul.setLast('self'); soul.close('bhur', null);
+threw = false; const nLives = db.lives.length; try { await cloud.push(fake, soul.soul(), uid); } catch { threw = true; }
+ok(threw && db.lives.length === nLives + 1 && soul.soul().pending.length === 2, 'any other failure stops at the older life, so a newer one never goes first');
+failOn = null; await cloud.push(fake, soul.soul(), uid);
+
+// a life whose birth is still being asked of the server keeps its row back, so the server can make it
+const W = soul.birth(); W.sync.wait = Date.now(); soul.record('tend', { what: 'cow' });
+await cloud.push(fake, soul.soul(), uid);
+ok(!db.lives.some((r) => r.id === W.id), 'the new life\'s row waits while its birth is asked');
+W.sync.wait = 0; await cloud.push(fake, soul.soul(), uid);
+ok(db.lives.some((r) => r.id === W.id), 'and goes once the answer (or its time) is past');
+
+// another device: a newer save there is taken up, not written over; an older one is written over
+let S = soul.soul(); S.synced = S.rev; // nothing changed here since the last sync
+otherDevice({ ...clone(db.souls[0].state), lives: S.lives + 1, savedAt: Date.now() + 1000 });
+let r = await cloud.push(fake, S, uid);
+ok(r?.pull?.lives === S.lives + 1, 'unchanged here and changed there: the cloud\'s save is taken up');
+soul.adopt({ ...r.pull.state, pending: S.pending }, uid, r.pull.updated_at); S = soul.soul();
+ok(S.lives === db.souls[0].lives && S.cloudAt === db.souls[0].updated_at && !(S.rev > S.synced), 'taken up, it is this browser\'s, as the cloud last had it');
+soul.record('tend', { what: 'cow' }); // a change here
+otherDevice({ ...clone(db.souls[0].state), lives: S.lives + 2 });
+r = await cloud.push(fake, S, uid);
+ok(r?.pull && db.souls[0].lives === S.lives + 2, 'changed in both, and the other device has lived more: the older device does not write over it');
+soul.adopt({ ...r.pull.state, pending: S.pending }, uid, r.pull.updated_at); S = soul.soul();
+soul.record('tend', { what: 'cow' }); S.savedAt = Date.now() + 5000;
+otherDevice({ ...clone(db.souls[0].state), savedAt: Date.now() - 5000 });
+r = await cloud.push(fake, S, uid);
+ok(!r && db.souls[0].state.savedAt === S.savedAt && S.cloudAt === db.souls[0].updated_at, 'changed in both, and this browser\'s is further along: it is written');
 
 // the next birth, replaced by the server's choice
 const L2 = soul.birth();
@@ -55,4 +139,37 @@ ok(L2.punya === 30 && L2.judged.end === 'svarga', 'the server\'s verdict replace
 // a guest (no owner) keeps nothing pending
 soul.reset(); soul.setOwner(null); soul.birth(); soul.die({ kind: 'age' }); soul.setLast('self'); soul.close('bhur', null);
 ok(soul.soul().pending.length === 0, 'a guest soul keeps no pending lives');
+
+// ---- this browser's storage ----
+ok(JSON.parse(mem.get(KEY)).rev === soul.soul().rev && +mem.get(KEY + '.rev') === soul.soul().rev, 'each save carries its count');
+// another tab saves: this one follows, and the page is told
+const there = { ...clone(soul.soul()), lives: 42, rev: soul.soul().rev + 3 };
+mem.set(KEY, JSON.stringify(there)); mem.set(KEY + '.rev', String(there.rev));
+const was = heard['soul-adopted'] || 0;
+globalThis.dispatchEvent(Object.assign(new Event('storage'), { key: KEY, newValue: JSON.stringify(there) }));
+ok(soul.soul().lives === 42, 'another tab\'s save is taken up in memory');
+soul.save(); ok(JSON.parse(mem.get(KEY)).lives === 42 && JSON.parse(mem.get(KEY)).rev === there.rev, 'and this tab, now out of date, writes nothing until it is drawn again');
+await wait(350); ok((heard['soul-adopted'] || 0) === was + 1, 'the page is told to draw it again (soul-adopted)');
+// a tab that missed the event still cannot write over a newer save
+const newer = { ...clone(soul.soul()), lives: 43, rev: soul.soul().rev + 2 };
+mem.set(KEY, JSON.stringify(newer)); mem.set(KEY + '.rev', String(newer.rev));
+soul.save();
+ok(JSON.parse(mem.get(KEY)).lives === 43 && soul.soul().lives === 43, 'a stale tab\'s save takes up the newer one instead of writing over it');
+await wait(350); soul.save(); ok(JSON.parse(mem.get(KEY)).rev === newer.rev + 1, 'then saves go on from there');
+// a full storage: play goes on in memory, and the page can tell
+full = true; soul.save(); full = false;
+ok(soul.saveFailing() && soul.storage.error === 'QuotaExceededError' && heard['soul-save-failed'] === 1 && cloud.status().saveFailing, 'a save that cannot be written is told (soul-save-failed, saveFailing)');
+soul.save(); ok(!soul.saveFailing(), 'and the flag clears once a save is written again');
+// a save that cannot be read is kept aside, and a save of the old shape is brought up to date
+mem.set(KEY, '{"lives": 3, broken'); mem.delete(KEY + '.rev');
+const s2 = await import(pathToFileURL(root + '/js/life/soul.js') + '?broken');
+ok(mem.get(KEY + '.broken') === '{"lives": 3, broken' && s2.soul().lives === 0, 'an unreadable save is kept under its own key, and play begins blank');
+mem.set(KEY, JSON.stringify({ lives: 3, samskara: null, boons: [], endings: {}, life: null, last: { n: 3 }, owner: null, savedAt: 1 }));
+const s3 = await import(pathToFileURL(root + '/js/life/soul.js') + '?v1');
+ok(s3.soul().v === 2 && s3.soul().lives === 3 && s3.soul().rev === 0 && Array.isArray(s3.soul().pending) && s3.soul().cloudAt === null, 'a save from before the version is brought up to it');
+// another account: the soul here is put aside, not handed over, and comes back with its owner
+const a = '00000000-0000-4000-8000-00000000000a', bId = '00000000-0000-4000-8000-00000000000b';
+s3.setOwner(a); s3.soul().lives = 9; s3.save();
+ok(s3.swap(bId) && s3.soul().owner === bId && s3.soul().lives === 0 && JSON.parse(mem.get(KEY + '.' + a)).lives === 9, 'another account signs in: the soul here is put aside under its owner');
+ok(s3.swap(a) && s3.soul().owner === a && s3.soul().lives === 9 && !mem.has(KEY + '.' + a), 'and is taken up again when its owner comes back');
 process.exit(fails ? 1 : 0);

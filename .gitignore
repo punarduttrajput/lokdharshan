@@ -7,7 +7,8 @@ node_modules/
 Thumbs.db
 .DS_Store
 
-# original downloads (re-downloadable; the site uses the processed copies)
+# original downloads (re-downloadable; the site uses the processed copies). They are kept outside the site root,
+# in ../lokdharshan-src/, so a direct upload of this folder cannot ship them; these lines guard against a copy back
 models/src/
 img/terrain/src/
 img/sky/src/

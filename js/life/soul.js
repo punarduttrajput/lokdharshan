@@ -3,20 +3,83 @@
 // book (the ledger), and the rules in karma.js turn events into punya, papa and guna shifts. Kept in this
 // browser first, so play never waits on the network; when the player is signed in, cloud.js sends the same events to
 // the server, which gives the verdict and chooses the birth (Phase C).
-import { rule, birthOf } from './karma.js';
+import { rule, birthOf, seeded, AGE0 } from './karma.js';
+import { defending, toEvents } from './judge.js';
 import { tithiOf } from './tithi.js';
 
-const KEY = 'lokdharshan.soul.v1';
-// owner: the account this soul belongs to, once signed in; pending: ended lives not yet all sent to the server
-const blank = () => ({ lives: 0, samskara: null, boons: [], endings: {}, codex: {}, life: null, last: null, owner: null, pending: [], savedAt: 0 });
-function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return { ...blank(), ...s }; } catch { /* storage blocked */ } return blank(); }
-let S = load();
+const KEY = 'lokdharshan.soul.v1', REV = KEY + '.rev', VERSION = 2;
+// owner: the account this soul belongs to, once signed in; pending: ended lives not yet all sent to the server.
+// v: the shape of the save (migrate brings an older one up to it); rev: counts the saves of this browser, so a tab
+// left open on an older copy cannot write over a newer one; cloudAt and synced: the cloud's copy as this browser last
+// saw it, and the rev it matched (cloud.js)
+const blank = () => ({ v: VERSION, rev: 0, lives: 0, samskara: null, boons: [], endings: {}, codex: {}, life: null, last: null, owner: null, pending: [], savedAt: 0, cloudAt: null, synced: -1 });
+// a save of an older shape, made current: v1 (before the version) lacked rev and the cloud's marks
+export function migrate(s) {
+  const o = { ...blank(), ...s };
+  if (!(o.v >= 2)) { o.pending = Array.isArray(o.pending) ? o.pending : []; o.rev = +o.rev || 0; o.cloudAt = null; o.synced = -1; o.v = 2; }
+  return o;
+}
+const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+// what a save could not be written for, while it cannot (a full or blocked storage); the account dialog shows it,
+// and 'soul-save-failed' tells the page when it starts
+export const storage = { ok: true, error: '' };
+function write(key, s) {
+  try { store()?.setItem(key, JSON.stringify(s)); storage.ok = true; storage.error = ''; return true; }
+  catch (e) {
+    if (storage.ok) { console.warn(e); globalThis.dispatchEvent?.(new Event('soul-save-failed')); }
+    storage.ok = false; storage.error = e?.name || String(e); return false;
+  }
+}
+// a save that cannot be read is kept aside under its own key, and play begins again blank
+function read(key) {
+  let raw = null; try { raw = store()?.getItem(key) ?? null; } catch { return null; }
+  if (raw == null) return null;
+  try { const s = JSON.parse(raw); if (s && typeof s === 'object') return s; } catch { /* kept aside below */ }
+  const st = store(); try { st.setItem(st.getItem(key + '.broken') == null ? key + '.broken' : key + '.broken.' + Date.now(), raw); } catch { /* no room even for that */ }
+  console.warn(key + '.broken'); return null;
+}
+const s0 = read(KEY);
+let S = s0 ? migrate(s0) : blank();
 const hooks = new Set();
 export const onSave = (fn) => { hooks.add(fn); return () => hooks.delete(fn); };
-export const save = () => { S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* keep going in memory */ } hooks.forEach((f) => f(S)); };
-// another device's save, taken up whole (cloud.js, after sign-in)
-export const adopt = (state, owner) => { S = { ...blank(), ...state, owner }; save(); };
+const storedRev = () => { try { return +(store()?.getItem(REV)) || 0; } catch { return 0; } };
+export const save = () => {
+  // another tab has taken up this soul's newer save: this tab's world is out of date, and writes nothing
+  if (stale) return;
+  // another tab saved since this one last read: its save stands, and is taken up here instead of written over
+  if (storedRev() > S.rev) { const s = read(KEY); if (s && (+s.rev || 0) > S.rev) { S = migrate(s); taken(); return; } }
+  S.rev = Math.max(S.rev || 0, storedRev()) + 1; S.savedAt = Date.now();
+  if (write(KEY, S)) try { store()?.setItem(REV, String(S.rev)); } catch { /* the save itself holds rev */ }
+  hooks.forEach((f) => f(S));
+};
+// another tab's save: the soul in memory follows it, and the page is drawn again ('soul-adopted', main.js). A hidden
+// tab waits until it is looked at, and a run of saves is drawn once, so a tab does not rebuild its world at each save
+let stale = false, takeT = 0;
+function taken() {
+  stale = true; clearTimeout(takeT);
+  if (globalThis.document?.visibilityState === 'hidden') return;
+  takeT = setTimeout(() => { stale = false; globalThis.dispatchEvent?.(new Event('soul-adopted')); }, 300);
+}
+globalThis.addEventListener?.('storage', (e) => {
+  if (e.key !== KEY || e.newValue == null) return;
+  let s; try { s = JSON.parse(e.newValue); } catch { return; }
+  if (s && typeof s === 'object' && (+s.rev || 0) > S.rev) { S = migrate(s); taken(); }
+});
+globalThis.document?.addEventListener?.('visibilitychange', () => { if (stale && document.visibilityState === 'visible') taken(); });
+// another device's save, taken up whole (cloud.js); cloudAt: the cloud row's updated_at it came with
+export const adopt = (state, owner, cloudAt = null) => { const rev = S.rev; S = migrate({ ...state, owner, cloudAt, rev }); S.synced = S.rev + 1; save(); };
 export const setOwner = (owner) => { S.owner = owner; save(); };
+// a different account signs in: the soul here is put aside under its owner's key (taken up again when they come
+// back), and this account's own, if it was put aside here before, comes in its place; else a blank soul, filled from
+// the cloud by the sync. False when the soul here could not be kept aside (it is not given up then)
+export function swap(owner) {
+  const aside = (o) => KEY + '.' + o;
+  if (S.owner && !write(aside(S.owner), S)) return false;
+  const kept = read(aside(owner)); try { store()?.removeItem(aside(owner)); } catch { /* left for next time */ }
+  const rev = S.rev; S = kept ? migrate({ ...kept, owner, rev }) : { ...blank(), owner, rev }; save(); return true;
+}
+// a save that could not be written: whether one is failing now (the account dialog shows it)
+export const saveFailing = () => !storage.ok;
 const uuid = () => globalThis.crypto?.randomUUID?.() || 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); });
 export const soul = () => S;
 export const life = () => S.life;
@@ -30,14 +93,15 @@ export const STAGES = [
   { id: 'vanaprastha', name: 'Old age', sa: 'वानप्रस्थ', from: 50 },
 ];
 // a life is taken up at five: the years of infancy pass before the play begins (a baby cannot walk to a shrine)
-export const AGE0 = 5;
+export { AGE0 };
 export const stageOf = (age) => STAGES.reduce((m, s) => (age >= s.from ? s : m), STAGES[0]);
 
 // ---- birth: where the soul is born follows what it carries (karma.js birthOf; the server uses the same rules) ----
 export function birth() {
-  const B = birthOf({ samskara: S.samskara, boons: S.boons, practice: S.practice });
+  // (the chances drawn from the life's id: the server's birth function draws the same, karma.js seeded)
+  const id = uuid(), B = birthOf({ samskara: S.samskara, boons: S.boons, practice: S.practice }, seeded(id));
   S.life = {
-    id: uuid(), n: S.lives + 1, born: new Date().toISOString(), place: B.place, line: B.line, lean: B.lean,
+    id, n: S.lives + 1, born: new Date().toISOString(), place: B.place, line: B.line, lean: B.lean,
     age: AGE0, age0: AGE0, played: 0, span: B.span, pranaMax: B.pranaMax, prana: B.prana,
     g: B.g, g0: { ...B.g }, punya: 0, papa: 0, tags: {}, wrongs: [], yields: {}, ledger: [], seen: {}, missions: {}, last: null, cause: null,
     // tejas begins part full; pride begins at nothing
@@ -81,7 +145,13 @@ export function record(type, data = {}) {
 }
 
 // ---- the end of a life ----
-export function die(cause, last) { const L = S.life; if (!L) return; L.cause ||= cause; if (last) L.last = last; save(); }
+// the age at death goes with the cause, and a death defending others is read from the book as the server reads it
+// (judge.js defending), so the court here and the server's agree (the cause is changed in place: live.js shows it)
+export function die(cause, last) {
+  const L = S.life; if (!L) return;
+  if (!L.cause && cause) { cause.t = Math.round(L.age * 10) / 10; cause.protecting = defending(toEvents(L.ledger), cause); L.cause = cause; }
+  if (last) L.last = last; save();
+}
 export function setLast(last) { if (S.life) { S.life.last = last; save(); } }
 
 // after judgement and the world it led to: the life is closed and its samskara kept for the next birth
@@ -92,9 +162,9 @@ export function close(end, samskara) {
   if (!samskara && (end === 'vaikuntha' || end === 'brahmaloka')) S.freed = [...(S.freed || []), { end, n: L.n, lives: S.lives, at: new Date().toISOString() }];
   S.practice = Math.max(S.practice || 0, Math.floor(L.tapas || 0)); // the yoga practised is not lost
   S.last = { n: L.n, end, cause: L.cause, age: Math.round(L.age), punya: L.punya, papa: L.papa, place: L.place };
-  // a signed-in soul keeps the ended life until all of it has reached the server
+  // a signed-in soul keeps the ended life until all of it has reached the server (oldest first, as they are sent)
   if (S.owner && L.id && !(L.sync?.row && L.sync.n >= L.ledger.length && L.sync.end)) {
-    const { seen, missions, ...keep } = L; S.pending = [...(S.pending || []), keep].slice(-5);
+    const { seen, missions, ...keep } = L; S.pending = [...(S.pending || []), keep].slice(-200);
   }
   S.samskara = samskara; S.life = null; save();
 }
@@ -105,7 +175,9 @@ export const spend = (n) => { if (S.life) { S.life.punya = Math.max(0, S.life.pu
 export const purify = (n) => { if (S.life) { S.life.papa = Math.max(0, S.life.papa - n); save(); } };
 // a new soul: every life forgotten here (the account's past lives stay in the server's book, and the next birth is
 // asked for fresh, so nothing carries over from them)
-export const reset = () => { S = { ...blank(), owner: S.owner }; save(); };
+// (lives not yet all sent still go to the book, and the marks of the cloud's copy stay this browser's)
+const carried = () => ({ owner: S.owner, pending: S.pending || [], rev: S.rev, cloudAt: S.cloudAt, synced: S.synced });
+export const reset = () => { S = { ...blank(), ...carried() }; save(); };
 // after moksha, the play begins again as a new soul (Phase F): nothing carries over, but the record of the ways
 // out already found stays, and the endings seen
-export const newCycle = () => { S = { ...blank(), owner: S.owner, freed: S.freed || [], endings: S.endings || {} }; save(); };
+export const newCycle = () => { S = { ...blank(), ...carried(), freed: S.freed || [], endings: S.endings || {} }; save(); };

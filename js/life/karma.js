@@ -33,6 +33,7 @@ const RULES = {
   injured: () => ({}),
   // the story missions (Phase D): a place or a person kept safe; the yaksha answered (the judge checks the answer
   // against the list, by index); his water drunk before answering, as Yudhishthira's brothers did, is pride
+  errand: (d) => ({ note: `You went to protect ${d.name}` }), // no fruit of its own: it marks a death on the errand as one protecting others
   protect: (d) => ({ punya: 6, g: { s: 1 }, tags: ['protect'], note: `You kept ${d.name} safe` }),
   answer: (d) => d.right ? { punya: 3, g: { s: 1 }, tags: ['jnana'], note: `You answered the yaksha: “${d.a}”` } : { note: 'The yaksha told you the answer you did not know' },
   drink: () => ({ papa: 2, g: { r: 1 }, ripu: 'mada', note: 'You drank from the yaksha’s lake before answering him' }),
@@ -117,6 +118,14 @@ export const BOONS = [
   { id: 'tejas', name: 'A bright fire within', text: 'Begin your next life with tejas full.', cost: 10 },
   { id: 'astra', name: 'The rishi’s teaching remembered', text: 'Begin your next life knowing the Agneya astra.', cost: 20 },
 ];
+// a life is taken up at five (soul.js), and lasts at most 62 + 20 years, and twelve more with the boon
+export const AGE0 = 5, SPAN_MAX = 94;
+// the chances of a birth, drawn from the life's id: the browser and the server's birth function draw the same birth
+// for the same life, so a server answer that comes too late still names the birth the browser began (mulberry32)
+export function seeded(id) {
+  let h = 2166136261; for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => { h = (h + 0x6D2B79F5) | 0; let x = Math.imul(h ^ (h >>> 15), 1 | h); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
 export function birthOf({ samskara = null, boons = [], practice = 0 } = {}, rand = Math.random) {
   const has = (id) => boons.includes(id);
   // a soul with nothing carried yet may be born in any of the three ways; a boon of the ashram asks for the ashram itself

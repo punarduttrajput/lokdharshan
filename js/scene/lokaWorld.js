@@ -4,10 +4,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { post, SHADER_OUT } from './post.js';
 import { sample, loadImage, emblemImage } from './particles.js';
 import { devataById } from '../data/devatas.js';
 import { NARAKAS } from '../data/worlds.js';
@@ -80,7 +78,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         float s = hh(floor(vD.xy * 420.) + floor(vD.z * 420.)); float tw = .6 + .4 * sin(uTime * 2. + s * 80.);
         c += vec3(1.) * step(.9985, s) * uStars * tw * smoothstep(.0, .3, y);
         if (y < 0.) c = uHor;
-        gl_FragColor = vec4(c, 1.);
+        gl_FragColor = vec4(c, 1.);${SHADER_OUT}
       }` })));
   scene.add(sky);
   }
@@ -125,7 +123,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
           // pools of light around every station
           for (int i = 0; i < 12; i++) { float d = length(p - uLP[i].xz); c += uLC[i] * exp(-d * d / 50.) * .22; }
           float f = 1. - exp(-pow(length(vW - cameraPosition) * uFogD, 2.));
-          gl_FragColor = vec4(mix(c, uFog, f), 1.);
+          gl_FragColor = vec4(mix(c, uFog, f), 1.);${SHADER_OUT}
         }` })));
     scene.add(ground);
   }
@@ -147,7 +145,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         vA = fl * (uRise != 0. ? smoothstep(0., 3., p.y) * smoothstep(uH, uH * .6, p.y) : 1.) * exp(-length(mv.xyz) * .006);
         vC = color; gl_PointSize = aSize * uPR * (60. / -mv.z); gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: 'varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord - .5); float a = (smoothstep(.5, .0, d) * .6 + smoothstep(.15, .0, d)) * vA; gl_FragColor = vec4(vC * a, a); }' }));
+    fragmentShader: `varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord - .5); float a = (smoothstep(.5, .0, d) * .6 + smoothstep(.15, .0, d)) * vA; gl_FragColor = vec4(vC * a, a);${SHADER_OUT}}` }));
   const cloud = (n, fill, mat) => {
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), seed = new Float32Array(n), c = new THREE.Color();
     for (let i = 0; i < n; i++) { const r = fill(i, c); pos.set(r.p, i * 3); col.set([c.r, c.g, c.b], i * 3); size[i] = r.s; seed[i] = Math.random(); }
@@ -208,7 +206,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: `uniform float uTime; uniform vec3 uC; varying vec2 vU; varying vec3 vW; ${GLSL_NOISE}
           void main(){ float f = fbm(vec2(vU.x * 60. - uTime * .9, vU.y * 4.)); float e = smoothstep(0., .25, vU.y) * smoothstep(1., .75, vU.y);
-            vec3 c = mix(uC * .12, uC * 1.4, pow(f, 2.2)) * e + uC * .05; float fog = exp(-length(vW - cameraPosition) * .008); gl_FragColor = vec4(c * fog, 1.); }` })));
+            vec3 c = mix(uC * .12, uC * 1.4, pow(f, 2.2)) * e + uC * .05; float fog = exp(-length(vW - cameraPosition) * .008); gl_FragColor = vec4(c * fog, 1.);${SHADER_OUT}}` })));
       water.position.y = 0.25; g.add(water);
       // a narrow stone bridge with lamp posts
       const deck = box(3, 0.5, 13, stone); deck.position.y = 1.1; g.add(deck);
@@ -297,7 +295,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const col = own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: { uTime: time, uC: { value: C(s.color) } },
         vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `uniform float uTime; uniform vec3 uC; varying vec2 vU; ${GLSL_NOISE}
-          void main(){ float s = fbm(vec2(vU.x * 8., vU.y * 3. - uTime * .3)); float a = (1. - vU.y) * (.35 + .65 * s) * .8; gl_FragColor = vec4(uC * a, a); }` }));
+          void main(){ float s = fbm(vec2(vU.x * 8., vU.y * 3. - uTime * .3)); float a = (1. - vU.y) * (.35 + .65 * s) * .8; gl_FragColor = vec4(uC * a, a);${SHADER_OUT}}` }));
       const beam = new THREE.Mesh(own(new THREE.CylinderGeometry(2.2, 4.5, 70, 40, 1, true)), col); beam.position.y = 35; g.add(beam);
       const core = glow(s.color, 16, 0.9); core.position.y = 3; g.add(core);
       const ring = new THREE.Mesh(own(new THREE.RingGeometry(4.6, 5.2, 64)), own(new THREE.MeshBasicMaterial({ color: C(s.color), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
@@ -362,6 +360,13 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const S = sample(img, { emblem: emb, step: emb ? 2 : 1, tint: s.color, maxH });
       const n = S.count, start = new Float32Array(n * 3), seed = new Float32Array(n);
       for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.283, r = 2.4 + Math.random() * 2.6, q = Math.sqrt(1 - u * u); start.set([r * q * Math.cos(a), r * u * 0.9 + 0.6, r * q * Math.sin(a)], i * 3); seed[i] = Math.random(); }
+      // the points that stay on the statue as sparkles (seed < .085, as the shader has it) go first, so once the
+      // reveal is over only they are drawn
+      let stay = 0;
+      for (let i = 0; i < n; i++) if (seed[i] < 0.085) {
+        for (const [A, w] of [[S.pos, 3], [S.col, 3], [S.size, 1], [start, 3], [seed, 1]]) for (let c = 0; c < w; c++) { const x = A[stay * w + c]; A[stay * w + c] = A[i * w + c]; A[i * w + c] = x; }
+        stay++;
+      }
       const geo = own(new THREE.BufferGeometry());
       geo.setAttribute('position', new THREE.BufferAttribute(S.pos, 3)); geo.setAttribute('aStart', new THREE.BufferAttribute(start, 3));
       geo.setAttribute('aColor', new THREE.BufferAttribute(S.col, 3)); geo.setAttribute('aSize', new THREE.BufferAttribute(S.size, 1)); geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
@@ -383,15 +388,18 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
             vC = mix(vec3(1., .78, .45), aColor, t); vA = mix(.8, 1., t);
             vC = mix(vC, vec3(1., .93, .75), rv * stay); vA *= mix(1., mix(1. - rv, .15 + tw * .85, stay), rv);
           }`,
-        fragmentShader: 'varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord - .5); float a = (smoothstep(.28, .0, d) + smoothstep(.5, .1, d) * .2) * vA; gl_FragColor = vec4(vC * a, a); }' }));
-      const pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
+        fragmentShader: `varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord - .5); float a = (smoothstep(.28, .0, d) + smoothstep(.5, .1, d) * .2) * vA; gl_FragColor = vec4(vC * a, a);${SHADER_OUT}}` }));
+      // culled with the rest of the scene: a sphere round everything the shader can move a point to (the gathering
+      // cloud, the swirl, the drift of the reveal), in the figure's own units
+      const pts = new THREE.Points(geo, mat); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 7.5);
       const fig = new THREE.Group(); fig.scale.setScalar(k); fig.position.y = S.hU * k / 2; holder.add(fig); fig.add(pts);
       if (!emb) {
         const tex = own(new THREE.TextureLoader().load(used)); tex.colorSpace = THREE.SRGBColorSpace;
-        const plane = new THREE.Mesh(own(new THREE.PlaneGeometry(S.wU, S.hU)), own(new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, alphaTest: 0.02, toneMapped: false })));
+        // (tone mapped like everything else: drawn through the composer it always was, drawn straight it must be too)
+        const plane = new THREE.Mesh(own(new THREE.PlaneGeometry(S.wU, S.hU)), own(new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, alphaTest: 0.02 })));
         plane.position.z = 0.02; plane.renderOrder = 2; fig.add(plane); st.plane = plane;
       }
-      Object.assign(st, { ready: true, points: pts, U, fig, emb });
+      Object.assign(st, { ready: true, points: pts, U, fig, emb, stay });
       if (st.wantStart) st.start = clock.getElapsedTime() + st.delay;
     })().catch((e) => console.error(e));
     return st;
@@ -419,6 +427,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
 
   // ---- free walking (naturalistic worlds): the visitor steers a yatri; a station opens when the yatri reaches it ----
   const free = !!real;
+  let joyEnd = null; // lets go of the thumb-stick (the window losing focus mid-press)
   const Y = free ? (() => {
     const y = createYatri(own), lamp = glow('#ffcf7a', 0.9); y.flame.add(lamp);
     // where each station can be stood beside: its solid core (walked around) and the ring at which it opens
@@ -454,7 +463,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       joy.addEventListener('pointerdown', (e) => { id = e.pointerId; try { joy.setPointerCapture(id); } catch { /* not every pointer can be captured */ } Y.auto = Y.held = null; move(e); });
       joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
       const end = () => { id = null; Y.joy.x = Y.joy.y = 0; knob.style.transform = ''; };
-      joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+      joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end); joyEnd = end;
     }
     controls.addEventListener('start', () => { Y.dragging = true; });
     controls.addEventListener('end', () => { Y.dragging = false; });
@@ -480,13 +489,16 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     naraka: { birds: 0, wind: 0.2, river: 0, drone: 0.2, fire: 0.3 },
     ocean: { birds: 0.05, wind: 0.16, river: 0, drone: 0, sea: 0.4 },
   }[kind] || { birds: 0, wind: 0.1, river: 0, drone: 0 };
-  const sound = Y && real ? createSound(['river', 'waterfall', 'birds', 'wind', 'waves', 'fire', 'drone', 'shankh', 'ghanta', 'found', 'dissolve', 'coin'],
-    ['river', 'waterfall', 'birds', 'wind', 'waves', 'fire', 'drone']) : null;
+  const ear = stations.map((st) => ({ x: st.g.position.x, z: st.g.position.z, fall: st.s.kind === 'story' && /ganga/i.test(st.s.title), sea: st.s.kind === 'story' && /varaha/i.test(st.s.title), fire: st.s.kind === 'light' ? 1 : st.s.kind === 'beings' ? 0.45 : 0 }));
+  // only the loops this world's ambience can raise are fetched and decoded (each is minutes of sound once decoded);
+  // the single sounds (bells, the conch, a coin) come when first played (sound.js)
+  const loops = Y && real ? ['wind', MIX.birds && 'birds', MIX.river && 'river', (isBhur || kind === 'ocean' || ear.some((e) => e.sea)) && 'waves',
+    ear.some((e) => e.fall) && 'waterfall', (MIX.fire || kind === 'naraka' || ear.some((e) => e.fire)) && 'fire', (MIX.drone || ripus) && 'drone'].filter(Boolean) : [];
+  const sound = Y && real ? createSound(loops) : null;
   sound?.soon('shankh', 0.55); // the conch sounds as the yatri enters
   if (Y && life) lifeSys = life({ scene, own, time, renderer, camera, controls, glowTex, Y, real, container, ripus, sfx: (n, v, o) => sound?.play(n, v, o),
     ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
     stations: stations.map((st, i) => ({ i, s: st.s, x: st.g.position.x, z: st.g.position.z, r: Y.spots[i].r, at: Y.spots[i].at })), trail: Y.trail });
-  const ear = stations.map((st) => ({ x: st.g.position.x, z: st.g.position.z, fall: st.s.kind === 'story' && /ganga/i.test(st.s.title), sea: st.s.kind === 'story' && /varaha/i.test(st.s.title), fire: st.s.kind === 'light' ? 1 : st.s.kind === 'beings' ? 0.45 : 0 }));
   let earT = -1;
   function ambience(t) {
     if (!sound || t - earT < 0.25) return; earT = t;
@@ -515,7 +527,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const k = WALK[e.key.toLowerCase()]; if (!k) return;
     if (e.type === 'keydown') { Y.keys.add(k); if (k !== 'run') Y.auto = Y.held = null; if (e.key.startsWith('Arrow')) e.preventDefault(); } else Y.keys.delete(k);
   };
-  if (Y) { addEventListener('keydown', onWalkKey); addEventListener('keyup', onWalkKey); addEventListener('blur', () => Y.keys.clear()); }
+  // the window losing focus swallows the key-ups and pointer-ups: whatever was held is let go
+  const onBlur = () => { Y.keys.clear(); if (joyEnd) joyEnd(); else Y.joy.x = Y.joy.y = 0; };
+  if (Y) { addEventListener('keydown', onWalkKey); addEventListener('keyup', onWalkKey); addEventListener('blur', onBlur); }
 
   function arrive(i) {
     current = i; lastAim = i; container.classList.toggle('show-pits', stations[i].s.kind === 'narakas');
@@ -525,7 +539,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     statues.filter((x) => within(x.holder, stations[i].g)).forEach((x) => { if (x.start < 0 && !x.wantStart) { if (x.ready) x.start = clock.getElapsedTime() + x.delay; else x.wantStart = true; } });
     onStation?.(i);
   }
-  const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3(), nxt = new THREE.Vector3();
+  const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3(), nxt = new THREE.Vector3(), camOff = new THREE.Vector3();
   // a walk set going by a click is held, not lost, while something else has the yatri's attention (an inner enemy, a
   // choice to make, a card being read, a monster on the hunt), and goes on by itself once that is over
   function hold() { if (Y.auto) Y.held = Y.auto; Y.auto = null; }
@@ -588,7 +602,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     camera.position.x += dx; camera.position.z += dz; camera.position.y += dy; controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z);
     // only when heading forward (or walking to a station): swinging behind a sidestep would turn it into a circle
     if (Y.speed > 0.5 && !Y.dragging && (iy > 0.3 || (Y.auto && amount > 0.05 && Math.abs(ix) + Math.abs(iy) < 0.05))) {
-      const off = camera.position.clone().sub(controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z), behind = Y.heading + Math.PI;
+      const off = camOff.subVectors(camera.position, controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z), behind = Y.heading + Math.PI;
       let da = behind - cur; da = Math.atan2(Math.sin(da), Math.cos(da));
       const a = cur + da * Math.min(1, dt * 1.4); camera.position.x = controls.target.x + Math.sin(a) * dist; camera.position.z = controls.target.z + Math.cos(a) * dist;
     }
@@ -598,7 +612,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       if (Y.dragging || Y.keys.size || Math.abs(Y.joy.x) + Math.abs(Y.joy.y) > 0.05) Y.face = null;
       else if (Y.speed < 0.6) {
         let dh = Y.face - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * Math.min(1, dt * 4);
-        const off = camera.position.clone().sub(controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z);
+        const off = camOff.subVectors(camera.position, controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z);
         let da = Y.face + Math.PI - cur; da = Math.atan2(Math.sin(da), Math.cos(da));
         const a = cur + da * Math.min(1, dt * 2.2); camera.position.x = controls.target.x + Math.sin(a) * dist; camera.position.z = controls.target.z + Math.cos(a) * dist;
         if (Math.abs(da) < 0.01 && Math.abs(dh) < 0.01) Y.face = null;
@@ -626,7 +640,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const drop = (w, h, col) => { g.beginPath(); g.moveTo(s / 2, s * 0.6 - h); g.bezierCurveTo(s / 2 + w, s * 0.6 - h * 0.35, s / 2 + w, s * 0.6 + w * 0.9, s / 2, s * 0.6 + w * 0.9); g.bezierCurveTo(s / 2 - w, s * 0.6 + w * 0.9, s / 2 - w, s * 0.6 - h * 0.35, s / 2, s * 0.6 - h); g.fillStyle = col; g.fill(); };
       drop(s * 0.16, s * 0.42, '#ff8a1c'); drop(s * 0.1, s * 0.28, '#ffd36a'); drop(s * 0.05, s * 0.14, '#fffbe8');
     }));
-    const diyaMat = own(new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+    // (tone mapped: the composer always did, and a world drawn without it must look the same)
+    const diyaMat = own(new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, fog: false }));
     for (let k = 0; k < DIYAS; k++) { const d = new THREE.Sprite(own(diyaMat.clone())); d.scale.set(1.6, 1.6, 1); d.visible = false; scene.add(d); diyas.push(d); }
     guideEl = document.createElement('div'); guideEl.className = 'yatri-guide';
     guideEl.innerHTML = `<span class="yg-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 16-7-4-7 4z"/></svg></span><span class="yg-text"><small>${t('Next place')}</small><b></b></span><button type="button" class="yg-go" aria-label="${t('Walk there')}" data-go="${t('Go ›')}"><span>${t('Walk there')}</span> <kbd>E</kbd></button>`;
@@ -665,16 +680,15 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   }
 
   // ---- post-processing: a soft bloom on everything that glows ----
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
   // in daylight only the brightest highlights (gold, lamps, the sun's glints) bloom
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), real ? 0.32 : 0.75, real ? 0.4 : 0.55, real ? 0.92 : 0.78); composer.addPass(bloom);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), real ? 0.32 : 0.75, real ? 0.4 : 0.55, real ? 0.92 : 0.78);
   // a daylit world needs no bloom (its lamps and glows are additive sprites that glow on their own), and skipping
   // the pass saves a fifth of the frame on a mid-range GPU
   bloom.enabled = (!real || !!real.bloom) && !gfxLow();
   // worlds lit by jewels, lava or stars keep a bloom of their own
   if (real?.bloom) [bloom.strength, bloom.radius, bloom.threshold] = real.bloom;
-  composer.addPass(new OutputPass());
+  // with the bloom off (a daylit world, Graphics: Low, or given up as it runs) the frame is drawn straight (post.js)
+  const composer = post(renderer, scene, camera, bloom);
 
   function resize() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
     const narrow = w < 700; camera.fov = narrow ? 64 : 52; camera.updateProjectionMatrix(); statues.forEach((st) => st.U && (st.U.uScale.value = h / 420)); scaleNow = h / 420; }
@@ -781,7 +795,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   controls.addEventListener('start', onStart);
 
   // ---- the loop ----
-  const FORM = 2.6, HOLD = 0.3, REVEAL = 1.7; let first = true;
+  const FORM = 2.6, HOLD = 0.3, REVEAL = 1.7, wp = new THREE.Vector3(); let first = true;
   renderer.setAnimationLoop(() => {
     const t = clock.getElapsedTime(); time.value = reduce ? 0 : t;
     if (flight) {
@@ -796,13 +810,15 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     for (const st of statues) {
       if (!st.ready) continue;
       // turn the figure (and its statue) to face the visitor
-      const wp = st.holder.getWorldPosition(new THREE.Vector3()); st.fig.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z) - yawAbove(st.holder);
+      st.holder.getWorldPosition(wp); st.fig.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z) - yawAbove(st.holder);
       st.U.uScale.value = scaleNow;
       if (st.start < 0 || t < st.start) { st.U.uForm.value = 0; st.U.uReveal.value = 0; st.points.visible = false; continue; }
-      st.points.visible = true;
+      st.points.visible = !st.done || st.stay > 0;
       const k = t - st.start, form = reduce ? 1 : Math.min(1, k / FORM), rev = st.emb ? 0 : reduce ? 1 : Math.min(1, Math.max(0, (k - FORM - HOLD) / REVEAL));
       st.U.uForm.value = form; st.U.uReveal.value = rev;
       if (st.plane) st.plane.material.opacity = rev * rev * (3 - 2 * rev);
+      // revealed: the rest have faded to nothing, and only the sparkles left on the statue are drawn
+      if (rev >= 1 && !st.done) { st.done = true; st.points.geometry.setDrawRange(0, st.stay); }
     }
     real?.update(time.value);
     for (const [o, sp] of spinners) o.rotation.y = t * sp;
@@ -815,25 +831,29 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     adapt(t);
   });
 
-  // ---- adaptive resolution: a world that cannot keep up renders fewer pixels, never below the screen's own size ----
-  let probe = null;
+  // ---- adaptive resolution: a world that cannot keep up renders fewer pixels, never below the screen's own size;
+  // one that later keeps up with room to spare wins them back, a step at a time, never to a size that was too slow ----
+  // Measured only once the world has settled (the veil lifted on the first frame; the photographed sky, the models
+  // and the one shadow render done: realWorlds.js), as the median frame of two seconds, so a hitch does not count.
+  const PR_MAX = renderer.getPixelRatio();
+  let probe = null, prevT = -1, ceil = Infinity, lite = false;
+  const setPR = (pr) => { renderer.setPixelRatio(pr); composer.setPixelRatio(pr); PR.value = pr; resize(); };
   function adapt(t) {
-    if (!probe) { probe = { from: t + 2.5, frames: 0 }; return; } // let the first flight and shader compilation settle
+    const ft = t - prevT; prevT = t;
+    if (real?.settling) { probe = null; return; }
+    if (!probe) { probe = { from: t + 2.5, ft: [] }; return; } // let the first flight and shader compilation settle
     if (t < probe.from) return;
-    probe.frames++;
+    probe.ft.push(ft);
     if (t - probe.from < 2) return;
-    const fps = probe.frames / (t - probe.from), pr = renderer.getPixelRatio();
-    if (fps < 45 && pr > 1) {
-      const next = Math.max(1, pr - (fps < 30 ? 0.5 : 0.25));
-      renderer.setPixelRatio(next); composer.setPixelRatio(next); PR.value = next; resize();
-      probe = { from: t + 1, frames: 0 }; // measure again at the new size
-    } else if (fps < 30 && gfxChoice() === 'auto' && !probe.lite) {
+    const s = probe.ft.sort((a, b) => a - b), fps = 1 / Math.max(1e-4, s[s.length >> 1]), pr = renderer.getPixelRatio();
+    probe = { from: t + 1, ft: [] }; // measured again, a second after any change
+    if (fps < 45 && pr > 1) { ceil = pr; setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25))); }
+    else if (fps < 30 && gfxChoice() === 'auto' && !lite) {
       // Graphics: Auto, and still too slow at the screen's own size: the shadows and the bloom go
-      renderer.shadowMap.enabled = false; bloom.enabled = false;
+      lite = true; renderer.shadowMap.enabled = false; bloom.enabled = false;
       scene.traverse((o) => [].concat(o.material || []).forEach((m) => { m.needsUpdate = true; }));
-      probe = { from: t + 1, frames: 0, lite: true, done: true };
-    } else probe.done = true;
-    if (probe.done) adapt = () => {};
+    } else if (fps > 57 && pr < PR_MAX && pr + 0.25 < ceil) setPR(Math.min(PR_MAX, pr + 0.25));
+    else probe.from = t + 5; // steady: look again in a while
   }
 
   // ---- keyboard: arrows walk the path ----
@@ -849,10 +869,10 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
       disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
-      removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('keydown', onGuideKey);
+      removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('blur', onBlur); removeEventListener('keydown', onGuideKey);
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);
-      disposables.forEach((x) => x.dispose?.()); composer.dispose?.(); bloom.dispose?.();
+      disposables.forEach((x) => x.dispose?.()); composer.dispose();
       renderer.dispose(); renderer.forceContextLoss(); container.innerHTML = '';
     },
   };

@@ -22,6 +22,8 @@ export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, 
     bar.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-sid]'); if (b) { e.preventDefault(); use(b.dataset.sid); } });
     container.appendChild(bar); return bar; };
   const bars = [row(SIDDHIS.slice(0, 4), 'life-siddhis'), row(SIDDHIS.slice(4), 'life-siddhis life-siddhis2')];
+  // each button found once, and its state written only when it changes (update() runs every frame)
+  const btns = SIDDHIS.map((s) => [s, bars[0].querySelector(`[data-sid="${s.id}"]`) || bars[1].querySelector(`[data-sid="${s.id}"]`), '']);
   const onKey = (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
     const s = SIDDHIS.find((x) => x.key === e.key.toLowerCase()); if (s) use(s.id);
@@ -119,9 +121,10 @@ export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, 
     // walking on water (a mission): three seconds over the river with laghima
     if (lag && real.standHeight(Y.pos.x, Y.pos.z) < WL + 0.2) { waterT += dt; if (waterT > 3 && !L.missions.water) onWater?.(); } else waterT = 0;
     // the buttons
-    for (const s of SIDDHIS) {
-      const b = bars[0].querySelector(`[data-sid="${s.id}"]`) || bars[1].querySelector(`[data-sid="${s.id}"]`); b.hidden = !has(s);
-      b.classList.toggle('on', active[s.id] > 0); b.classList.toggle('low', L.tejas < s.cost);
+    for (const e of btns) {
+      const [s, b] = e, hide = !has(s), on = active[s.id] > 0, low = L.tejas < s.cost, k = `${hide}${on}${low}`;
+      if (e[2] === k) continue;
+      e[2] = k; b.hidden = hide; b.classList.toggle('on', on); b.classList.toggle('low', low);
     }
   }
 

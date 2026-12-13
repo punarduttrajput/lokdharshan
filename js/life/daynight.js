@@ -55,6 +55,8 @@ export function dayNight({ scene, renderer, Y, own }, { speed = 1, still = false
         // the dusk and the dawn: a band of fire low on the horizon
         c = mix(c, vec3(1., .45, .2), uGlow * exp(-max(y, 0.) * 9.) * (1. - uNight * .5));
         gl_FragColor = vec4(c, clamp(uNight * .97 + uGlow * .35, 0., 1.));
+        // (both do nothing inside the bloom's composer, which tone maps at the end; drawn straight, both are needed: post.js)
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   })));

@@ -108,7 +108,7 @@ function mountWorld(id) {
         if (i > 0) coach?.event('arrived');
         // darshan is counted once the devata has gathered into form, if the yatri is still standing before them
         clearTimeout(darshanT);
-        if (s.kind === 'devata' && s.devata) darshanT = setTimeout(() => { if (world === w && w.current === i) { const where = `On the walk through ${W.name}`; yatra.darshan(s.devata, where, true); (s.ring || []).forEach((d) => yatra.darshan(d, where)); } }, 3500); // a ring of guardians is one darshan in full; each guardian is recorded at the smaller measure
+        if (s.kind === 'devata' && s.devata) darshanT = setTimeout(() => { if (world === w && w.current === i && !document.hidden) { const where = `On the walk through ${W.name}`; yatra.darshan(s.devata, where, true); (s.ring || []).forEach((d) => yatra.darshan(d, where)); } }, 3500); // a ring of guardians is one darshan in full; each guardian is recorded at the smaller measure
       },
       onPit: (i) => { if (yatra.purify(2)) found(); card.innerHTML = panelX + narakaCard(i); card.classList.add('show'); card.scrollTop = 0; },
       // walking away closes the strip and the panel; the next place opens them again
@@ -264,6 +264,14 @@ addEventListener('hashchange', render);
 // the account (Phase C): a no-op unless js/config.js names a Supabase project; a soul taken up from the account is shown
 cloud.init();
 addEventListener('soul-adopted', render);
+// the browser refused to keep the save (storage full, or private mode): say so once, to guests too
+addEventListener('soul-save-failed', () => {
+  if (document.querySelector('.save-warn')) return;
+  const n = document.createElement('p'); n.className = 'save-warn'; n.setAttribute('role', 'alert');
+  n.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99;max-width:min(92vw,520px);margin:0;padding:10px 14px;border-radius:10px;background:#3a1410;color:#ffd9cf;border:1px solid #a0442f;font:500 14px/1.4 Inter,sans-serif;text-align:center';
+  n.textContent = t('This browser could not save your progress. Free some storage or leave private browsing, or it will be lost when the page closes.');
+  n.addEventListener('click', () => n.remove()); document.body.appendChild(n);
+});
 
 // ---- interactions inside views (event delegation) ----
 function selectRing(id, kind) {
@@ -318,7 +326,8 @@ function speak(btn) {
   if (speechSynthesis.speaking) { speechSynthesis.cancel(); if (btn.classList.contains('on')) { btn.classList.remove('on'); btn.textContent = 'Listen'; return; } }
   document.querySelectorAll('[data-speak].on').forEach((b) => { b.classList.remove('on'); b.textContent = 'Listen'; });
   const text = document.getElementById(btn.dataset.speak).querySelector('.dev').textContent.replace(/[॥।०-९]/g, ' ');
-  const u = new SpeechSynthesisUtterance(text); u.voice = voice(); u.lang = u.voice.lang; u.rate = 0.78;
+  const v = voice(); if (!v) { btn.hidden = true; return; } // the voice went away (voices can change while a page is open)
+  const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 0.78;
   u.onend = () => { btn.classList.remove('on'); btn.textContent = 'Listen'; };
   btn.classList.add('on'); btn.textContent = 'Stop'; speechSynthesis.speak(u);
 }

@@ -1,85 +1,144 @@
 // Run: node tests/judge.test.mjs
+// The judge is run twice: on the game's own files, and as the server runs it, with the trimmed data copies of
+// supabase/deploy/js/data in place of js/data (built into a scratch folder with the same layout).
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 const root = fileURLToPath(new URL('..', import.meta.url));
-const { judgeLife, toEvents } = await import(pathToFileURL(root + '/js/life/judge.js'));
-const { rule, verdict, birthOf, SIDDHIS } = await import(pathToFileURL(root + '/js/life/karma.js'));
-const { SITUATIONS } = await import(pathToFileURL(root + '/js/data/janma.js'));
+const { rule, verdict, birthOf, seeded, SIDDHIS } = await import(pathToFileURL(root + '/js/life/karma.js'));
+const { SITUATIONS, YAKSHA } = await import(pathToFileURL(root + '/js/data/janma.js'));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
-// a browser-style ledger, built the way soul.record does
-const L = { g: { s: 0, r: 0, t: 0 }, punya: 0, papa: 0, tags: {}, wrongs: [], yields: {}, ledger: [] };
-const rec = (type, data) => { const r = rule(type, data); L.ledger.push({ t: 1, type, ...data, punya: r.punya || 0, papa: r.papa || 0, g: r.g || null, note: r.note });
-  L.punya += r.punya || 0; L.papa += r.papa || 0; if (r.g) for (const k in r.g) L.g[k] += r.g[k]; (r.tags || []).forEach((x) => { L.tags[x] = (L.tags[x] || 0) + 1; }); if (r.wrong != null) L.wrongs.push(r.wrong); if (r.ripu) L.yields[r.ripu] = (L.yields[r.ripu] || 0) + 1; };
-const S = SITUATIONS[0];
-rec('darshan', { name: 'Vishnu', dawn: true }); rec('place', { name: 'The village' }); rec('slay', { what: 'rakshasa', protecting: true, whom: 'the village' });
-rec('choice', { id: S.id, k: 0, option: S.options[0] }); rec('tend', { what: 'cow' }); rec('siddhi', { name: 'Laghima' }); rec('siddhi_show', { name: 'Mahima' });
-rec('offer', { amount: 5, where: 'Shiva' }); rec('harm', { what: 'deer' });
-const j = judgeLife(toEvents(L.ledger), { g: { s: 0, r: 0, t: 0 }, cause: { kind: 'age' }, last: 'self' });
-ok(j.punya === L.punya && j.papa === L.papa, `replay matches the browser: punya ${j.punya}/${L.punya}, papa ${j.papa}/${L.papa}`);
-ok(JSON.stringify(j.g) === JSON.stringify(L.g), `gunas match ${JSON.stringify(j.g)}`);
-ok(j.end === verdict({ ...L, cause: { kind: 'age' }, last: 'self' }), `verdict ${j.end}`);
-ok(j.practice === 15, 'practice from the siddhi gained');
+const tmp = mkdtempSync(join(tmpdir(), 'lok-judge-'));
+mkdirSync(join(tmp, 'js/life'), { recursive: true }); mkdirSync(join(tmp, 'js/data'), { recursive: true });
+for (const f of ['judge.js', 'karma.js']) copyFileSync(join(root, 'js/life', f), join(tmp, 'js/life', f));
+for (const f of ['janma.js', 'worlds.js', 'ripus.js']) copyFileSync(join(root, 'supabase/deploy/js/data', f), join(tmp, 'js/data', f));
+const game = await import(pathToFileURL(root + '/js/life/judge.js')), server = await import(pathToFileURL(join(tmp, 'js/life/judge.js')));
+const asked = []; // every replay, judged again by the server's copy at the end
 
-// a client that cheats
-const cheat = [...toEvents(L.ledger)];
-for (let i = 0; i < 50; i++) cheat.push({ seq: 100 + i, type: 'darshan', data: { name: 'Vishnu', dawn: true } });
-cheat.push({ seq: 200, type: 'choice', data: { id: S.id, k: 0, option: { g: { s: 99 }, tags: ['dana'] } } });
-cheat.push({ seq: 201, type: 'choice', data: { id: 'nope', k: 0 } });
-cheat.push({ seq: 202, type: 'offer', data: { amount: -500, where: 'x' } });
-cheat.push({ seq: 203, type: 'siddhi', data: { name: 'Kamavasayita' } }); // the Bhagavata's eighth, not in this game
-const c = judgeLife(cheat, { g: { s: 50 }, cause: { kind: 'age' } });
-ok(c.punya === j.punya && c.papa === j.papa, `repeats, forged options, a negative offer and unknown siddhis add nothing (${c.punya})`);
-ok(c.g.s <= j.g.s + 2, `starting gunas clamped (s ${c.g.s})`);
-const choiceOnly = judgeLife([{ seq: 0, type: 'choice', data: { id: S.id, k: 0, option: { g: { s: 99 } } } }]);
-ok(choiceOnly.g.s === (S.options[0].g?.s || 0), 'a choice is read from the situation, not the event');
-const legacy = judgeLife([{ seq: 0, type: 'choice', data: { id: S.id, option: S.options[1] } }]);
-ok(legacy.counted === 1, 'an old event with no index is matched by its text');
-ok(judgeLife([], {}).end === null, 'no verdict while the life goes on');
-const n = judgeLife([{ seq: 0, type: 'harm', data: { what: 'deer' } }, { seq: 1, type: 'harm', data: { what: 'deer' } }], { cause: { kind: 'slain' } });
-ok(n.end === 'naraka' && n.naraka === 15 && n.samskara, `naraka ${n.naraka}, samskara ${n.samskara?.why}`);
+function suite(J, label) {
+  const judgeLife = (ev, o) => { asked.push([ev, o]); return J.judgeLife(ev, o); }, { toEvents, defending } = J;
+  console.log(`---- ${label} ----`);
+  // a browser-style ledger, built the way soul.record does, a little older at each act
+  const L = { g: { s: 0, r: 0, t: 0 }, punya: 0, papa: 0, tags: {}, wrongs: [], yields: {}, ledger: [], age: 5 };
+  const rec = (type, data) => { const r = rule(type, data); L.age += 0.5; L.ledger.push({ t: L.age, type, ...data, punya: r.punya || 0, papa: r.papa || 0, g: r.g || null, note: r.note });
+    L.punya += r.punya || 0; L.papa += r.papa || 0; if (r.g) for (const k in r.g) L.g[k] += r.g[k]; (r.tags || []).forEach((x) => { L.tags[x] = (L.tags[x] || 0) + 1; }); if (r.wrong != null) L.wrongs.push(r.wrong); if (r.ripu) L.yields[r.ripu] = (L.yields[r.ripu] || 0) + 1; };
+  const S = SITUATIONS[0];
+  rec('darshan', { name: 'Vishnu', dawn: true }); rec('place', { name: 'The beings of Bhurloka' }); rec('slay', { what: 'rakshasa', protecting: true, whom: 'the village' });
+  rec('choice', { id: S.id, k: 0, option: S.options[0] }); rec('tend', { what: 'cow' }); rec('siddhi', { name: 'Laghima' }); rec('siddhi_show', { name: 'Mahima' });
+  rec('overcome', { name: 'Krodha', virtue: 'Kshama' }); rec('offer', { amount: L.punya, where: 'Shiva' }); rec('harm', { what: 'deer' });
+  const j = judgeLife(toEvents(L.ledger), { g: { s: 0, r: 0, t: 0 }, cause: { kind: 'age' }, last: 'self' });
+  ok(j.punya === L.punya && j.papa === L.papa && j.counted === L.ledger.length, `an honest replay matches the browser: punya ${j.punya}/${L.punya}, papa ${j.papa}/${L.papa}`);
+  ok(JSON.stringify(j.g) === JSON.stringify(L.g), `gunas match ${JSON.stringify(j.g)}`);
+  ok(j.end === verdict({ ...L, cause: { kind: 'age' }, last: 'self' }) && j.last === 'self', `verdict ${j.end}, the Self allowed after laghima`);
+  ok(j.practice === 15, 'practice from the siddhi gained');
 
-// Phase D: the story missions, the yaksha, the vows and the astras
-const { YAKSHA } = await import(pathToFileURL(root + '/js/data/janma.js'));
-const D = [
-  { type: 'answer', data: { q: YAKSHA[0].id, k: 0, right: true } },          // right: +3, jnana
-  { type: 'answer', data: { q: YAKSHA[1].id, k: 2, right: true } },          // claims right, but index 2 is wrong: 0
-  { type: 'answer', data: { q: YAKSHA[0].id, k: 0, right: true } },          // the same question again: 0
-  { type: 'answer', data: { q: 'nope', k: 0, right: true } },                // no such question: 0
-  { type: 'vrata', data: { name: 'Ekadashi' } }, { type: 'vrata', data: { name: 'Ekadashi' } }, { type: 'vrata', data: { name: 'Diwali' } }, // +5 once; unknown: 0
-  { type: 'astra', data: { name: 'Agneya' } }, { type: 'astra', data: { name: 'Brahmastra' } },       // +2; unknown: 0
-  { type: 'protect', data: { name: 'the rishi’s fire' } }, { type: 'protect', data: { name: 'everyone' } }, // +6; unknown: 0
-  { type: 'drink', data: {} }, { type: 'drink', data: {} },                  // +2 papa once
-].map((e, seq) => ({ seq, ...e }));
-const d = judgeLife(D, { cause: { kind: 'age' } });
-ok(d.punya === 3 + 5 + 2 + 6 && d.papa === 2, `the yaksha's answers checked by index, unknown names and repeats ignored (punya ${d.punya}, papa ${d.papa})`);
-ok(d.tags.jnana === 1 && d.tags.bhakti === 1, `one answer is jnana, one vow is bhakti (${JSON.stringify(d.tags)})`);
+  // a client that cheats
+  const cheat = [...toEvents(L.ledger)], t = L.age; let seq = 100; const add = (type, data, at = t) => cheat.push({ seq: seq++, t: at, type, data });
+  for (let i = 0; i < 50; i++) add('darshan', { name: 'Vishnu', dawn: true });
+  add('choice', { id: S.id, k: 0, option: { g: { s: 99 }, tags: ['dana'] } }); add('choice', { id: S.id, k: 1 }); add('choice', { id: 'nope', k: 0 });
+  add('offer', { amount: -500, where: 'Shiva' }); add('offer', { amount: 5, where: 'Shiva' });
+  add('siddhi', { name: 'Kamavasayita' }); // the Bhagavata's eighth, not in this game
+  add('darshan', { name: 'Indra' }); add('darshan', { name: 'Bhumi' }); add('place', { name: 'Anywhere' }); add('overcome', { name: 'Kali', virtue: 'x' });
+  const c = judgeLife(cheat, { g: { s: 50 }, cause: { kind: 'age' } });
+  ok(c.punya === j.punya && c.papa === j.papa, `repeats, forged options, a second choice, bad offers, unknown siddhis, shrines, places and enemies add nothing (${c.punya})`);
+  ok(c.g.s <= j.g.s + 2, `starting gunas clamped (s ${c.g.s})`);
+
+  // time: out of order, or past the life's span, an act counts for nothing
+  const late = judgeLife([{ seq: 0, t: 30, type: 'tend', data: { what: 'cow' } }, { seq: 1, t: 20, type: 'tend', data: { what: 'cow' } }, { seq: 2, t: 71.5, type: 'tend', data: { what: 'cow' } }], { span: 70 });
+  ok(late.counted === 1 && late.punya === 3, `an act dated before the one before it, or after the span, is ignored (${late.counted})`);
+  // the repeatable acts: a busy honest fighter (one every twelve seconds of play) keeps every slaying; a flood does not
+  const busy = Array.from({ length: 60 }, (_, k) => ({ seq: k, t: 8 + k * 0.2, type: 'slay', data: { what: 'bhuta' } }));
+  ok(judgeLife(busy).punya === 120, `sixty slayings over twelve years all count (${judgeLife(busy).punya})`);
+  const flood = Array.from({ length: 500 }, (_, k) => ({ seq: k, t: 10, type: 'slay', data: { what: 'bhuta' } }));
+  ok(judgeLife(flood).punya === 2 * (4 + 6 * 5), `five hundred at once count only as many as five years allow (${judgeLife(flood).punya})`);
+  const spam = Array.from({ length: 500 }, (_, k) => ({ seq: k, t: 5 + k * 0.17, type: 'tend', data: { what: 'cow' } }));
+  ok(judgeLife(spam).punya <= 3 * (4 + 4 * 85), `a cow fed every ten seconds counts at most four times a year (${judgeLife(spam).punya})`);
+  // done for others: only for those the errands protect, and no more than their raids bring
+  const forOthers = [...Array.from({ length: 20 }, (_, k) => ({ seq: k, t: 20, type: 'slay', data: { what: 'rakshasa', protecting: true, whom: 'the village' } })),
+    { seq: 20, t: 20, type: 'slay', data: { what: 'rakshasa', protecting: true, whom: 'everyone' } }];
+  ok(judgeLife(forOthers).punya === 8 * 8 + 2 * 13, `eight slayings for the village count as protecting, the rest and a made-up “whom” as plain (${judgeLife(forOthers).punya})`);
+
+  // the siddhis: in order, no deeper than sitting could have gone by then
+  const jump = judgeLife([{ seq: 0, t: 6, type: 'siddhi', data: { name: 'Vashitva' } }]);
+  ok(jump.punya === 0 && jump.practice === 0, 'vashitva first, with no siddhi before it, is refused');
+  const fast = judgeLife(SIDDHIS.map((s, k) => ({ seq: k, t: 5.1, type: 'siddhi', data: { name: s.name } })));
+  ok(fast.practice === 0, `all eight in the first weeks of a life: none (practice ${fast.practice})`);
+  const born = judgeLife([{ seq: 0, t: 6, type: 'siddhi', data: { name: 'Prakamya' } }], { tapas0: 140 });
+  ok(born.practice === 175, 'born with tapas 140 (laghima to prapti carried), prakamya may come next');
+
+  const choiceOnly = judgeLife([{ seq: 0, type: 'choice', data: { id: S.id, k: 0, option: { g: { s: 99 } } } }]);
+  ok(choiceOnly.g.s === (S.options[0].g?.s || 0), 'a choice is read from the situation, not the event');
+  const legacy = judgeLife([{ seq: 0, type: 'choice', data: { id: S.id, option: S.options[1] } }]);
+  ok(legacy.counted === 1 && legacy.g.r === 1, 'an old event with no index is matched by its text');
+  ok(judgeLife([], {}).end === null, 'no verdict while the life goes on');
+  const n = judgeLife([{ seq: 0, type: 'harm', data: { what: 'deer' } }, { seq: 1, type: 'harm', data: { what: 'deer' } }], { cause: { kind: 'slain' } });
+  ok(n.end === 'naraka' && n.naraka === 15 && n.samskara, `naraka ${n.naraka}, samskara ${n.samskara?.why}`);
+
+  // the death and the last thought are read from the book, not taken from the browser
+  const guard = [{ seq: 0, t: 20, type: 'slay', data: { what: 'rakshasa', protecting: true, whom: 'the village' } }];
+  ok(judgeLife(guard, { cause: { kind: 'slain', protecting: true, t: 21 } }).end === 'svarga', 'slain a year after defending the village: Svarga (Gita 2.37)');
+  ok(judgeLife(guard, { cause: { kind: 'slain', protecting: true, t: 40 } }).end !== 'svarga', 'twenty years later, “protecting” is not believed');
+  ok(judgeLife([], { cause: { kind: 'slain', protecting: true } }).end === 'bhur', 'a claim of dying for others with nothing in the book: no Svarga');
+  ok(judgeLife([{ seq: 0, t: 30, type: 'choice', data: { id: 'yajna', k: 0 } }], { cause: { kind: 'slain', protecting: true, t: 35 } }).protecting, 'five years after taking up the rishi’s fire, defending it is believed');
+  ok(defending(guard, { protecting: true, t: 21 }) && !defending(guard, { protecting: false, t: 21 }), 'the browser reads the same: defending()');
+  const plain = judgeLife([{ seq: 0, t: 6, type: 'tend', data: { what: 'cow' } }], { cause: { kind: 'age' }, last: 'name' });
+  ok(plain.end === 'bhur' && plain.last === null, `the Lord's name claimed with no bhakti, darshan or arpana counts as no last thought (${plain.end})`);
+  const self = judgeLife([], { cause: { kind: 'age' }, last: 'self', tapas0: 20 });
+  ok(self.last === 'self', 'the Self, for one born with tapas twenty');
+  ok(judgeLife([], { cause: { kind: 'age' }, last: 'wealth' }).last === 'wealth', 'wealth and family are always there');
+
+  // Phase D: the story missions, the yaksha, the vows and the astras
+  const D = [
+    { type: 'answer', data: { q: YAKSHA[0].id, k: 0, right: true } },          // right: +3, jnana
+    { type: 'answer', data: { q: YAKSHA[1].id, k: 2, right: true } },          // claims right, but index 2 is wrong: 0
+    { type: 'answer', data: { q: YAKSHA[0].id, k: 0, right: true } },          // the same question again: 0
+    { type: 'answer', data: { q: 'nope', k: 0, right: true } },                // no such question: 0
+    { type: 'vrata', data: { name: 'Ekadashi' } }, { type: 'vrata', data: { name: 'Ekadashi' } }, { type: 'vrata', data: { name: 'Diwali' } }, // +5 once; unknown: 0
+    { type: 'astra', data: { name: 'Agneya' } }, { type: 'astra', data: { name: 'Brahmastra' } },       // +2; unknown: 0
+    { type: 'protect', data: { name: 'the rishi’s fire' } }, { type: 'protect', data: { name: 'everyone' } }, // +6; unknown: 0
+    { type: 'drink', data: {} }, { type: 'drink', data: {} },                  // +2 papa once
+  ].map((e, seq) => ({ seq, ...e }));
+  const d = judgeLife(D, { cause: { kind: 'age' } });
+  ok(d.punya === 3 + 5 + 2 + 6 && d.papa === 2, `the yaksha's answers checked by index, unknown names and repeats ignored (punya ${d.punya}, papa ${d.papa})`);
+  ok(d.tags.jnana === 1 && d.tags.bhakti === 1, `one answer is jnana, one vow is bhakti (${JSON.stringify(d.tags)})`);
+
+  // ---- Phase E: the eight siddhis in order, vashitva's calming, the siddha, Bali and Bhogavati ----
+  const E = [
+    ...SIDDHIS.map((s, k) => ({ t: 6 + k, type: 'siddhi', data: { name: s.name } })),                 // +3 each; practice 280
+    { t: 14, type: 'calm', data: { what: 'rakshasa' } }, { t: 14, type: 'calm', data: { what: 'bhuta', protecting: true, whom: 'the siddha' } }, // +3, +8
+    { t: 14, type: 'protect', data: { name: 'the siddha' } },                                          // +6
+    { t: 15, type: 'choice', data: { id: 'bali', k: 0 } },                                             // s 2: +6, bhakti
+    { t: 15, type: 'choice', data: { id: 'bhogavati', k: 2 } },                                        // t 2: +6 papa, +2 (a wrong): 8
+  ].map((e, seq) => ({ seq, ...e }));
+  const e = judgeLife(E, { cause: { kind: 'age' } });
+  ok(e.punya === 8 * 3 + 3 + 8 + 6 + 6 && e.papa === 8, `phase E acts by the same rules (punya ${e.punya}, papa ${e.papa})`);
+  ok(e.practice === 280, `vashitva's practice is the deepest (${e.practice})`);
+
+  // ---- Phase F: the ways out ----
+  const F = [
+    { type: 'arpana', data: {} }, { type: 'arpana', data: {} },                                         // once: bhakti 2, s 1
+    { type: 'renounce', data: {} },                                                                     // bhakti 3, s 2
+    { type: 'vision', data: { name: 'Maharloka' } }, { type: 'vision', data: { name: 'Maharloka' } },   // +2 once, jnana
+    { type: 'vision', data: { name: 'Svarloka' } },                                                     // not a vision of this game: 0
+    { type: 'darshan', data: { name: 'Vishnu' } }, { type: 'darshan', data: { name: 'Shiva' } }, { type: 'darshan', data: { name: 'Bhumi Devi' } }, // +4 each
+    { type: 'darshan', data: { name: 'The Ashta Dikpalas' } }, { type: 'tend', data: { what: 'cow' } },  // +4, +3: punya 21
+  ].map((e, seq) => ({ seq, ...e }));
+  const f = judgeLife(F, { cause: { kind: 'age' }, last: 'name' });
+  ok(f.punya === 2 + 4 * 4 + 3 && f.tags.bhakti === 2 + 3 + 4 && f.tags.jnana === 1 && f.tags.arpana === 1 && f.tags.renounced === 1, `arpana and renouncing count once; unknown visions are ignored (punya ${f.punya}, ${JSON.stringify(f.tags)})`);
+  ok(f.end === 'vaikuntha', `with the name at the end, a life given to the Lord reaches Vaikuntha (${f.end})`);
+}
+suite(game, 'the game’s files');
+const n0 = asked.length;
+suite(server, 'the server’s copy (supabase/deploy/js/data)');
+const differ = asked.slice(0, n0).filter(([ev, o]) => JSON.stringify(game.judgeLife(ev, o)) !== JSON.stringify(server.judgeLife(ev, o)));
+ok(!differ.length, `every replay above gives the same verdict on the game's files and on the server's copy (${differ.length} differ)`);
+rmSync(tmp, { recursive: true, force: true });
+
+console.log('---- the rules ----');
 ok(SITUATIONS.filter((s) => s.stage === 'mission').length === 6, 'the six story choices are kept out of the random pool (stage "mission")');
-
-// ---- Phase E: the last four siddhis, vashitva's calming, the siddha, Bali and Bhogavati ----
-const E = [
-  { type: 'siddhi', data: { name: 'Vashitva' } }, { type: 'siddhi', data: { name: 'Prapti' } },   // +3 each; practice 280
-  { type: 'calm', data: { what: 'rakshasa' } }, { type: 'calm', data: { what: 'bhuta', protecting: true, whom: 'the siddha' } }, // +3, +8
-  { type: 'protect', data: { name: 'the siddha' } },                                                // +6
-  { type: 'choice', data: { id: 'bali', k: 0 } },                                                   // s 2: +6, bhakti
-  { type: 'choice', data: { id: 'bhogavati', k: 2 } },                                              // t 2: +6 papa, +2 (a wrong): 8
-].map((e, seq) => ({ seq, ...e }));
-const e = judgeLife(E, { cause: { kind: 'age' } });
-ok(e.punya === 3 + 3 + 3 + 8 + 6 + 6 && e.papa === 8, `phase E acts by the same rules (punya ${e.punya}, papa ${e.papa})`);
-ok(e.practice === 280, `vashitva's practice is the deepest (${e.practice})`);
 ok(SIDDHIS.length === 8 && new Set(SIDDHIS.map((s) => s.key)).size === 8 && SIDDHIS.every((s, i) => !i || s.need > SIDDHIS[i - 1].need), 'eight siddhis, each with its own key, each deeper than the last');
-
-// ---- Phase F: the ways out ----
-const F = [
-  { type: 'arpana', data: {} }, { type: 'arpana', data: {} },                                         // once: bhakti 2, s 1
-  { type: 'renounce', data: {} },                                                                     // bhakti 3, s 2
-  { type: 'vision', data: { name: 'Maharloka' } }, { type: 'vision', data: { name: 'Maharloka' } },   // +2 once, jnana
-  { type: 'vision', data: { name: 'Svarloka' } },                                                     // not a vision of this game: 0
-  { type: 'darshan', data: { name: 'Vishnu' } }, { type: 'darshan', data: { name: 'Shiva' } }, { type: 'darshan', data: { name: 'Bhumi' } }, // +4 each
-  { type: 'darshan', data: { name: 'Dikpalas' } }, { type: 'tend', data: { what: 'cow' } },            // +4, +3: punya 21
-].map((e, seq) => ({ seq, ...e }));
-const f = judgeLife(F, { cause: { kind: 'age' }, last: 'name' });
-ok(f.punya === 2 + 4 * 4 + 3 && f.tags.bhakti === 2 + 3 + 4 && f.tags.jnana === 1 && f.tags.arpana === 1 && f.tags.renounced === 1, `arpana and renouncing count once; unknown visions are ignored (punya ${f.punya}, ${JSON.stringify(f.tags)})`);
-ok(f.end === 'vaikuntha', `with the name at the end, a life given to the Lord reaches Vaikuntha (${f.end})`);
 const g0 = { g: { s: 2, r: 0, t: 0 }, punya: 0, papa: 0, wrongs: [], yields: {}, cause: { kind: 'age' } };
 ok(verdict({ ...g0, tags: { arpana: 1 }, last: 'name' }) === 'vaikuntha' && verdict({ ...g0, tags: { bhakti: 1 }, last: 'name' }) === 'grace', 'the name alone is grace; with arpana or renouncing, Vaikuntha');
 ok(verdict({ ...g0, punya: 40, tags: { arpana: 1 }, last: 'self' }) === 'bhur' && verdict({ ...g0, punya: 40, tags: {}, last: 'self' }) === 'svarga', 'offered fruit buys no Svarga');
@@ -89,6 +148,10 @@ const b = birthOf({ samskara: { lean: 't', g: { t: 9 } }, boons: ['ashram', 'lon
 ok(b.lean === 's' && b.g.t === 2 && b.span === 84 && b.tapas === 30, `birth: ${b.place}, g ${JSON.stringify(b.g)}, span ${b.span}, tapas ${b.tapas}`);
 const b2 = birthOf({ boons: ['tejas', 'astra'] });
 ok(b2.tejas === 100 && b2.astras[0] === 'agneya' && birthOf({}).tejas === 40 && !birthOf({}).astras.length, 'the new boons: full tejas, and Agneya remembered');
+const id = '3f6c1a9e-2b7d-4c1e-9a55-0d2e8f7b6a41';
+ok(JSON.stringify(birthOf({ samskara: { lean: 'r' }, boons: ['long'] }, seeded(id))) === JSON.stringify(birthOf({ samskara: { lean: 'r' }, boons: ['long'] }, seeded(id))), 'a birth drawn from a life id is the same each time it is drawn');
+const draws = Array.from({ length: 300 }, (_, k) => birthOf({}, seeded('life-' + k)));
+ok(['s', 'r', 't'].every((l) => draws.filter((x) => x.lean === l).length > 60) && draws.every((x) => x.span >= 62 && x.span <= 82), 'and births drawn from ids still fall in all three leanings and the usual spans');
 
 // the lunar days
 const { tithiOf, tithiName, festivalOn } = await import(pathToFileURL(root + '/js/life/tithi.js'));

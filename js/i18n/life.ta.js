@@ -785,6 +785,7 @@ export default {
   "You kept your head down": "தலைகுனிந்து அமைதியாக இருந்தீர்கள்",
   "You kept your vow": "உங்கள் விரதத்தைக் காத்தீர்கள்",
   "You kept {0} safe": "{0} ஐப் பாதுகாத்தீர்கள்",
+  "You went to protect {0}": "{0} ஐக் காக்கச் சென்றீர்கள்",
   "You knew it": "உங்களுக்கு அது தெரிந்திருந்தது",
   "You laid the siddhis down at the Lord’s feet": "சித்திகளை இறைவனின் திருவடிகளில் சமர்ப்பித்தீர்கள்",
   "You lay the siddhis at the Lord’s feet": "சித்திகளை இறைவனின் திருவடிகளில் சமர்ப்பிக்கிறீர்கள்",

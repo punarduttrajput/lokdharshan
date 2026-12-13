@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gfxLite, gfxLow } from './gfx.js';
+import { SHADER_OUT, SKY_TEXEL } from './post.js';
 
 const C = (h) => new THREE.Color(h);
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -153,28 +154,30 @@ export function createReal(ctx) {
   // a photographed sky (CC0 HDRI from Poly Haven, made into img/sky/<name>.webp to be seen and <name>_env.hdr to
   // light the world, already turned so its sun stands where the world's sun does). It takes over from the
   // painted sky once both have arrived; if they cannot be fetched the painted sky simply stays.
-  let skyMesh = null;
+  let skyMesh = null, loading = 0; // loading: the photographed sky and the models still on their way (lokaWorld's adapt() waits for them)
   function photoSky(name, fog) {
+    loading++;
     Promise.all([
       new THREE.TextureLoader().loadAsync(`img/sky/${name}.webp`),
       import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync(`img/sky/${name}_env.hdr`)),
     ]).then(([tex, hdr]) => {
       if (gone) { tex.dispose(); hdr.dispose(); return; }
-      own(tex); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+      // mipmapped where the shader can take its own derivatives (WebGL2), so a small screen does not shimmer as it turns;
+      // there is no smaller sky in img/sky to fetch for a phone or Graphics: Low, so every screen loads the same
+      own(tex); tex.colorSpace = THREE.SRGBColorSpace; const mips = renderer.capabilities.isWebGL2;
+      tex.generateMipmaps = mips; tex.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; tex.needsUpdate = true;
       // seen from the camera, as if infinitely far: the direction alone picks the texel. The image holds the
       // sky's light divided by 4 (to fit 8 bits); the world's tone mapping, applied last, treats it like everything else
       const dome = new THREE.Mesh(own(new THREE.SphereGeometry(1850, 48, 24)), own(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { map: { value: tex } },
         // (pinned to the far plane: from the island's edge the dome's far side lies beyond the camera's reach)
         vertexShader: 'varying vec3 vD; void main(){ vD = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',
-        fragmentShader: `uniform sampler2D map; varying vec3 vD;
-          void main(){ vec3 d = normalize(vD); gl_FragColor = texture2D(map, vec2(atan(d.z, d.x) * .1591549 + .5, asin(clamp(d.y, -1., 1.)) * .3183099 + .5)); gl_FragColor.rgb *= 4.;
-          #include <colorspace_fragment>
-          }` })));
+        fragmentShader: `uniform sampler2D map; varying vec3 vD; ${SKY_TEXEL}
+          void main(){ vec3 d = normalize(vD); gl_FragColor = skyTexel(map, d); gl_FragColor.rgb *= 4.;${SHADER_OUT}}` })));
       scene.add(dome); if (skyMesh) skyMesh.visible = false;
       const pm = new THREE.PMREMGenerator(renderer), env = own(pm.fromEquirectangular(hdr)); pm.dispose(); hdr.dispose();
       scene.environment = env.texture;
       if (fog && scene.fog) scene.fog.color.set(fog);
-    }).catch((err) => console.warn('The photographed sky did not load; the painted one stays.', err));
+    }).catch((err) => console.warn('The photographed sky did not load; the painted one stays.', err)).finally(() => { loading--; });
   }
   // a painted dome for worlds without a sun: a gradient from zenith to horizon, a glowing band, drifting cloud
   function dome(zen, hor, band, bandK = 0.4) {
@@ -187,7 +190,7 @@ export function createReal(ctx) {
         void main(){ float y = vD.y; vec3 c = mix(uH, uZ, pow(clamp(y, 0., 1.), .5));
           float cl = n(vD.xz / (abs(y) + .3) * 3. + uTime * .02) * .6 + n(vD.xz / (abs(y) + .3) * 7.) * .4;
           c = mix(c, uH * 1.3, smoothstep(.55, .9, cl) * .35 * (1. - clamp(y * 1.4, 0., 1.)));
-          c += uB * exp(-y * y * 30.) * uK; if (y < 0.) c = uH; gl_FragColor = vec4(c, 1.); }` }));
+          c += uB * exp(-y * y * 30.) * uK; if (y < 0.) c = uH; gl_FragColor = vec4(c, 1.);${SHADER_OUT}}` }));
     const d = mk(1800); scene.add(d); own(d.geometry); own(d.material); skyMesh = d; // a photographed sky, if one comes, takes its place
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), d2 = mk(100); es.add(d2);
     const env = pm.fromScene(es, 0, 0.1, 300); scene.environment = env.texture; own(env); pm.dispose(); d2.geometry.dispose(); d2.material.dispose();
@@ -212,6 +215,7 @@ export function createReal(ctx) {
     const g = own(new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG)); g.rotateX(-Math.PI / 2); g.translate(O.x, 0, O.y);
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
     g.computeVertexNormals();
+    { const h = new Float32Array(p.count); for (let i = 0; i < p.count; i++) h[i] = p.getY(i); grid = { x0: O.x - SIZE / 2, z0: O.y - SIZE / 2, cell: SIZE / SEG, n: SEG, h }; }
     const nrm = g.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color(), sw = splat ? new Float32Array(p.count * 4) : null, w = [1, 0, 0, 0];
     for (let i = 0; i < p.count; i++) { w[0] = 1; w[1] = w[2] = w[3] = 0; colour(c, p.getX(i), p.getY(i), p.getZ(i), 1 - nrm.getY(i), w); col.set([c.r, c.g, c.b], i * 3); sw?.set(w, i * 4); }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -276,11 +280,24 @@ export function createReal(ctx) {
     if (mat.normalMap) { mat.normalMap = mat.normalMap.clone(); own(mat.normalMap); mat.normalMap.repeat.setScalar(size / repeat); mat.normalMap.needsUpdate = true; }
     const m = new THREE.Mesh(wg, mat); m.receiveShadow = true; scene.add(m); return m;
   }
-  const scatter = (n, tries, ok, spread = SPREAD) => { const out = []; for (let k = 0; k < tries && out.length < n; k++) { const x = O.x + (R() - 0.5) * spread, z = O.y + (R() - 0.5) * spread, h = shape(x, z); if (ok(x, z, h)) out.push([x, h, z]); } return out; };
+  // the ground's heights, kept once it is made (ground() fills `grid`): scattering the plants and rocks, their slopes, and
+  // where the yatri stands read them, on the ground's very triangles, instead of working out the land's noise again
+  // (the shape of Bhurloka costs a dozen octaves of noise a point, and a world scatters tens of thousands of points).
+  // Off the ground, or before it is made, the shape itself.
+  let grid = null;
+  const field = (x, z) => {
+    if (!grid) return shape(x, z);
+    const { x0, z0, cell, n, h } = grid, fx = (x - x0) / cell, fz = (z - z0) / cell, ix = Math.floor(fx), iz = Math.floor(fz);
+    if (ix < 0 || iz < 0 || ix >= n || iz >= n) return shape(x, z);
+    // (PlaneGeometry cuts each square from the corner at +z to the corner at +x)
+    const u = fx - ix, v = fz - iz, a = iz * (n + 1) + ix, ha = h[a], hb = h[a + n + 1], hc = h[a + n + 2], hd = h[a + 1];
+    return u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
+  };
+  const scatter = (n, tries, ok, spread = SPREAD) => { const out = []; for (let k = 0; k < tries && out.length < n; k++) { const x = O.x + (R() - 0.5) * spread, z = O.y + (R() - 0.5) * spread, h = field(x, z); if (ok(x, z, h)) out.push([x, h, z]); } return out; };
   // lay a surface over what is there (w: grass, earth, sand, rock; -1 lays none, leaving the painted colour)
   const layW = (w, i, a) => { for (let k = 0; k < 4; k++) w[k] *= 1 - a; if (i >= 0) w[i] += a; };
   const LEAVES = /Leaves|Flowers|Grass/;
-  const steep = (x, z) => Math.hypot(shape(x + 2, z) - shape(x - 2, z), shape(x, z + 2) - shape(x, z - 2)) / 4;
+  const steep = (x, z) => Math.hypot(field(x + 2, z) - field(x - 2, z), field(x, z + 2) - field(x, z - 2)) / 4;
   const dummy = new THREE.Object3D();
   const instanced = (geo, mat, pts, size, cast = true, colorFn) => {
     if (!pts.length) return null;
@@ -341,6 +358,7 @@ export function createReal(ctx) {
       p.m = at(p, p.s); if (b.far) p.fm = at(p, p.s * b.far.scale);
       put[name].push(p); b.entries.push(p);
     }); });
+    loading++;
     return import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
       const L = new GLTFLoader();
       return Promise.all(names.map((n) => L.loadAsync(`models/${n}.glb`).then((g) => [n, g])));
@@ -416,7 +434,7 @@ export function createReal(ctx) {
         }
       };
       staticShadows(); // the trees and rocks now cast their shadows too (drawn with every tree in full)
-    }).catch((err) => { console.warn('Models did not load; drawing simple ones instead.', err); if (!gone) { fallback(); staticShadows(); } });
+    }).catch((err) => { console.warn('Models did not load; drawing simple ones instead.', err); if (!gone) { fallback(); staticShadows(); } }).finally(() => { loading--; });
   }
   // glowing crystals: clusters of long faceted points
   function crystals(n, ok, color) {
@@ -505,7 +523,7 @@ export function createReal(ctx) {
     };
     // bridges carry the path over the rivers: the yatri stands on their decks
     const bridges = [];
-    stand = (x, z) => { let h = shape(x, z); for (const b of bridges) { const t = Math.max(0, Math.min(1, ((x - b.a.x) * b.dx + (z - b.a.z) * b.dz) / b.l2)); if (Math.hypot(x - b.a.x - t * b.dx, z - b.a.z - t * b.dz) < 2.3) h = Math.max(h, b.y); } return h; };
+    stand = (x, z) => { let h = field(x, z); for (const b of bridges) { const t = Math.max(0, Math.min(1, ((x - b.a.x) * b.dx + (z - b.a.z) * b.dz) / b.l2)); if (Math.hypot(x - b.a.x - t * b.dx, z - b.a.z - t * b.dz) < 2.3) h = Math.max(h, b.y); } return h; };
     walkable = (x, z, h) => h > WL + 0.35 && h < 7;
     stone = stoneOf('#cbb28c');
     const water = liquid({ color: C('#1d393d'), roughness: 0.05, metalness: 0.15 });
@@ -642,7 +660,7 @@ export function createReal(ctx) {
             float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
             void main(){ float s = n(vec2(vU.x * 16., vU.y * 3. + uTime * 2.4)) * .6 + n(vec2(vU.x * 38., vU.y * 7. + uTime * 3.4)) * .4;
               float e = smoothstep(0., .14, vU.x) * smoothstep(1., .86, vU.x);
-              gl_FragColor = vec4(mix(vec3(.55, .72, .82), vec3(1.), s), (.5 + .5 * s) * e); }` })));
+              gl_FragColor = vec4(mix(vec3(.55, .72, .82), vec3(1.), s), (.5 + .5 * s) * e);${SHADER_OUT}}` })));
         fall.position.set(0, 7.6, -7.6); g.add(fall);
         const pool = new THREE.Mesh(own(new THREE.CylinderGeometry(6.5, 6.5, 0.3, 40)), water); pool.position.set(0, 0.2, -4); pool.receiveShadow = true; g.add(pool);
         cyl(g, 7.1, 7.3, 0.5, stone, 0, -0.05, -4, 40); // the pool's stone rim, just below the water
@@ -947,7 +965,9 @@ export function createReal(ctx) {
   return {
     kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; },
     // where the yatri's feet are: the ground, or a bridge deck over a river
-    standHeight: (x, z) => (stand ? stand(x, z) : shape(x, z)),
+    standHeight: (x, z) => (stand ? stand(x, z) : field(x, z)),
+    // still arriving: the photographed sky, the models, or the one shadow render they wait for
+    get settling() { return loading > 0 || shadowsPending; },
     build: (curve) => build(curve), station: (s, g, kit) => station(s, g, kit),
     update(t) {
       baseUpdate(t); anims.forEach((a) => a(t));

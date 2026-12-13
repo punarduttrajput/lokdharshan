@@ -5,10 +5,11 @@
 // and a smoky tail on which the figure hovers.
 import * as THREE from 'three';
 import { ripuById } from '../data/ripus.js';
+import { SHADER_OUT } from './post.js';
 import { t, t as tr } from '../i18n/index.js'; // tr: inside update(), where t is the clock
 
 const C = (h) => new THREE.Color(h);
-const GOLD = C('#ffd77a');
+const GOLD = C('#ffd77a'), MOHA_FOG = C('#8e86a6');
 const ACTION = { kama: null, krodha: 'Forbear', lobha: 'Give away', moha: 'Raise lamp', mada: 'Bow', matsarya: 'Bless' };
 const HOLD = { krodha: true, moha: true }; // these are held, the others tapped
 
@@ -62,12 +63,12 @@ export const VERT = `uniform float uTime, uDiss, uPx, uS, uSize, uOut; attribute
 export const SMOKE_FRAG = `uniform vec3 uColor; uniform float uDiss, uAlpha; varying float vSeed;
   void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, .05, d);
     vec3 c = mix(vec3(.02, .015, .03), uColor * .3, .15 + .35 * vSeed * vSeed);
-    gl_FragColor = vec4(c, a * .62 * uAlpha * (1. - uDiss)); }`;
+    gl_FragColor = vec4(c, a * .62 * uAlpha * (1. - uDiss));${SHADER_OUT}}`;
 export const EMBER_FRAG = `uniform vec3 uColor, uGold; uniform float uDiss, uAlpha, uTime, uFlash; varying float vSeed;
   void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, 0., d);
     float fl = .55 + .45 * sin(uTime * (3. + vSeed * 5.) + vSeed * 40.);
     vec3 c = mix(uColor, uGold, clamp(uDiss * 1.6 + uFlash, 0., 1.));
-    gl_FragColor = vec4(c * fl * (1. + uDiss * 1.5), a * uAlpha * (1. - smoothstep(.6, 1., uDiss))); }`;
+    gl_FragColor = vec4(c * fl * (1. + uDiss * 1.5), a * uAlpha * (1. - smoothstep(.6, 1., uDiss)));${SHADER_OUT}}`;
 
 export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, places, ground, walkable, Y, lamp, container, onOvercome, onEncounter, onYield, sfx = () => {} }) {
   const px = { value: 1 };
@@ -107,6 +108,10 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
     <p class="rh-how"></p><div class="rh-row"><div class="rh-bar"><i></i></div><span class="rh-note"></span><button class="btn gold rh-act" type="button"></button></div>`;
   container.appendChild(hud);
   const $ = (s) => hud.querySelector(s), bar = $('.rh-bar i'), note = $('.rh-note'), act = $('.rh-act');
+  // the bar and the note are set every frame of an encounter: written only when they change
+  let barW = '';
+  const setBar = (p) => { const w = `${Math.round(Math.max(0, p) * 10) / 10}%`; if (w !== barW) { barW = w; bar.style.width = w; } };
+  const setNote = (s) => { if (note.textContent !== s) note.textContent = s; };
   let held = false, pressed = false;
   const down = () => { if (!held) pressed = true; held = true; act.classList.add('on'); }, up = () => { held = false; act.classList.remove('on'); };
   act.addEventListener('pointerdown', (e) => { e.preventDefault(); down(); }); act.addEventListener('pointerup', up); act.addEventListener('pointerleave', up); act.addEventListener('pointercancel', up);
@@ -127,7 +132,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
     $('.rh-name').textContent = d.def.name; $('.rh-sa').textContent = d.def.sa; $('.rh-mean').textContent = t(d.def.meaning);
     $('.rh-how').textContent = t(d.def.how); hud.style.setProperty('--rc', d.def.color);
     act.style.display = ACTION[d.id] ? '' : 'none'; act.textContent = ACTION[d.id] ? t(ACTION[d.id]) + (HOLD[d.id] ? t(' (hold)') : '') : '';
-    act.title = 'Space'; note.textContent = ''; delete note.dataset.given; bar.style.width = '0%';
+    act.title = 'Space'; setNote(''); delete note.dataset.given; setBar(0);
     hud.hidden = false; requestAnimationFrame(() => hud.classList.add('in'));
   }
   function hide() { hud.classList.remove('in'); setTimeout(() => { if (!active) hud.hidden = true; }, 350); }
@@ -199,7 +204,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       if (dist > 3.8) { const l = dist || 1; nudge(((d.pos.x - Y.pos.x) / l) * 0.6 * dt, ((d.pos.z - Y.pos.z) / l) * 0.6 * dt); }
       if (moving || held) d.prog = Math.max(0, d.prog - dt * 0.5); else d.prog += dt / 4.5;
       d.f.aura.material.opacity = 0.28 + 0.25 * Math.sin(time.value * 4);
-      bar.style.width = `${Math.min(100, d.prog * 100)}%`; note.textContent = moving ? t('It grows as you reach for it') : t('Be still…');
+      setBar(Math.min(100, d.prog * 100)); setNote(moving ? t('It grows as you reach for it') : t('Be still…'));
       return d.prog >= 1;
     },
     // anger charges; standing firm (holding) absorbs the charge, being caught unguarded throws you back
@@ -215,7 +220,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
           d.f.aura.material.opacity = 0.28; x.phase = 'back'; x.t = 0;
         }
       } else if (x.phase === 'back') { keepAt(d, 9, 9, dt); if (x.t > 0.8) { x.phase = 'near'; x.t = 0; d.scale = Math.max(0.5, 1 - x.hits * 0.18); } }
-      bar.style.width = `${(x.hits / 3) * 100}%`;
+      setBar((x.hits / 3) * 100);
       return x.hits >= 3;
     },
     // greed scatters gold; each coin taken slows the yatri; reach the figure carrying nothing
@@ -231,9 +236,9 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       for (let k = x.left.length; k < 26; k++) { tmp.scale.setScalar(0); tmp.updateMatrix(); x.coins.setMatrixAt(k, tmp.matrix); }
       x.coins.instanceMatrix.needsUpdate = true;
       d.scale = 1 + x.carry * 0.05;
-      bar.style.width = `${Math.max(0, 100 - x.carry * 12)}%`;
-      if (x.carry) note.textContent = t('Carrying {n} gold: heavier with each', { n: x.carry });
-      else if (!note.dataset.given) note.textContent = t('Carrying nothing');
+      setBar(Math.max(0, 100 - x.carry * 12));
+      if (x.carry) setNote(t('Carrying {n} gold: heavier with each', { n: x.carry }));
+      else if (!note.dataset.given) setNote(t('Carrying nothing'));
       if (flat(d.pos, Y.pos) < RADIUS + 1.4) { if (!x.carry) return true; note.textContent = t('It will not let go while you hold its gold'); }
       return false;
     },
@@ -243,12 +248,12 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       if (!x.shown) {
         if (held) { x.reveal += dt / 2; lampRaise = 1; } else x.reveal = Math.max(0, x.reveal - dt * 0.4);
         if (x.reveal >= 1) { x.shown = true; note.textContent = t('Now walk to the form that remains'); }
-        else note.textContent = held ? t('The lamp burns brighter…') : t('Which one is real?');
+        else setNote(held ? t('The lamp burns brighter…') : t('Which one is real?'));
         // walking into a false form: it bursts, and the fog thickens for a moment
         x.decoys.forEach((f) => { if (f.group.visible && Math.hypot(Y.pos.x - f.pos.x, Y.pos.z - f.pos.z) < RADIUS + 1.2) { x.reveal = 0; pushBack({ pos: f.pos }, 3); note.textContent = t('A false form. Raise the lamp'); onYield?.(d.id); } });
       }
       x.decoys.forEach((f) => { f.U.uAlpha.value = x.shown ? Math.max(0, f.U.uAlpha.value - dt * 1.5) : 1; f.group.visible = f.U.uAlpha.value > 0.01; });
-      bar.style.width = `${Math.min(100, x.reveal * 100)}%`;
+      setBar(Math.min(100, x.reveal * 100));
       return x.shown && flat(d.pos, Y.pos) < RADIUS + 1.5;
     },
     // pride: pushing makes it grow; three bows bring it down
@@ -259,7 +264,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       const into = (Math.sin(Y.heading) * (d.pos.x - Y.pos.x) + Math.cos(Y.heading) * (d.pos.z - Y.pos.z)) / (flat(d.pos, Y.pos) || 1) > 0.4;
       if (moving && into && flat(d.pos, Y.pos) < RADIUS * d.scale + 1.2 && x.cool < 0) { x.level = Math.min(3, x.level + 1); x.cool = 1; pushBack(d, 3); note.textContent = t('Pushing, it only grows'); onYield?.(d.id); }
       d.scale += ((0.55 + x.level * 0.5) - d.scale) * Math.min(1, dt * 4);
-      bar.style.width = `${((3 - x.level) / 3) * 100}%`;
+      setBar(((3 - x.level) / 3) * 100);
       return x.level <= 0;
     },
     // envy: a shadow that keeps away and drinks the lamp's light; three blessings from close by
@@ -272,7 +277,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
         else note.textContent = t('Too far: go closer');
       }
       d.f.U.uFlash.value = Math.max(x.blessed / 4, d.f.U.uFlash.value - dt);
-      bar.style.width = `${(x.blessed / 3) * 100}%`;
+      setBar((x.blessed / 3) * 100);
       return x.blessed >= 3;
     },
   };
@@ -285,6 +290,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
   }
 
   let lampRaise = 0, lampDim = 1, bowT = 0, now = 0;
+  const dbs = new THREE.Vector2(); // (the drawing buffer's size, read each frame)
   const ACT_R = 24, LEAVE_R = 46;
   return {
     get active() { return active?.id || null; },
@@ -301,7 +307,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
     get bow() { return Math.max(0, Math.min(1, bowT / 0.45)); },
     update(dt, moving) {
       now += dt; const t = now; // its own clock: the shared one stands still when motion is reduced
-      px.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y * camera.projectionMatrix.elements[5] / 2;
+      px.value = renderer.getDrawingBufferSize(dbs).y * camera.projectionMatrix.elements[5] / 2;
       lampRaise = 0; lampDim = 1; bowT = Math.max(0, bowT - dt);
       // meeting: the nearest waiting enemy within reach
       if (!active) {
@@ -321,7 +327,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       if (fog && fog0) {
         const want = active?.id === 'moha' ? (active.extra.shown ? 0.012 : 0.05) : fog0.d;
         fog.density += (want - fog.density) * Math.min(1, dt * 1.5);
-        fog.color.lerp(active?.id === 'moha' ? C('#8e86a6') : scene.userData.fogBase, Math.min(1, dt * 1.5));
+        fog.color.lerp(active?.id === 'moha' ? MOHA_FOG : scene.userData.fogBase, Math.min(1, dt * 1.5));
       }
       if (lamp && lamp0) { const wantS = lamp0.s * (lampRaise ? 3.2 : 1), wantO = lamp0.o * lampDim; lamp.scale.setScalar(lamp.scale.x + (wantS - lamp.scale.x) * Math.min(1, dt * 5)); lamp.material.opacity += (wantO - lamp.material.opacity) * Math.min(1, dt * 3); }
       // every figure hovers, turns to the yatri, and those dissolving rise as light

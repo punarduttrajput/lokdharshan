@@ -5,7 +5,7 @@ import { esc } from './pages.js';
 import { t } from '../i18n/index.js';
 
 const ago = (ms) => { const s = Math.round((Date.now() - ms) / 1000); return s < 60 ? t('just now') : s < 3600 ? `${Math.round(s / 60)} ${t('min ago')}` : `${Math.round(s / 3600)} ${t('h ago')}`; };
-const label = (st) => (st.email ? `${t('Signed in')}${st.syncing ? ' · …' : st.error ? ' · !' : ''}` : t('Guest · sign in'));
+const label = (st) => (st.email ? `${t('Signed in')}${st.syncing ? ' · …' : st.error || st.saveFailing ? ' · !' : ''}` : `${t('Guest · sign in')}${st.saveFailing ? ' · !' : ''}`);
 
 export function accountChip() {
   if (!cloud.enabled) return '';
@@ -33,6 +33,8 @@ export function openAccount() {
         <p>${t('You are playing as a guest: your lives are kept only in this browser. Sign in to keep them on the server, and to take up the same soul on another device. This browser’s soul becomes your account’s.')}</p>
         <form data-acct-form><label for="acctEmail">${t('Email')}</label><input id="acctEmail" type="email" required autocomplete="email" placeholder="you@example.com">
         <div class="row"><button class="btn gold" type="submit">${t('Send me a sign-in link')}</button><button class="btn" type="button" data-acct-close>${t('Close')}</button></div></form>`;
+    // this browser's own save failing (its storage full or blocked): play goes on, but only in memory
+    if (st.saveFailing) d.insertAdjacentHTML('beforeend', `<p class="acct-msg" role="alert">${t('This browser could not keep your save (its storage may be full). Play goes on, but may be lost when the page closes.')}</p>`);
     if (msg) d.insertAdjacentHTML('beforeend', `<p class="acct-msg" role="status">${esc(msg)}</p>`);
   };
   d.onclick = async (e) => {

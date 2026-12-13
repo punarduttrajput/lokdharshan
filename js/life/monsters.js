@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { sample, VERT, SMOKE_FRAG, EMBER_FRAG } from '../scene/ripu.js';
 import { loadRakshasa, makeRakshasa } from './rakshasaFigure.js';
 
-const C = (h) => new THREE.Color(h), GOLD = C('#ffd77a');
+const C = (h) => new THREE.Color(h), GOLD = C('#ffd77a'), CALM = C('#f4f0ff');
 export const KINDS = {
   // (a rakshasa, and Baka, walk as the sculpted figure once it has loaded: rakshasaFigure.js; figure: its tint)
   rakshasa: { name: 'Rakshasa', sa: 'राक्षस', color: '#ff3b2a', hp: 3, dmg: 15, speed: 7, lunge: 26, aggro: 30, scale: 1.35, wind: 0.8, figure: true },
@@ -24,26 +24,29 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   const px = { value: 1 }, geos = {}, list = []; let gone = false; // (gone: this world has been left)
   const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
     g.strokeStyle = 'rgba(255,80,40,.9)'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 56, 0, 6.283); g.stroke(); return own(new THREE.CanvasTexture(c)); })();
+  const ringGeo = own(new THREE.PlaneGeometry(1, 1)), dbs = new THREE.Vector2(); // (dbs: the drawing buffer's size, read each frame)
 
+  // each monster's own materials are its own to free when it is gone (release); the shapes, textures and the ring's
+  // plane are shared by all of them and freed with the world
   function figure(kind) {
-    const K = KINDS[kind];
+    const K = KINDS[kind], mats = [], mine = (m) => { mats.push(m); return m; };
     geos[kind] ??= { smoke: own(sample(2400, kind)), ember: own(sample(320, kind)) };
     const U = { uTime: time, uPx: px, uS: { value: K.scale }, uDiss: { value: 0 }, uAlpha: { value: 1 }, uFlash: { value: 0 }, uColor: { value: C(K.color) }, uGold: { value: GOLD } };
     const group = new THREE.Group();
-    const smoke = new THREE.Points(geos[kind].smoke, own(new THREE.ShaderMaterial({ uniforms: { ...U, uSize: { value: 0.85 }, uOut: { value: 0 } }, vertexShader: VERT, fragmentShader: SMOKE_FRAG, transparent: true, depthWrite: false })));
-    const ember = new THREE.Points(geos[kind].ember, own(new THREE.ShaderMaterial({ uniforms: { ...U, uSize: { value: 0.18 }, uOut: { value: 0.5 } }, vertexShader: VERT, fragmentShader: EMBER_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    const smoke = new THREE.Points(geos[kind].smoke, mine(new THREE.ShaderMaterial({ uniforms: { ...U, uSize: { value: 0.85 }, uOut: { value: 0 } }, vertexShader: VERT, fragmentShader: SMOKE_FRAG, transparent: true, depthWrite: false })));
+    const ember = new THREE.Points(geos[kind].ember, mine(new THREE.ShaderMaterial({ uniforms: { ...U, uSize: { value: 0.18 }, uOut: { value: 0.5 } }, vertexShader: VERT, fragmentShader: EMBER_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
     smoke.frustumCulled = ember.frustumCulled = false; smoke.renderOrder = 2; ember.renderOrder = 3; group.add(smoke, ember);
-    const eyes = [-0.24, 0.24].map((x) => { const s = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glowTex, color: C(K.color).lerp(C('#ffffff'), 0.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
+    const eyes = [-0.24, 0.24].map((x) => { const s = new THREE.Sprite(mine(new THREE.SpriteMaterial({ map: glowTex, color: C(K.color).lerp(C('#ffffff'), 0.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
       s.scale.setScalar(0.6); s.position.set(x, 5.08, 0.52); group.add(s); return s; });
-    const aura = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glowTex, color: C(K.color), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })));
+    const aura = new THREE.Sprite(mine(new THREE.SpriteMaterial({ map: glowTex, color: C(K.color), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })));
     aura.scale.set(7, 8.5, 1); aura.position.y = 3.6; group.add(aura);
-    const ring = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), own(new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, opacity: 0 })));
+    const ring = new THREE.Mesh(ringGeo, mine(new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, opacity: 0 })));
     ring.rotation.x = -Math.PI / 2; scene.add(ring);
     scene.add(group);
-    const f = { group, U, eyes, aura, ring, smoke, ember, model: null };
+    const f = { group, U, eyes, aura, ring, smoke, ember, model: null, mats };
     // the figure, when it has come: the smoke and the glowing eyes give way to it (the smoke returns as it dissolves)
     if (K.figure) loadRakshasa().then((S) => {
-      if (gone) return;
+      if (gone || f.freed) return;
       f.model = makeRakshasa(S, typeof K.figure === 'string' ? K.figure : null); group.add(f.model.object);
       smoke.visible = ember.visible = false; eyes.forEach((e) => { e.visible = false; });
     }).catch((err) => console.warn('The rakshasa figure did not load; the smoke figure stays.', err));
@@ -86,9 +89,11 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
     return hit;
   }
   const active = () => list.filter((m) => foe(m) && m.state !== 'idle');
+  // one gone (dissolved, or calmed and walked away): out of the scene, its own materials and figure freed
+  function release(m) { const f = m.f; f.freed = true; scene.remove(f.group, f.ring); f.mats.forEach((x) => x.dispose()); f.model?.dispose(); }
 
   function update(dt, t, dodging) {
-    px.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y * camera.projectionMatrix.elements[5] / 2;
+    px.value = renderer.getDrawingBufferSize(dbs).y * camera.projectionMatrix.elements[5] / 2;
     for (const m of list) {
       const f = m.f, K = m.K, d = flat(m.pos, Y.pos); m.t += dt;
       f.U.uFlash.value = Math.max(0, f.U.uFlash.value - dt * 2.5);
@@ -96,7 +101,7 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       if (m.state === 'dying' && m.calm) {
         // calmed by vashitva: no blow, no dissolving; its rage gone, it turns and walks away and fades from sight
         const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, l = Math.hypot(dx, dz) || 1; glide(m, m.pos.x + (dx / l) * 5, m.pos.z + (dz / l) * 5, 3, dt);
-        f.U.uAlpha.value = Math.max(0, 1 - Math.max(0, m.t - 2.5) / 2.5); f.eyes.forEach((e) => { e.material.opacity = Math.max(0, 1 - m.t); }); f.aura.material.color.lerp(C('#f4f0ff'), 0.05); f.ring.material.opacity = 0;
+        f.U.uAlpha.value = Math.max(0, 1 - Math.max(0, m.t - 2.5) / 2.5); f.eyes.forEach((e) => { e.material.opacity = Math.max(0, 1 - m.t); }); f.aura.material.color.lerp(CALM, 0.05); f.ring.material.opacity = 0;
         if (m.t > 5) { m.state = 'gone'; f.group.visible = false; continue; } // (and is not shown again below)
       } else if (m.state === 'dying') { f.U.uDiss.value = Math.min(1, m.t / 2.2); f.eyes.forEach((e) => { e.material.opacity = Math.max(0, 1 - m.t * 2); }); f.aura.material.color.lerp(GOLD, 0.1); f.ring.material.opacity = 0;
         if (m.t > 2.3) { m.state = 'gone'; f.group.visible = false; continue; } }
@@ -140,6 +145,8 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       f.group.scale.setScalar(K.scale * (m.state === 'open' ? 0.92 : 1));
       f.group.visible = !m.hide && flat(m.pos, camera.position) < 240;
     }
+    // the gone are let go: off the list (whoever still holds one sees it 'gone'), out of the scene, freed
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].state === 'gone') { release(list[i]); list.splice(i, 1); }
   }
   // mahima's shockwave: every monster within r is struck and thrown back; returns how many it reached
   function blast(x, z, r, dmg) {
@@ -173,5 +180,5 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   // garima: a monster that strikes a yatri as heavy as a mountain is left reeling
   const stun = (m, s = 2.6) => { if (m && m.state !== 'dying' && m.state !== 'gone') { m.state = 'open'; m.t = 0; m.stun = s; } };
   let nightK = 0, hidden = false;
-  return { add, strike, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); m.f.model?.dispose(); }); } };
+  return { add, strike, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; list.forEach(release); list.length = 0; } };
 }

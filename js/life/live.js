@@ -232,7 +232,8 @@ function live(q) {
   $('lifeRealm').innerHTML = `${esc(R.name)} <span class="sa">${R.sa}</span>`; $('lifeLoadText').textContent = home ? 'Opening your eyes in Bhurloka…' : `${R.arrive}`;
   const rise = $('lifeRise'); rise.hidden = true;
   let at = -1, raid = [], lastEvent = -40, yields = 0, darshanT = 0, sys = null, w = null, hours = 0;
-  const fast = q?.has('fast') ? 25 : 1;
+  // ?fast is for testing on a local preview only: years pass 25× faster, and the life is reachable from the console
+  const fast = q?.has('fast') && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 25 : 1;
 
   function hud() {
     const st = soul.stageOf(L.age);
@@ -278,13 +279,13 @@ function live(q) {
   function event(S, { art: pic, after, pick, hide = [] } = {}) {
     setFrozen(true); L.seen['s:' + S.id] = 1; soul.met(S.id);
     // (the options are shown in a new order each time, so the first is not always the right one)
-    const order = S.options.map((_, k) => k).sort(() => Math.random() - 0.5);
+    const order = S.options.map((_, k) => k); for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; } // (Fisher–Yates: every order equally likely)
     ev.innerHTML = `<div class="le-card">${pic ? `<img class="le-art" src="${art(pic)}" alt="" onerror="this.remove()">` : ''}<p class="kicker">${esc(S.story)}</p><p class="jm-text">${esc(S.text)}</p>
       <div class="jm-opts">${order.map((k) => [S.options[k], k]).map(([o, k]) => hide.includes(k) ? '' : `<button class="jm-opt" data-lo="${k}">${esc(o.text)}${o.ripu && o.ripu === soul.soul().samskara?.ripu ? '<small class="jm-pull">An old habit pulls this way</small>' : ''}</button>`).join('')}</div><p class="jm-src">${esc(S.source)}</p></div>`;
     ev.hidden = false; ev.querySelector('.jm-opt').focus({ preventScroll: true });
     ev.onclick = (e) => { const b = e.target.closest('[data-lo]'); if (!b) return; const k = +b.dataset.lo, o = S.options[k];
       if (pick?.(k, o)) return;
-      const r = soul.record('choice', { id: S.id, k, option: o }); if (S.id === 'guest' && o.tags?.includes('dana')) L.hunger = Math.min(95, (L.hunger || 0) + 40); // you gave your own food
+      const r = soul.record('choice', { id: S.id, k, option: o }) || {}; if (S.id === 'guest' && o.tags?.includes('dana')) L.hunger = Math.min(95, (L.hunger || 0) + 40); // you gave your own food
       if (S.id === 'upamanyu' && k === 0) L.hunger = Math.min(95, (L.hunger || 0) + 30); // you bore the hunger
       ev.innerHTML = `<div class="le-card"><p class="jm-text">${esc(o.note)}.</p><p class="le-res">${r.punya ? `+${r.punya} punya` : ''}${r.punya && r.papa ? ' · ' : ''}${r.papa ? `+${r.papa} papa` : ''}</p><div class="row"><button class="btn gold" data-lgo-on>Go on</button></div></div>`;
       ev.querySelector('[data-lgo-on]').onclick = () => { ev.hidden = true; sync(); hud(); after?.(k, o); };
@@ -326,7 +327,8 @@ function live(q) {
     if (here === atSite) return; atSite = here;
     if (here === 'yajna') atFire(); else if (here === 'lake') atLake(); else if (here === 'cave') atCave();
   }
-  function guardFire() { L.missions.yajna = 'active'; sys.sites.guard(true); soul.save(); toast('Stay by the fire when night falls', 'The rakshasas come in the dark'); }
+  // an errand taken up is written in the book, so a death while on it is judged a death protecting others (judge.js)
+  function guardFire() { L.missions.yajna = 'active'; sys.sites.guard(true); soul.record('errand', { name: PROTECT.yajna }); soul.save(); toast('Stay by the fire when night falls', 'The rakshasas come in the dark'); }
   function atFire() {
     if (L.age < 12) { toast('A rishi keeps his fire here', 'Come back when you are grown'); return; }
     const m = L.missions.yajna;
@@ -385,7 +387,7 @@ function live(q) {
   }
   function startCart() {
     if (!sys.sites.startCart()) return;
-    L.missions.ekachakra = 'active'; soul.save(); toast('The cart sets out from the village', 'Walk beside it: it rolls only while you are near');
+    L.missions.ekachakra = 'active'; soul.record('errand', { name: PROTECT.cart }); soul.save(); toast('The cart sets out from the village', 'Walk beside it: it rolls only while you are near');
   }
 
   // ---- Phase F: the ways out ----
@@ -465,7 +467,7 @@ function live(q) {
   // the pishachas of the middle air, round the siddha (at the spot on the trail of the station of Bhuvarloka's beings)
   function pishachas() {
     const sp = open.Y.spots?.[W.stations.findIndex((s) => s.id === 'dwellers')];
-    sys.raid(sp ? sp.x : open.Y.pos.x + 6, sp ? sp.z : open.Y.pos.z + 6, 3, 'siddha', ['rakshasa', 'bhuta']);
+    sys.raid(sp ? sp.x : open.Y.pos.x + 6, sp ? sp.z : open.Y.pos.z + 6, 3, 'siddha', ['rakshasa', 'bhuta']); soul.record('errand', { name: PROTECT.siddha });
   }
   // the three stories of the other worlds
   function siddha(s) {
@@ -513,7 +515,7 @@ function live(q) {
     if (s.id === 'vishnu' && L.vrata) L.vrata.vishnu = true;
     if (s.kind === 'devata') {
       clearTimeout(darshanT);
-      darshanT = setTimeout(() => { if (at !== i || seen(L, 'd:' + s.id)) return; L.seen['d:' + s.id] = 1; const dawn = sys?.hours.part?.id === 'dawn'; const e = soul.record('darshan', { name: s.title, dawn }); hud(); toast(`Darshan of ${s.title}`, dawn ? `+${e.punya} punya · in Brahma muhurta` : `+${e.punya} punya`); }, 3500);
+      darshanT = setTimeout(() => { if (at !== i || seen(L, 'd:' + s.id)) return; L.seen['d:' + s.id] = 1; const dawn = sys?.hours.part?.id === 'dawn'; const e = soul.record('darshan', { name: s.title, dawn }); if (!e) return; hud(); toast(`Darshan of ${s.title}`, dawn ? `+${e.punya} punya · in Brahma muhurta` : `+${e.punya} punya`); }, 3500);
     } else if (!seen(L, 'p:' + s.id)) { L.seen['p:' + s.id] = 1; soul.record('place', { name: s.id === 'arrive' ? R.name : s.title }); }
     // the other worlds (Phase E): the siddha in the clouds, Bali's court, the city of the nagas
     if (!home) {
@@ -526,7 +528,7 @@ function live(q) {
     }
     // the village: the raid, then the guest
     if (s.id === 'dwellers') {
-      if (!L.missions.village && L.age >= SAFE_AGE) { L.missions.village = 'active'; raid = sys.raid(open.Y.pos.x + 6, open.Y.pos.z + 6, 2, 'village'); toast('Rakshasas raid the village!', 'Strike with F, dodge with Q'); }
+      if (!L.missions.village && L.age >= SAFE_AGE) { L.missions.village = 'active'; raid = sys.raid(open.Y.pos.x + 6, open.Y.pos.z + 6, 2, 'village'); soul.record('errand', { name: PROTECT.village }); toast('Rakshasas raid the village!', 'Strike with F, dodge with Q'); }
       else if (L.missions.village === 'done' && !seen(L, 's:guest')) event(SITUATIONS.find((x) => x.id === 'guest'));
       else if (L.age >= 12 && !L.missions.ekachakra) event(sit('ekachakra'), { after: (k) => { if (k === 0) startCart(); else { L.missions.ekachakra = 'declined'; soul.save(); } } });
       else if (L.missions.ekachakra === 'declined') say({ kicker: 'Ekachakra', title: 'Another week, another cart', text: 'The cart for Baka stands loaded again, and another family is weeping.', buttons: [['Go with the cart', startCart], ['Not this week', null]] });
@@ -542,10 +544,14 @@ function live(q) {
   }
 
   // ---- death ----
-  function death(cause) {
+  // the death is written at once (so leaving the page in the moment before the card shows cannot undo it)
+  function die(cause) {
     // fallen while those sent against others are still near: the life ends protecting them (Gita 2.37)
-    if (sys?.monsters.list.some((m) => PROTECT[m.tag] && m.state !== 'gone' && m.state !== 'dying' && Math.hypot(m.pos.x - open.Y.pos.x, m.pos.z - open.Y.pos.z) < 60)) cause.protecting = true;
-    soul.die(cause); strip.classList.remove('show'); card.classList.remove('show');
+    if (open?.Y && sys?.monsters.list.some((m) => PROTECT[m.tag] && m.state !== 'gone' && m.state !== 'dying' && Math.hypot(m.pos.x - open.Y.pos.x, m.pos.z - open.Y.pos.z) < 60)) cause.protecting = true;
+    clearTimeout(darshanT); soul.die(cause);
+  }
+  function death(cause) {
+    strip.classList.remove('show'); card.classList.remove('show');
     const why = LAST_WORDS[cause.kind] || `The ${cause.by}’s blow is the last. ${cause.protecting ? 'You fall defending others.' : 'Your prana leaves the body.'}`;
     ev.innerHTML = `<div class="le-card le-death"><p class="kicker">The end of life ${L.n}, at ${Math.floor(L.age)}</p><h2>${esc(why)}</h2><p class="jm-text">${esc(LAST.text)}</p>
       <div class="jm-opts">${lastOptions(L)}</div><p class="jm-src">${esc(LAST.source)}</p></div>`;
@@ -621,7 +627,7 @@ function live(q) {
           onFireBroken: (why) => { L.missions.yajna = 'broken'; soul.save(); toast(why === 'away' ? 'The rishi’s fire was broken while you were away' : 'A rakshasa reached the fire and fouled it', 'Go back to the rishi'); },
           onFireSaved: () => { L.missions.yajna = 'done'; soul.record('protect', { name: 'the rishi’s fire' }); toast('The fire burns on till dawn', 'Mission complete: go back to the rishi'); hud(); },
         },
-        onDeath: (c) => { soul.save(); open.timers.push(setTimeout(() => death(c), 900)); },
+        onDeath: (c) => { die(c); open.timers.push(setTimeout(() => death(c), 900)); },
       })(api);
         // a mission under way when the page was left takes up again: the fire guarded, the cart from the village
         sys.siddhis.state.sky = () => home && (L.tapas || 0) >= RISE_AT; // laghima held to rise is not for show
@@ -819,9 +825,19 @@ function courtOf(stage, L) {
     box.innerHTML = `<p class="jm-text">Papa <b class="pp" id="lifePapa">${L.papa}</b>. Endure, and it is purified. Hold the button.</p><div class="row"><button class="btn gold" data-lendure>Endure (hold)</button></div>`;
     const b = box.querySelector('[data-lendure]'); let timer = null;
     const stop = () => { clearInterval(timer); timer = null; };
-    b.addEventListener('pointerdown', () => { if (timer) return; timer = setInterval(() => { soul.purify(1); box.querySelector('#lifePapa').textContent = L.papa;
-      if (!L.papa) { stop(); box.innerHTML = '<p class="jm-samskara">The papa is purified. The soul goes on to be born again.</p><div class="row"><button class="btn gold" data-lfin>Be born again</button></div>'; box.querySelector('[data-lfin]').addEventListener('click', finish); } }, 160); });
+    const start = () => { if (timer) return; timer = setInterval(() => {
+      // the page was left while holding: the endurance stops with it
+      if (!box.isConnected) { stop(); return; }
+      soul.purify(1); const p = box.querySelector('#lifePapa'); if (p) p.textContent = L.papa;
+      if (!L.papa) { stop(); box.innerHTML = '<p class="jm-samskara">The papa is purified. The soul goes on to be born again.</p><div class="row"><button class="btn gold" data-lfin>Be born again</button></div>'; const f = box.querySelector('[data-lfin]'); f.addEventListener('click', () => finish()); f.focus({ preventScroll: true }); } }, 160); };
+    b.addEventListener('pointerdown', start);
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((k) => b.addEventListener(k, stop));
+    // held from the keyboard too: Space or Enter held down endures, released stops
+    const holdKey = (e) => /^(?: |Enter)$/.test(e.key); // (a regex, so the i18n key reader does not take the key names for text)
+    b.addEventListener('keydown', (e) => { if (holdKey(e)) { e.preventDefault(); start(); } });
+    b.addEventListener('keyup', (e) => { if (holdKey(e)) stop(); });
+    b.addEventListener('blur', stop);
+    if (open) open.off = stop;
   }
   scene(0);
 }
