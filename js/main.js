@@ -23,6 +23,8 @@ import { lifeView, mountLife, closeLife } from './life/live.js';
 import { t, applyLang, watchText, lang, speechLang, voiceFor } from './i18n/index.js';
 import { titleCard } from './views/titleCard.js';
 import * as cloud from './life/cloud.js';
+// the yatri's three figures, as the pilgrim button names them
+const PILGRIM_NAME = { sage: 'Sage', man: 'Man', woman: 'Woman' }, pilgrimName = (k) => t(PILGRIM_NAME[k]);
 
 const view = document.getElementById('view');
 const cosmosEl = document.getElementById('cosmos');
@@ -123,7 +125,7 @@ function mountWorld(id) {
     const sb = document.querySelector('[data-sound]');
     if (sb && w.sound) { sb.hidden = false; sb.setAttribute('aria-pressed', String(w.sound.on)); sb.classList.toggle('on', w.sound.on); }
     const pb = document.querySelector('[data-pilgrim]');
-    if (pb && w.pilgrim) { pb.hidden = false; pb.textContent = t(w.pilgrim.choice() === 'woman' ? 'Woman' : 'Man'); }
+    if (pb && w.pilgrim) { pb.hidden = false; pb.textContent = pilgrimName(w.pilgrim.choice()); }
     if (w.free) {
       const hint = document.querySelector('.world-hint'); if (hint) hint.textContent = t(matchMedia('(pointer: coarse)').matches ? 'Use the stick to walk · drag to look around' : 'W A S D or arrows to walk · Shift to run · drag to look around');
       document.body.classList.add('free-walk');
@@ -282,7 +284,7 @@ view.addEventListener('click', (e) => {
   const sb = e.target.closest('[data-sound]');
   if (sb && world?.sound) { const on = !world.sound.on; world.sound.setOn(on); sb.setAttribute('aria-pressed', String(on)); sb.classList.toggle('on', on); return; }
   const pb = e.target.closest('[data-pilgrim]');
-  if (pb && world?.pilgrim) { const k = world.pilgrim.choice() === 'woman' ? 'man' : 'woman'; world.pilgrim.setKind(k); pb.textContent = t(k === 'woman' ? 'Woman' : 'Man'); return; }
+  if (pb && world?.pilgrim) { const K = ['sage', 'man', 'woman'], k = K[(K.indexOf(world.pilgrim.choice()) + 1) % K.length]; world.pilgrim.setKind(k); pb.textContent = pilgrimName(k); return; }
   if (e.target.closest('[data-wread]')) { openPanel(); coach?.event('read'); return; }
   const t = e.target.closest('[data-focus],[data-reset],[data-zoom],[data-filter],[data-tab],[data-ring],[data-varsha],[data-yuga],[data-iast],[data-speak],[data-reform],[data-naraka],[data-pitstep],[data-wpits]');
   if (!t) return;

@@ -1,4 +1,4 @@
-// The yatri: a pilgrim the visitor walks through a world. A man or a woman (CC0 animated figures by Quaternius,
+// The yatri: a pilgrim the visitor walks through a world. The saffron sage (models/sage.glb, rigged here), or a man or a woman (CC0 animated figures by Quaternius,
 // models/man.glb and models/woman.glb), dressed for the road: saffron and cream, barefoot, a small lamp in the
 // right hand. Until the figure arrives (or if it cannot be fetched) a pilgrim built from simple shapes walks instead.
 // A soft round shadow follows on the ground (the world's own shadow map is drawn once, so it cannot carry a walker).
@@ -7,7 +7,9 @@ import * as THREE from 'three';
 const C = (h) => new THREE.Color(h);
 const HEIGHT = 2.55; // the figure's height in world units, as the simple pilgrim stood
 const KEY = 'lokdharshan.pilgrim';
-export const pilgrimKind = () => { try { return localStorage.getItem(KEY) === 'woman' ? 'woman' : 'man'; } catch { return 'man'; } };
+export const KINDS = ['sage', 'man', 'woman'];
+// the saffron sage is the yatri unless the player has chosen otherwise
+export const pilgrimKind = () => { try { const k = localStorage.getItem(KEY); return KINDS.includes(k) ? k : 'sage'; } catch { return 'sage'; } };
 const saveKind = (k) => { try { localStorage.setItem(KEY, k); } catch { /* the choice lasts this visit only */ } };
 
 // each figure: its file, its clips, the bones the lamp and the bow use, and its new colours
@@ -19,7 +21,84 @@ const FIGURES = {
   // her colours are bands of a small palette image: skin, brows and eyes, hair, blouse, skirt, shoes
   woman: { file: 'models/woman.glb', idle: '|Idle', walk: '|Walking', run: '|Running', bow: null, sit: '|SitIdle', hand: 'RightHand', spine: ['Spine', 'Spine1', 'Spine2'], bend: 0.35,
     bands: [[0, 6, '#a9734d'], [6, 11, '#241c18'], [11, 17, '#1d1410'], [17, 23, '#d4772a'], [23, 28, '#efe5cf'], [28, 32, '#a9734d']] },
+  // the saffron sage with his staff and chakra: a sculpted figure with no skeleton of its own, so one is made for it
+  // here (sageRig) and moved by hand, not by clips
+  sage: { file: 'models/sage.glb', rig: true },
 };
+
+// ---- the sage's skeleton, made when the figure loads ----
+// The figure stands 1 unit tall, centred on y = 0, facing +z; his right hand (holding the chakra) is on -x and the
+// staff in his left stands in front of him on +x. Every vertex is given to the bones by where it lies: the staff to a
+// bone of its own that pivots at the grip, the legs (and the dhoti over them) to thighs and shins that blend across
+// the middle, the body above to the hips, chest and head.
+const SAGE = { cx: 0.055, hipY: 0, kneeY: -0.24, chestY: 0.18, headY: 0.34, staff: [0.248, 0.111], grip: [0.248, 0.18, 0.111], legX: 0.055, shinX: [-0.035, 0.155] };
+const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+function sageRig(mesh) {
+  const S = SAGE, geo = mesh.geometry, p = geo.attributes.position, n = p.count;
+  const bone = (name, x, y, z, parent) => { const b = new THREE.Bone(); b.name = name; b.position.set(x, y, z); parent?.add(b); return b; };
+  // positions are relative to the parent bone
+  const root = bone('root', 0, 0, 0);
+  const hips = bone('hips', S.cx, S.hipY, -0.01, root);
+  const chest = bone('chest', 0, S.chestY - S.hipY, -0.01, hips);
+  const head = bone('head', 0, S.headY - S.chestY, 0.01, chest);
+  const staff = bone('staff', S.grip[0] - S.cx, S.grip[1] - S.chestY, S.grip[2] + 0.02, chest);
+  const thighR = bone('thighR', -S.legX, -0.02, 0.01, hips), thighL = bone('thighL', S.legX, -0.02, 0.01, hips);
+  const shinR = bone('shinR', S.shinX[0] - (S.cx - S.legX), S.kneeY + 0.02, 0, thighR), shinL = bone('shinL', S.shinX[1] - (S.cx + S.legX), S.kneeY + 0.02, 0, thighL);
+  const bones = [root, hips, chest, head, staff, thighR, thighL, shinR, shinL], I = Object.fromEntries(bones.map((b, i) => [b.name, i]));
+  const idx = new Uint16Array(n * 4), wt = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), w = {};
+    const add = (b, v) => { if (v > 1e-4) w[b] = (w[b] || 0) + v; };
+    // the staff: a thin pole in front on the left, and the bell and cloth at its head
+    const pole = Math.hypot(x - S.staff[0], z - S.staff[1]) < (y < -0.3 ? 0.018 : 0.026) && y < 0.12;
+    const top = y > 0.27 && x > 0.215 && z > 0.04;
+    if (pole || top) add('staff', 1);
+    else if (y < S.hipY + 0.02) {
+      // the legs: left or right by x (blending across the middle, where the dhoti hangs between them), thigh or
+      // shin by height, and the top of the thighs held by the hips
+      const side = smooth(S.cx - 0.05, S.cx + 0.05, x), shin = 1 - smooth(S.kneeY - 0.05, S.kneeY + 0.05, y), h = smooth(-0.1, 0.02, y);
+      add('hips', h);
+      add('thighL', (1 - h) * (1 - shin) * side); add('thighR', (1 - h) * (1 - shin) * (1 - side));
+      add('shinL', (1 - h) * shin * side); add('shinR', (1 - h) * shin * (1 - side));
+    } else {
+      // the body: hips into chest, chest into head (the arms, the chakra and the bag go with the chest)
+      const c = smooth(S.hipY + 0.02, S.chestY, y), hd = smooth(S.headY - 0.03, S.headY + 0.03, y);
+      add('hips', 1 - c); add('chest', c * (1 - hd)); add('head', c * hd);
+    }
+    const e = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = e.reduce((s, [, v]) => s + v, 0) || 1;
+    e.forEach(([b, v], k) => { idx[i * 4 + k] = I[b]; wt[i * 4 + k] = v / sum; });
+  }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4));
+  const skinned = new THREE.SkinnedMesh(geo, mesh.material);
+  skinned.add(root); skinned.updateMatrixWorld(true); skinned.bind(new THREE.Skeleton(bones));
+  const rest = Object.fromEntries(bones.map((b) => [b.name, b.position.clone()]));
+  return { mesh: skinned, b: { root, hips, chest, head, staff, thighR, thighL, shinR, shinL }, rest };
+}
+
+// the sage's moves, made each frame: a walk (and a run) with knees that lift, breath while standing, a bow from the
+// waist, and sitting on the heels (vajrasana) with the staff leant aside
+function poseSage(R, st, dt, speed01, t, bow, sit) {
+  const { b, rest } = R;
+  st.amt += (Math.min(1, speed01) - st.amt) * Math.min(1, dt * 8);
+  st.run += ((speed01 > 1.2 ? 1 : 0) - st.run) * Math.min(1, dt * 6);
+  st.sit += (sit - st.sit) * Math.min(1, dt * 4); st.bow += (bow - st.bow) * Math.min(1, dt * 6);
+  st.phase += dt * (6.2 + speed01 * 2.4) * (speed01 > 0.05 ? 1 : 0);
+  const a = st.amt * (1 - st.sit), A = 0.42 + 0.22 * st.run, s = Math.sin(st.phase), c = Math.cos(st.phase), si = st.sit;
+  // legs: a stride, the knee bending as each leg swings through; seated, the thighs forward and the shins folded under
+  b.thighR.rotation.set(-s * A * a - 1.45 * si, 0, 0); b.thighL.rotation.set(s * A * a - 1.45 * si, 0, 0);
+  b.shinR.rotation.x = Math.max(0, -c) * (0.75 + 0.5 * st.run) * a + 0.15 * a + 2.75 * si;
+  b.shinL.rotation.x = Math.max(0, c) * (0.75 + 0.5 * st.run) * a + 0.15 * a + 2.75 * si;
+  // the body: a bob with each step and a lean into a run; breath when still; lowered onto the heels when seated
+  const breath = Math.sin(t * 1.7) * 0.004 * (1 - st.amt);
+  b.hips.position.copy(rest.hips); b.hips.position.y += Math.abs(c) * 0.012 * a - 0.4 * si + breath;
+  b.hips.rotation.set(0.04 * a + 0.15 * st.run * a + 0.2 * st.bow, s * 0.06 * a, s * 0.025 * a);
+  b.chest.rotation.set(0.05 * st.run * a + 0.45 * st.bow - Math.sin(t * 1.7) * 0.01 * (1 - st.amt), -s * 0.1 * a, -s * 0.02 * a);
+  b.head.rotation.set(-0.06 * st.run * a + 0.2 * st.bow + 0.06 * si, s * 0.04 * a, 0);
+  // the staff swings a little against the stride, and is leant out to his left when he sits
+  // (and kept upright as he bows)
+  b.staff.rotation.set(-s * 0.08 * a - 0.65 * st.bow, 0, 1.15 * si);
+}
 
 export function createYatri(own) {
   const mat = (color, rough = 0.8) => own(new THREE.MeshStandardMaterial({ color: C(color), roughness: rough }));
@@ -94,6 +173,7 @@ export function createYatri(own) {
     const F = FIGURES[k];
     import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(F.file)).then((g) => {
       if (gone || want !== k) return;
+      if (F.rig) return rigged(g, k);
       const scene = g.scene; dress(scene, F);
       // stand it on the ground at the pilgrim's height, facing the way the yatri walks (+z)
       scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(scene), s = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
@@ -101,11 +181,28 @@ export function createYatri(own) {
       const mixer = new THREE.AnimationMixer(scene), clip = (n) => n && g.animations.find((a) => a.name.endsWith(n));
       const act = {}; for (const n of ['idle', 'walk', 'run', 'bow', 'sit']) { const c = clip(F[n]); if (c) { act[n] = mixer.clipAction(c); act[n].play(); act[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } }
       const bone = (n) => scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n)); // the loader drops dots from names
-      if (fig) { root.remove(fig.holder); fig.mixer.stopAllAction(); }
+      if (fig) { root.remove(fig.holder); fig.mixer?.stopAllAction(); }
       fig = { holder, mixer, act, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
-      root.add(holder); body.visible = false; root.add(lampHolder); lampHolder.scale.setScalar(SIMPLE);
+      root.add(holder); body.visible = false; root.add(lampHolder); lampHolder.children[0].visible = true; lampHolder.scale.setScalar(SIMPLE);
       kind = k; out.kind = k; want = null;
     }).catch((err) => { if (want === k) want = null; console.warn('The pilgrim figure did not load; the simple one walks instead.', err); });
+  }
+  // the sage: his skeleton made for him, standing on the ground at the pilgrim's height
+  function rigged(g, k) {
+    let src = null; g.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
+    if (!src) throw new Error('no mesh in the figure');
+    src.updateWorldMatrix(true, false); src.geometry.applyMatrix4(src.matrixWorld); // (any node transform, baked in)
+    const m = src.material; m.metalness = 0; m.roughness = 0.85; own(m); own(src.geometry); if (m.map) own(m.map);
+    const R = sageRig(src); R.mesh.castShadow = true; R.mesh.frustumCulled = false;
+    const box = new THREE.Box3().setFromBufferAttribute(src.geometry.attributes.position), s = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
+    const holder = new THREE.Group(); holder.scale.setScalar(s); holder.position.y = -box.min.y * s; holder.add(R.mesh);
+    if (fig) { root.remove(fig.holder); fig.mixer?.stopAllAction(); }
+    fig = { holder, R, st: { amt: 0, run: 0, sit: 0, bow: 0, phase: 0 } };
+    root.add(holder); body.visible = false;
+    // his lamp is the chakra: its glow rides there, and the brass diya is not shown
+    R.b.chest.add(lampHolder); lampHolder.children[0].visible = false; lampHolder.scale.setScalar(SIMPLE / s);
+    lampHolder.position.set(-0.2 - SAGE.cx, -0.01 - SAGE.chestY, 0.06);
+    kind = k; out.kind = k; want = null;
   }
   load(pilgrimKind());
 
@@ -120,6 +217,7 @@ export function createYatri(own) {
     // bow01: 0 upright, 1 bowed low with joined hands (namaskara)
     // sit01: 0 standing, 1 seated in meditation (the story game's tapas)
     update(dt, speed01, t, bow01 = 0, sit01 = 0) {
+      if (fig?.R) { poseSage(fig.R, fig.st, dt, speed01, t, bow01, sit01); return; }
       if (fig) {
         // blend standing, walking and running by speed; the steps keep time with the ground covered
         const run = THREE.MathUtils.smoothstep(speed01, 1.15, 1.6), move = THREE.MathUtils.smoothstep(speed01, 0.04, 0.3), bow = fig.act.bow ? bow01 : 0, sit = fig.act.sit ? sit01 : 0, up = (1 - bow) * (1 - sit);

@@ -56,7 +56,7 @@ export default {
   'choose': 'चुनें',
   'select': 'खोलें',
   'About & credits': 'परिचय और आभार',
-  'On': 'चालू', 'Off': 'बंद', 'Man': 'पुरुष', 'Woman': 'स्त्री', 'Auto': 'स्वतः', 'Low': 'कम', 'High': 'उच्च',
+  'On': 'चालू', 'Off': 'बंद', 'Man': 'पुरुष', 'Woman': 'स्त्री', 'Sage': 'ऋषि', 'Auto': 'स्वतः', 'Low': 'कम', 'High': 'उच्च',
 
   // ---- the day's devata (panchanga) ----
   '{fest}, day {n}': '{fest}, दिन {n}',
@@ -170,7 +170,7 @@ export default {
   'Read each place aloud as you reach it': 'हर स्थान पर पहुँचते ही उसे पढ़कर सुनाएँ',
   'Narrate': 'वाचन',
   'Sounds of the world': 'लोक की ध्वनियाँ',
-  'Walk as a man or a woman': 'पुरुष या स्त्री के रूप में चलें',
+  'Walk as the sage, a man or a woman': 'ऋषि, पुरुष या स्त्री के रूप में चलें',
   'About this place': 'इस स्थान के बारे में',
   'Drag to look around · scroll or pinch to zoom': 'चारों ओर देखने के लिए खींचें · ज़ूम के लिए स्क्रॉल या पिंच करें',
   'Entering {name}…': '{name} में प्रवेश…',

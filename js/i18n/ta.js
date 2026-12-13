@@ -57,7 +57,7 @@ export default {
   'choose': 'தேர்வு',
   'select': 'திற',
   'About & credits': 'அறிமுகம் & நன்றி',
-  'On': 'ஆன்', 'Off': 'ஆஃப்', 'Man': 'ஆண்', 'Woman': 'பெண்', 'Auto': 'தானியங்கி', 'Low': 'குறைவு', 'High': 'உயர்',
+  'On': 'ஆன்', 'Off': 'ஆஃப்', 'Man': 'ஆண்', 'Woman': 'பெண்', 'Sage': 'முனிவர்', 'Auto': 'தானியங்கி', 'Low': 'குறைவு', 'High': 'உயர்',
 
   // ---- the day's devata (panchanga) ----
   '{fest}, day {n}': '{fest}, நாள் {n}',
@@ -171,7 +171,7 @@ export default {
   'Read each place aloud as you reach it': 'ஒவ்வொரு இடத்தை அடையும்போதும் அதை உரக்கப் படிக்கும்',
   'Narrate': 'விவரி',
   'Sounds of the world': 'உலகின் ஒலிகள்',
-  'Walk as a man or a woman': 'ஆணாகவோ பெண்ணாகவோ நடங்கள்',
+  'Walk as the sage, a man or a woman': 'முனிவராகவோ, ஆணாகவோ, பெண்ணாகவோ நடங்கள்',
   'About this place': 'இந்த இடத்தைப் பற்றி',
   'Drag to look around · scroll or pinch to zoom': 'சுற்றிப் பார்க்க இழுங்கள் · பெரிதாக்க உருட்டுங்கள் அல்லது கிள்ளுங்கள்',
   'Entering {name}…': '{name} உள்ளே நுழைகிறது…',

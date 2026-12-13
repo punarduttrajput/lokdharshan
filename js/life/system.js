@@ -53,7 +53,10 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     };
     addEventListener('keydown', onKey);
     const pad = document.createElement('div'); pad.className = 'life-pad';
-    pad.innerHTML = '<button type="button" class="lp-dodge" aria-label="Dodge (Q)">Dodge <kbd>Q</kbd></button><button type="button" class="lp-strike" aria-label="Strike (F)">Strike <kbd>F</kbd></button>';
+    // a shield to dodge with and a sword to strike with (the names are in the labels, which are translated)
+    const SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4 5.5v5.8c0 5 3.4 9.2 8 10.7 4.6-1.5 8-5.7 8-10.7V5.5z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.5v12M8 10.5h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    const SWORD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14l-1-1 9.5-10.5z" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.5 13.5l4 4M8.5 15.5 4.5 19.5M3.5 18.5l2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    pad.innerHTML = `<button type="button" class="lp-dodge lp-icon" aria-label="Dodge (Q)" title="Dodge (Q)">${SHIELD}<kbd>Q</kbd></button><button type="button" class="lp-strike lp-icon" aria-label="Strike (F)" title="Strike (F)">${SWORD}<kbd>F</kbd></button>`;
     pad.querySelector('.lp-strike').addEventListener('pointerdown', (e) => { e.preventDefault(); strike(); });
     pad.querySelector('.lp-dodge').addEventListener('pointerdown', (e) => { e.preventDefault(); dodge(); });
     container.appendChild(pad);
