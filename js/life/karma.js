@@ -12,7 +12,7 @@ const RULES = {
   slay: (d) => d.protecting ? { punya: 8, g: { r: 1 }, note: `You protected ${d.whom || 'others'} from a ${d.what}` } : { punya: 2, g: { r: 1 }, note: `You overcame a ${d.what} that attacked you` },
   // darshan at a shrine, and the places of the land met with attention
   // in the hour before dawn, Brahma muhurta, worship bears more fruit
-  darshan: (d) => ({ punya: d.dawn ? 7 : 4, g: { s: d.dawn ? 2 : 1 }, tags: ['bhakti'], note: `You had darshan of ${d.name}${d.dawn ? ' at Brahma muhurta' : ''}` }),
+  darshan: (d) => ({ punya: d.dawn ? 7 : 4, g: { s: d.dawn ? 2 : 1 }, tags: ['bhakti'], note: d.dawn ? `You had darshan of ${d.name} at Brahma muhurta` : `You had darshan of ${d.name}` }),
   place: (d) => ({ punya: 1, note: `You came to ${d.name}` }),
   // the inner enemies, as on the walks
   overcome: (d) => ({ punya: 5, g: { s: 1 }, note: `You overcame ${d.name} by ${d.virtue}` }),
@@ -122,5 +122,6 @@ export function samskaraOf(L, end) {
   if (end === 'grace') return { lean: 's', g: { s: 2 }, ripu: null, why: 'Grace leaves a turn toward the Lord' };
   const lean = ['s', 'r', 't'].reduce((m, k) => (L.g[k] > L.g[m] ? k : m), 's');
   const ripu = Object.entries(L.yields).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-  return { lean, g: { [lean]: 1 }, ripu, why: `${{ s: 'Sattva', r: 'Rajas', t: 'Tamas' }[lean]} from the life before${ripu ? `, and a pull toward ${ripu[0].toUpperCase() + ripu.slice(1)}` : ''}` };
+  const G = { s: 'Sattva', r: 'Rajas', t: 'Tamas' }[lean], R = ripu && ripu[0].toUpperCase() + ripu.slice(1);
+  return { lean, g: { [lean]: 1 }, ripu, why: R ? `${G} from the life before, and a pull toward ${R}` : `${G} from the life before` };
 }

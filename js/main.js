@@ -20,7 +20,7 @@ import { soundOn } from './scene/sound.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
 import { janmaView, mountJanma } from './game/janma.js';
 import { lifeView, mountLife, closeLife } from './life/live.js';
-import { t, applyLang, lang, speechLang, voiceFor } from './i18n/index.js';
+import { t, applyLang, watchText, lang, speechLang, voiceFor } from './i18n/index.js';
 import { titleCard } from './views/titleCard.js';
 import * as cloud from './life/cloud.js';
 
@@ -361,6 +361,7 @@ results.addEventListener('click', (e) => { if (e.target.closest('a')) dlg.close(
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
 applyLang();
+watchText();
 render();
 
 // offline and faster repeat visits (see sw.js); left off on a local preview so edits always show at once

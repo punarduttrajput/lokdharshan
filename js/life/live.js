@@ -138,7 +138,8 @@ export function howDied(c) {
   if (c.kind === 'age') return 'in old age';
   if (c.kind === 'snakebite') return 'of a naga’s bite';
   if (c.kind === 'starvation') return 'of hunger';
-  return `${c.protecting ? 'defending others from' : 'at the hands of'} a ${String(c.by || 'monster').toLowerCase()}`;
+  const by = String(c.by || 'monster').toLowerCase();
+  return c.protecting ? `defending others from a ${by}` : `at the hands of a ${by}`;
 }
 const LAST_WORDS = {
   age: 'Your years are complete.',
@@ -177,9 +178,9 @@ function landing(stage) {
     : `<p class="kicker">Lokdharshan</p><div class="sa">जन्म</div><h1>You are a soul, about to be born</h1>
       <p class="jm-text">You will be born into Bhurloka, the world of action, the only world where karma is made. Live as you choose. Every act is written in Chitragupta’s book. When this life ends, by a rakshasa’s blow, a naga’s bite, hunger or old age, Yama will read it, and you will go where your deeds lead: up to Svarga, down to a naraka, or back to the earth. Two ways lead out of the cycle for good.</p>`;
   // Phase F: the ways out the soul has found are remembered, across new cycles
-  const freedNote = (S.freed || []).length ? `<p class="jm-samskara">Set free ${S.freed.length === 1 ? 'once' : `${S.freed.length} times`}: ${S.freed.map((f) => `${ENDINGS[f.end]?.title} after ${f.lives} ${f.lives === 1 ? 'life' : 'lives'}`).join('; ')}.</p>` : '';
+  const freedNote = (S.freed || []).length ? `<p class="jm-samskara"><span>${S.freed.length === 1 ? 'Set free once' : `Set free ${S.freed.length} times`}</span>: ${S.freed.map((f) => `<span>${f.lives === 1 ? `${ENDINGS[f.end]?.title} after one life` : `${ENDINGS[f.end]?.title} after ${f.lives} lives`}</span>`).join('; ')}.</p>` : '';
   const ended = last && FINAL(last.end);
-  show(stage, `<div class="jm-card">${intro}${freedNote}<div class="row"><button class="btn gold" data-lborn>${ended ? 'Begin a new cycle' : last ? 'Be born again' : 'Be born'}</button>${ended ? `<a class="btn" href="#/life/beyond">Walk in ${esc(E.title)} again</a>` : ''}${S.lives ? `<span class="muted">${S.lives} ${S.lives === 1 ? 'life' : 'lives'} lived</span>` : ''}</div></div>`, sky(ended ? E.sky : 'bhur'));
+  show(stage, `<div class="jm-card">${intro}${freedNote}<div class="row"><button class="btn gold" data-lborn>${ended ? 'Begin a new cycle' : last ? 'Be born again' : 'Be born'}</button>${ended ? `<a class="btn" href="#/life/beyond">Walk in ${esc(E.title)} again</a>` : ''}${S.lives ? `<span class="muted">${S.lives === 1 ? 'One life lived' : `${S.lives} lives lived`}</span>` : ''}</div></div>`, sky(ended ? E.sky : 'bhur'));
   stage.querySelector('[data-lborn]').addEventListener('click', () => {
     // after moksha the play begins again as a new soul: no samskara, no practice, life 1 (the record of freedom stays)
     if (ended) soul.newCycle();
@@ -232,7 +233,8 @@ function live(q) {
     const tw = $('lifeTejasWrap'); tw.hidden = !(L.tapas > 0); tw.classList.toggle('proud', (L.pride || 0) >= 3);
     $('lifeTejas').style.width = `${((L.tejas || 0) / TEJAS_MAX) * 100}%`;
     const nx = SIDDHIS.find((s) => (L.tapas || 0) < s.need);
-    tw.title = `Tejas ${Math.round(L.tejas || 0)} · tapas ${Math.floor(L.tapas || 0)}${nx ? ` (${nx.name} at ${nx.need})` : ''}${L.pride ? ` · pride ${L.pride}` : ''}`;
+    // (each part on its own, so a translation can find it)
+    tw.title = [`Tejas ${Math.round(L.tejas || 0)}`, `tapas ${Math.floor(L.tapas || 0)}`, nx && `${nx.name} at ${nx.need}`, L.pride && `pride ${L.pride}`].filter(Boolean).join(' · ');
   }
   const saveSoon = (() => { let k = 0; return () => { if (++k % 25 === 0) soul.save(); }; })();
 
@@ -480,7 +482,7 @@ function live(q) {
     if (s.id === 'vishnu' && L.vrata) L.vrata.vishnu = true;
     if (s.kind === 'devata') {
       clearTimeout(darshanT);
-      darshanT = setTimeout(() => { if (at !== i || seen(L, 'd:' + s.id)) return; L.seen['d:' + s.id] = 1; const dawn = sys?.hours.part?.id === 'dawn'; const e = soul.record('darshan', { name: s.title, dawn }); hud(); toast(`Darshan of ${s.title}`, `+${e.punya} punya${dawn ? ' · in Brahma muhurta' : ''}`); }, 3500);
+      darshanT = setTimeout(() => { if (at !== i || seen(L, 'd:' + s.id)) return; L.seen['d:' + s.id] = 1; const dawn = sys?.hours.part?.id === 'dawn'; const e = soul.record('darshan', { name: s.title, dawn }); hud(); toast(`Darshan of ${s.title}`, dawn ? `+${e.punya} punya · in Brahma muhurta` : `+${e.punya} punya`); }, 3500);
     } else if (!seen(L, 'p:' + s.id)) { L.seen['p:' + s.id] = 1; soul.record('place', { name: s.title }); }
     // the other worlds (Phase E): the siddha in the clouds, Bali's court, the city of the nagas
     if (!home) {
@@ -553,7 +555,7 @@ function live(q) {
             if (s.id === 'anima' && !forShow && sys.monsters.active().length && !L.missions.anima) { L.missions.anima = 'done'; toast('The monster loses sight of you', 'Mission complete: Unseen'); }
             hud();
           },
-          onShow: (s) => { soul.record('siddhi_show', { name: s.name }); toast(`${s.name}, for show`, `+2 papa · pride grows${L.pride >= 3 ? ': your tapas weakens' : ''}`); hud(); },
+          onShow: (s) => { soul.record('siddhi_show', { name: s.name }); toast(`${s.name}, for show`, L.pride >= 3 ? '+2 papa · pride grows: your tapas weakens' : '+2 papa · pride grows'); hud(); },
           onBroken: () => toast('Your tapas is broken', 'A monster comes: deal with it, then sit again'),
           onBlast: (n) => { if (n >= 2 && !L.missions.mahima) { L.missions.mahima = 'done'; toast(`Mahima throws back ${n} monsters`, 'Mission complete: Scatter the host'); } },
           onWater: () => { L.missions.water = 'done'; soul.save(); toast('You walk upon the waters', 'Mission complete: Light as air'); },
@@ -568,7 +570,7 @@ function live(q) {
         },
         // the astras (Phase D)
         astra: {
-          onUse: (a, n) => { toast(`The ${a.name} astra`, n ? `It reaches ${n} monster${n > 1 ? 's' : ''}` : 'It finds no monster in its path'); hud(); },
+          onUse: (a, n) => { toast(`The ${a.name} astra`, n > 1 ? `It reaches ${n} monsters` : n ? 'It reaches one monster' : 'It finds no monster in its path'); hud(); },
           onNone: (a) => toast('An astra is not loosed on nothing', `${a.name} comes only when a monster is near`),
           onVaruna: () => hud(),
         },

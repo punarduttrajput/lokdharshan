@@ -86,6 +86,22 @@ Vitala, Talatala and Mahatala as places of their own (the cave passes them by); 
 The judge counts `arpana`, `renounce` and `vision` once each, and knows only the three vision names; both functions
 were redeployed (version 4). **Not yet:** Hindi and Tamil; walking the visions' worlds themselves.
 
+**Hindi and Tamil inside a life are done, as drafts** (`js/i18n/life.hi.js`, `life.ta.js`). This is the part that
+Phases D, E and F left out. About a thousand strings are covered in each language:
+- missions, life events and their choices, toasts, the HUD, the siddhis and astras, the court and the endings;
+- the names of devatas, worlds, inner enemies and narakas, and the titles of the places a life walks.
+
+The life's code stays in English, and the server's copy of the rules is untouched. The page is translated as it
+is drawn (`watchText` and `tx` in `js/i18n/index.js`):
+- Each text node is looked up by its English text.
+- Text made at run time ("You protected the village from a rakshasa") is found through a pattern with holes
+  (`You protected {0} from a {1}`), and the names in the holes are translated too.
+
+`tools/i18n-keys.mjs` lists the strings from the code, and `tests/i18n.test.mjs` checks that each has an entry in
+both languages that keeps its holes. A new string in a life's code fails that test until it has its two entries.
+Both files were written without a native speaker and **need review** before they are final. **Not yet:** the
+places' long descriptions (the explorer's content, English everywhere for now) and the site's top bar.
+
 ## 1. The idea in one paragraph
 
 You are a soul. Every play begins with a **janma**, a birth, on the landing page. You are born into **Bhurloka**,
