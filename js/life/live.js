@@ -302,8 +302,9 @@ function live(q) {
     lastEvent = L.played;
   }
   const setFrozen = (on) => { if (open?.Y && !open.Y.dead) open.Y.frozen = on; };
+  let loading = false; // (the world's veil is still up)
   // the world waits while a choice is open or a card is being read (the missions, a place's story)
-  const sync = () => setFrozen(!ev.hidden || card.classList.contains('show'));
+  const sync = () => setFrozen(loading || !ev.hidden || card.classList.contains('show'));
   const cardWatch = new MutationObserver(sync); cardWatch.observe(card, { attributes: true, attributeFilter: ['class'] });
   function maybeEvent(s) {
     if (L.played - lastEvent < 40) return;
@@ -553,13 +554,17 @@ function live(q) {
   }
 
   // ---- the world, with the life running in it ----
-  import('../scene/lokaWorld.js').then(({ mountLokaWorld }) => {
+  // the rakshasa's figure is asked for at once, so the veil waits for it too
+  if (home) import('./rakshasaFigure.js').then(({ loadRakshasa }) => loadRakshasa()).catch(() => {});
+  Promise.all([import('../scene/lokaWorld.js'), import('../scene/loadProgress.js')]).then(([{ mountLokaWorld }, { veil }]) => {
     if (!stage.isConnected) return;
+    // until the veil lifts the life waits (its clock, and anything that would hunt the yatri)
+    loading = true; const lifeVeil = veil($('worldLoading'), { onLift: () => { loading = false; sync(); } });
     w = mountLokaWorld(stage, W, {
       startAt: 0,
       nextPlace: () => { if (home && (L.hunger || 0) > 70) return W.stations.findIndex((s) => s.id === 'dwellers'); // hungry: home to eat
         const m = MISSIONS.find((x) => !x.done(L) && x.station && (x.realm || 'bhur') === realm && shownMission(x, L)) || (!home && { station: 'arrive' }); return m ? W.stations.findIndex((s) => s.id === m.station) : -1; },
-      onStation, onReady: () => $('worldLoading')?.classList.add('done'),
+      onStation, onReady: () => lifeVeil.ready(),
       onLeave: () => { at = -1; strip.classList.remove('show'); card.classList.remove('show'); clearTimeout(darshanT); },
       onOvercome: (r) => { const R = ripuById(r); soul.record('overcome', { name: R.name, virtue: R.virtue }); toast(`${R.name} overcome by ${R.virtue}`, '+5 punya'); hud(); },
       onEncounter: (r) => { document.body.classList.toggle('ripu-on', !!r); if (r) yields = 0; },
@@ -686,13 +691,14 @@ function beyond() {
   const E = ENDINGS[last.end], id = E.world, W = worldFor(id), strip = document.getElementById('worldStrip'), card = document.getElementById('worldCard');
   document.body.classList.add('life-on');
   let at = -1;
-  import('../scene/lokaWorld.js').then(({ mountLokaWorld }) => {
+  Promise.all([import('../scene/lokaWorld.js'), import('../scene/loadProgress.js')]).then(([{ mountLokaWorld }, { veil }]) => {
     if (!stage.isConnected || !open) return;
+    const beyondVeil = veil(document.getElementById('worldLoading'));
     const w = mountLokaWorld(stage, W, {
       startAt: 0, nextPlace: () => -1,
       onStation: (i) => { at = i; strip.innerHTML = stationStrip(id, i).replace('data-wread', 'data-lread').replace('data-wclose', 'data-lclose'); strip.classList.add('show'); },
       onLeave: () => { at = -1; strip.classList.remove('show'); card.classList.remove('show'); },
-      onReady: () => document.getElementById('worldLoading')?.classList.add('done'),
+      onReady: () => beyondVeil.ready(),
     });
     open.world = w; document.body.classList.add('free-walk');
   });

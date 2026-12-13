@@ -589,6 +589,12 @@ body.in-world .topbar { display: none; }
 .world-hint { position: absolute; right: 24px; top: 22px; margin: 0; font-size: 12px; color: var(--muted); background: rgba(7, 11, 26, .6); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; }
 .world-loading { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; justify-items: center; color: var(--gold-hi); font-family: var(--display); font-size: 26px; background: #05030a; transition: opacity .8s; pointer-events: none; }
 .world-loading.done { opacity: 0; }
+/* how much has come, inside the turning ring (js/scene/loadProgress.js) */
+.world-loading:has(.load-pct) .spin { width: 64px; height: 64px; border-width: 3px; }
+.world-loading .load-pct { order: -1; width: 64px; height: 64px; margin-top: -78px; display: grid; place-items: center; font: 600 15px/1 var(--sans, system-ui), system-ui; color: var(--gold-hi); font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
+.world-loading .spin { order: -2; }
+/* Narada waits for the world to appear before he speaks */
+body:has(.world-loading:not(.done)) .coach { visibility: hidden; }
 .world-loading .spin { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(242, 181, 68, .2); border-top-color: var(--gold); animation: wspin 1s linear infinite; }
 @keyframes wspin { to { transform: rotate(360deg); } }
 .world-label { font: 600 13px var(--sans); color: var(--ink); padding: 4px 11px; border-radius: 999px; background: rgba(7, 6, 14, .72); border: 1px solid var(--line2); white-space: nowrap; cursor: pointer; pointer-events: auto; transition: background .2s, color .2s, opacity .3s; }

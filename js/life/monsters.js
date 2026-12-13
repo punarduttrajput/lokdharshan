@@ -5,21 +5,23 @@
 // marks where it will strike), lunges, and is open for a moment after. The yatri strikes (F) and dodges (Q).
 import * as THREE from 'three';
 import { sample, VERT, SMOKE_FRAG, EMBER_FRAG } from '../scene/ripu.js';
+import { loadRakshasa, makeRakshasa } from './rakshasaFigure.js';
 
 const C = (h) => new THREE.Color(h), GOLD = C('#ffd77a');
 export const KINDS = {
-  rakshasa: { name: 'Rakshasa', sa: 'राक्षस', color: '#ff3b2a', hp: 3, dmg: 15, speed: 7, lunge: 26, aggro: 30, scale: 1.35, wind: 0.8 },
+  // (a rakshasa, and Baka, walk as the sculpted figure once it has loaded: rakshasaFigure.js; figure: its tint)
+  rakshasa: { name: 'Rakshasa', sa: 'राक्षस', color: '#ff3b2a', hp: 3, dmg: 15, speed: 7, lunge: 26, aggro: 30, scale: 1.35, wind: 0.8, figure: true },
   bhuta: { name: 'Bhuta', sa: 'भूत', color: '#7fd0ff', hp: 2, dmg: 9, speed: 9, lunge: 30, aggro: 24, scale: 1.05, wind: 0.6 },
   // Phase D: the vetala that wakes on the darkest nights (slow, and its blow is heavy), and the yaksha who keeps the
   // lake: no monster at all, he never hunts and cannot be struck
   vetala: { name: 'Vetala', sa: 'वेताल', color: '#b8ff9a', hp: 4, dmg: 20, speed: 5.5, lunge: 22, aggro: 26, scale: 1.2, wind: 1.0 },
   // Baka, who waits in his grove for Ekachakra's cart: he is Bhima's to end, not the yatri's (Mahabharata, Adi Parva)
-  baka: { name: 'Baka', sa: 'बक', color: '#c2281a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 2.6, wind: 1, friend: true },
+  baka: { name: 'Baka', sa: 'बक', color: '#c2281a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 2.6, wind: 1, friend: true, figure: '#d9a08a' },
   yaksha: { name: 'Yaksha', sa: 'यक्ष', color: '#ffe08a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 1.5, wind: 1, friend: true },
 };
 
 export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y, ground, walkable, sfx, onHit, onSlay, onHunt, spare }) {
-  const px = { value: 1 }, geos = {}, list = [];
+  const px = { value: 1 }, geos = {}, list = []; let gone = false; // (gone: this world has been left)
   const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
     g.strokeStyle = 'rgba(255,80,40,.9)'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 56, 0, 6.283); g.stroke(); return own(new THREE.CanvasTexture(c)); })();
 
@@ -38,7 +40,14 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
     const ring = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), own(new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, opacity: 0 })));
     ring.rotation.x = -Math.PI / 2; scene.add(ring);
     scene.add(group);
-    return { group, U, eyes, aura, ring };
+    const f = { group, U, eyes, aura, ring, smoke, ember, model: null };
+    // the figure, when it has come: the smoke and the glowing eyes give way to it (the smoke returns as it dissolves)
+    if (K.figure) loadRakshasa().then((S) => {
+      if (gone) return;
+      f.model = makeRakshasa(S, typeof K.figure === 'string' ? K.figure : null); group.add(f.model.object);
+      smoke.visible = ember.visible = false; eyes.forEach((e) => { e.visible = false; });
+    }).catch((err) => console.warn('The rakshasa figure did not load; the smoke figure stays.', err));
+    return f;
   }
 
   // ---- adding one: at its home, waiting ----
@@ -88,9 +97,9 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
         // calmed by vashitva: no blow, no dissolving; its rage gone, it turns and walks away and fades from sight
         const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, l = Math.hypot(dx, dz) || 1; glide(m, m.pos.x + (dx / l) * 5, m.pos.z + (dz / l) * 5, 3, dt);
         f.U.uAlpha.value = Math.max(0, 1 - Math.max(0, m.t - 2.5) / 2.5); f.eyes.forEach((e) => { e.material.opacity = Math.max(0, 1 - m.t); }); f.aura.material.color.lerp(C('#f4f0ff'), 0.05); f.ring.material.opacity = 0;
-        if (m.t > 5) { m.state = 'gone'; f.group.visible = false; }
+        if (m.t > 5) { m.state = 'gone'; f.group.visible = false; continue; } // (and is not shown again below)
       } else if (m.state === 'dying') { f.U.uDiss.value = Math.min(1, m.t / 2.2); f.eyes.forEach((e) => { e.material.opacity = Math.max(0, 1 - m.t * 2); }); f.aura.material.color.lerp(GOLD, 0.1); f.ring.material.opacity = 0;
-        if (m.t > 2.3) { m.state = 'gone'; f.group.visible = false; } }
+        if (m.t > 2.3) { m.state = 'gone'; f.group.visible = false; continue; } }
       else if (Y.dead) { m.state = 'idle'; }
       else if (m.state === 'idle') {
         glide(m, m.home.x + Math.sin(t * 0.3 + m.home.x) * 3, m.home.z + Math.cos(t * 0.27 + m.home.z) * 3, 2, dt);
@@ -117,8 +126,16 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
         }
       } else if (m.state === 'open') { if (m.t > (m.stun || 1.3)) { m.state = 'hunt'; m.t = 0; m.stun = 0; } }
       else if (m.state === 'home') { glide(m, m.home.x, m.home.z, K.speed, dt); if (flat(m.pos, m.home) < 2) m.state = 'idle'; }
-      // hover, turn to the yatri, and keep out of their body
-      f.group.position.set(m.pos.x, ground(m.pos.x, m.pos.z) + 0.25 + Math.sin(t * 1.4 + m.home.x) * 0.15, m.pos.z);
+      // hover, turn to the yatri, and keep out of their body (the figure walks on the ground instead)
+      const gy = ground(m.pos.x, m.pos.z), speed = m.last ? flat(m.pos, m.last) / Math.max(dt, 1e-3) : 0; (m.last ??= new THREE.Vector3()).copy(m.pos);
+      f.group.position.set(m.pos.x, f.model ? gy : gy + 0.25 + Math.sin(t * 1.4 + m.home.x) * 0.15, m.pos.z);
+      if (f.model) {
+        const dur = { wind: K.wind, lunge: 0.5, open: m.stun || 1.3, dying: 2.2 }[m.state] || 1;
+        // dissolving: it sinks to its knees and fades as the sparks of the smoke figure rise from it
+        const fade = m.state === 'dying' && !m.calm ? 1 - THREE.MathUtils.smoothstep(m.t, 0.7, 2) : 1;
+        if (m.state === 'dying' && !m.calm) f.ember.visible = true;
+        f.model.pose(m.calm && m.state === 'dying' ? 'home' : m.state, Math.min(1, m.t / dur), Math.min(speed, 30), dt, t, f.U.uFlash.value, f.U.uAlpha.value * fade);
+      }
       f.group.rotation.y = Math.atan2(Y.pos.x - m.pos.x, Y.pos.z - m.pos.z);
       f.group.scale.setScalar(K.scale * (m.state === 'open' ? 0.92 : 1));
       f.group.visible = !m.hide && flat(m.pos, camera.position) < 240;
@@ -156,5 +173,5 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   // garima: a monster that strikes a yatri as heavy as a mountain is left reeling
   const stun = (m, s = 2.6) => { if (m && m.state !== 'dying' && m.state !== 'gone') { m.state = 'open'; m.t = 0; m.stun = s; } };
   let nightK = 0, hidden = false;
-  return { add, strike, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); }); } };
+  return { add, strike, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; list.forEach((m) => { scene.remove(m.f.group); scene.remove(m.f.ring); m.f.model?.dispose(); }); } };
 }

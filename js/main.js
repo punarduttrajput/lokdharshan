@@ -84,8 +84,9 @@ function mountWorld(id) {
   const showNext = (open) => { if (nextBtn) nextBtn.hidden = false; if (open) { strip.classList.remove('show'); card.innerHTML = panelX + yatra.nextCard(id); card.classList.add('show'); card.scrollTop = 0; } };
   if (yatra.isWalked(id)) showNext(false);
   const nb = document.querySelector('[data-narrate]'); if (nb) { if (!('speechSynthesis' in window)) nb.hidden = true; nb.setAttribute('aria-pressed', String(narrateOn())); nb.classList.toggle('on', narrateOn()); }
-  import('./scene/lokaWorld.js').then(({ mountLokaWorld }) => {
+  Promise.all([import('./scene/lokaWorld.js'), import('./scene/loadProgress.js')]).then(([{ mountLokaWorld }, { veil }]) => {
     if (!stage.isConnected) return;
+    const worldVeil = veil(document.getElementById('worldLoading'));
     // coming back to a world part-walked starts at the furthest place reached; the guide points to the first place not yet found
     const reached = W.stations.reduce((m, s, i) => (walked.has(s.id) ? i : m), 0);
     const allFound = () => W.stations.every((s) => walked.has(s.id));
@@ -112,7 +113,7 @@ function mountWorld(id) {
       onPit: (i) => { if (yatra.purify(2)) found(); card.innerHTML = panelX + narakaCard(i); card.classList.add('show'); card.scrollTop = 0; },
       // walking away closes the strip and the panel; the next place opens them again
       onLeave: () => { worldUI.at = -1; strip.classList.remove('show'); card.classList.remove('show'); stopNarration(); clearTimeout(darshanT); },
-      onReady: () => { document.getElementById('worldLoading')?.classList.add('done'); },
+      onReady: () => worldVeil.ready(),
       onOvercome: (r) => { yatra.overcome(id, r); found(); },
       // while an enemy is met, its panel takes the place of the strip
       onEncounter: (r) => { document.body.classList.toggle('ripu-on', !!r); if (r) yields = 0; },
