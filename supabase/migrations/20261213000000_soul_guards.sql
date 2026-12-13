@@ -36,14 +36,15 @@ alter table public.lives add constraint lives_span_n check ((span is null or spa
 
 -- ---- how often the functions may be asked: one call a moment apart from each player ----
 alter table public.souls add column knocked_at timestamptz;   -- written only by knock(), for the functions
--- true, and the time noted, when the player's last call is at least p_secs old; false: too soon
+-- true, and the time noted, when the player's last call is at least p_secs old; false: too soon. A player with no
+-- soul row yet has nothing to throttle on, and is let through (the functions answer that case themselves)
 create or replace function public.knock(p_user uuid, p_secs double precision default 1.5) returns boolean
 language sql volatile set search_path = '' as $$
   with k as (
     update public.souls set knocked_at = now()
     where user_id = p_user and (knocked_at is null or knocked_at < now() - make_interval(secs => p_secs))
     returning 1)
-  select exists (select 1 from k)
+  select exists (select 1 from k) or not exists (select 1 from public.souls where user_id = p_user)
 $$;
 revoke all on function public.knock(uuid, double precision) from public, anon, authenticated;
 grant execute on function public.knock(uuid, double precision) to service_role;
