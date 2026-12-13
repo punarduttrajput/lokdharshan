@@ -29,6 +29,8 @@ export const STAGES = [
   { id: 'grihastha', name: 'The householder', sa: 'गृहस्थ', from: 24 },
   { id: 'vanaprastha', name: 'Old age', sa: 'वानप्रस्थ', from: 50 },
 ];
+// a life is taken up at five: the years of infancy pass before the play begins (a baby cannot walk to a shrine)
+export const AGE0 = 5;
 export const stageOf = (age) => STAGES.reduce((m, s) => (age >= s.from ? s : m), STAGES[0]);
 
 // ---- birth: where the soul is born follows what it carries (karma.js birthOf; the server uses the same rules) ----
@@ -36,7 +38,7 @@ export function birth() {
   const B = birthOf({ samskara: S.samskara, boons: S.boons, practice: S.practice });
   S.life = {
     id: uuid(), n: S.lives + 1, born: new Date().toISOString(), place: B.place, line: B.line, lean: B.lean,
-    age: 0, played: 0, span: B.span, pranaMax: B.pranaMax, prana: B.prana,
+    age: AGE0, age0: AGE0, played: 0, span: B.span, pranaMax: B.pranaMax, prana: B.prana,
     g: B.g, g0: { ...B.g }, punya: 0, papa: 0, tags: {}, wrongs: [], yields: {}, ledger: [], seen: {}, missions: {}, last: null, cause: null,
     // tejas begins part full; pride begins at nothing
     tapas: B.tapas, tejas: B.tejas ?? 40, pride: 0, hunger: 0,
@@ -96,6 +98,8 @@ export function close(end, samskara) {
   }
   S.samskara = samskara; S.life = null; save();
 }
+// the life events the soul has met, over all its lives: the next life prefers the ones it has not
+export const met = (id) => { S.met = { ...(S.met || {}), [id]: ((S.met || {})[id] || 0) + 1 }; };
 export const addBoon = (id) => { if (!S.boons.includes(id)) S.boons.push(id); save(); };
 export const spend = (n) => { if (S.life) { S.life.punya = Math.max(0, S.life.punya - n); save(); } };
 export const purify = (n) => { if (S.life) { S.life.papa = Math.max(0, S.life.papa - n); save(); } };

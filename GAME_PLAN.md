@@ -102,6 +102,27 @@ both languages that keeps its holes. A new string in a life's code fails that te
 Both files were written without a native speaker and **need review** before they are final. **Not yet:** the
 places' long descriptions (the explorer's content, English everywhere for now) and the site's top bar.
 
+**Play-test fixes (2026-12-13).** A first-time player's play-through found thirteen problems. All are fixed:
+- **The first fight.** A life now begins at 5 (`AGE0`), and no monster hunts the yatri until 8 (`SAFE_AGE`, the
+  age of upanayana). The village raid waits until then too. The first hunt of a life says how a fight goes. The
+  Dodge button pulses in the moment a dodge works, and Strike glows while the monster reels. The nearest monster's
+  remaining blows show as pips. A strike pushes a monster back a step, not out of reach.
+- **The screen.** The world pauses while the missions or a place's story is open, and the place strip steps aside.
+  Toasts stack instead of covering each other. On a phone the strip and toasts sit below the HUD.
+- **Walking.** Go › is held, not lost, when an inner enemy, an event, an open card or a hunt interrupts it, and goes
+  on by itself afterwards. The guide names the place being walked to, and leads a hungry yatri home to the village.
+  A life taken up again starts where it was left.
+- **Choices.** The options of an event come in a new order each time. The soul remembers the stories it has met
+  (`S.met`), and a new life prefers the ones met least. Three childhood stories were added (Nachiketa, Aruni,
+  Upamanyu). The last thought can only be one the life practised: the Lord's name needs bhakti or darshan of
+  Vishnu, and the Self needs tapas or jnana. A young life thinks of its parents, not its children.
+- **Birth.** Each leaning has three birthplaces, and a soul that carries nothing yet may be born into any of them.
+- **The court** has "Skip to the verdict".
+- **Tapas** shows a bar toward the next siddhi while sitting. The birth card says how much tapas is carried over.
+- **Smaller fixes.** The first page is shorter. The title screen scrolls on short windows, so Language is always
+  reachable. "You came to Entering Bhurloka" now reads "You came to Bhurloka". The account button is translated.
+The functions were redeployed (version 5).
+
 ## 1. The idea in one paragraph
 
 You are a soul. Every play begins with a **janma**, a birth, on the landing page. You are born into **Bhurloka**,

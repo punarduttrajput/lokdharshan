@@ -60,6 +60,8 @@ The project `ngjdmsynsgthmlfbjgtx` was set up on 2026-12-10 through the Supabase
   Phase E (2026-12-12, the `calm` deed, the siddha, the bali and bhogavati situations): version 3 of both.
   Phase F (2026-12-13, the `arpana`, `renounce` and `vision` deeds and the verdict's ways out; the janma copy is
   unchanged): version 4 of both.
+  The play-test fixes (2026-12-13: three new childhood situations, `nachiketa`, `aruni` and `upamanyu`, and more
+  birthplaces in `birthOf`, with a soul that carries nothing born in any of the three leanings): version 5 of both.
 
 ## Things to know
 

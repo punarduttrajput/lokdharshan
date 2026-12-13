@@ -30,6 +30,27 @@ export const SITUATIONS = [
       { text: 'Vow to win a throne greater than your father’s', g: { r: 2 }, ripu: 'matsarya', note: 'You set out to outdo your brother' },
       { text: 'Strike your brother when no one is looking', g: { t: 2 }, ripu: 'krodha', wrong: N.harm, note: 'You struck your brother in secret' },
     ] },
+  { stage: 'child', id: 'nachiketa', source: 'Katha Upanishad 1.1', story: 'Nachiketa and the gift of death',
+    text: 'At a great sacrifice your father gives away only old, dry cows. You ask him again and again whom he will give you to, until in anger he says: “To Death I give you.”',
+    options: [
+      { text: 'Go to Yama’s door, and wait there three days without food', g: { s: 2 }, tags: ['jnana'], note: 'You waited at Death’s door, as Nachiketa did' },
+      { text: 'Beg your father to take back his words', g: { r: 1 }, note: 'You begged your father to unsay it' },
+      { text: 'Tell the guests how mean his gifts are', g: { r: 1, t: 1 }, ripu: 'krodha', note: 'You shamed your father before his guests' },
+    ] },
+  { stage: 'child', id: 'aruni', source: 'Mahabharata, Adi Parva 3', story: 'Aruni at the breach',
+    text: 'Your teacher sends you to stop a breach in the bank of his field. The water keeps tearing your mud away, and night is coming.',
+    options: [
+      { text: 'Lie down in the breach and hold back the water with your body', g: { s: 2 }, tags: ['seva'], note: 'You lay in the breach all night, as Aruni did' },
+      { text: 'Run back and fetch the other students to help', g: { r: 1 }, note: 'You ran for help, and the field flooded while you were gone' },
+      { text: 'Go home, and say the rain was too strong', g: { t: 2 }, wrong: N.lie, note: 'You blamed the rain' },
+    ] },
+  { stage: 'child', id: 'upamanyu', source: 'Mahabharata, Adi Parva 3', story: 'Upamanyu among the cows',
+    text: 'Your teacher sends you to herd his cows, and forbids you to beg food or drink their milk. The days go by and you grow thin.',
+    options: [
+      { text: 'Keep herding, and bear the hunger', g: { s: 2 }, note: 'You bore the hunger, as Upamanyu did' },
+      { text: 'Drink the froth the calves leave behind', g: { r: 1, t: 1 }, ripu: 'lobha', note: 'You found a way around your teacher’s word' },
+      { text: 'Milk a cow in secret', g: { t: 2 }, ripu: 'lobha', wrong: N.steal, note: 'You stole milk from your teacher’s cows' },
+    ] },
 
   // ---- youth ----
   { stage: 'youth', id: 'truth', source: 'Markandeya Purana 7–8', story: 'Harishchandra’s truth',
@@ -194,8 +215,8 @@ export const LAST = {
   options: [
     { id: 'name', text: 'The Lord’s name: Narayana', note: 'You died with the Lord’s name on your lips' },
     { id: 'self', text: 'The Self beyond the body: Om', note: 'You died remembering the Self' },
-    { id: 'family', text: 'Your children, and who will care for them', note: 'You died thinking of your family', ripu: 'moha' },
-    { id: 'wealth', text: 'Your wealth, and who will take it', note: 'You died thinking of your wealth', ripu: 'lobha' },
+    { id: 'family', text: 'Your children, and who will care for them', young: 'Your mother and father, and who will care for them', note: 'You died thinking of your family', ripu: 'moha' },
+    { id: 'wealth', text: 'Your wealth, and who will take it', young: 'What you owned, and who will have it', note: 'You died thinking of your wealth', ripu: 'lobha' },
   ],
 };
 

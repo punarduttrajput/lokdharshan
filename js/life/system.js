@@ -11,14 +11,19 @@ import { createSites } from './sites.js';
 import { createAstras } from './astra.js';
 
 // realm: the world the life is in for now (Phase E): Bhurloka, or Bhuvarloka above, or a bila-svarga below
-export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, siddhi, astra, sites: siteHooks, fast = 1, realm = 'bhur' }) {
+// a child is let be: until the age of the sacred thread (upanayana, at eight) no monster hunts the yatri
+export const SAFE_AGE = 8;
+
+export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, siddhi, astra, sites: siteHooks, fast = 1, realm = 'bhur' }) {
   return (api) => {
     const { Y, container, stations, trail, ground, walkable } = api;
     // only Bhurloka has its creatures and its story places; rakshasas and pishachas haunt the middle air too
     // (SB 5.24.5); the bila-svargas below are lit by jewels, with no day or night and no monsters (SB 5.24.11)
     const earth = realm === 'bhur', below = api.real?.kind === 'cavern', haunted = !below;
     // a blow: garima takes it (and the monster reels), or it lands
-    const M = createMonsters({ ...api, onHit: (m, dmg) => { if (Sd.state.takes(m)) siddhi?.onAbsorb?.(m); else hurt(m, dmg); }, onSlay: (m) => onSlay?.(m) });
+    const M = createMonsters({ ...api, onHit: (m, dmg) => { if (Sd.state.takes(m)) siddhi?.onAbsorb?.(m); else hurt(m, dmg); }, onSlay: (m) => onSlay?.(m), onHunt: (m) => onHunt?.(m), spare: () => L.age < SAFE_AGE });
+    // a walk set going by a click pauses while something hunts the yatri, and goes on once it is over (lokaWorld.js)
+    Y.busy = () => M.active().length > 0;
 
     // ---- where the monsters wait: beside the path between places, clear of every place's ground ----
     const clearOf = (x, z, r) => stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.r || 3) + r) && Math.hypot(x - Y.pos.x, z - Y.pos.z) > 45;
@@ -101,6 +106,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
 
     let calmT = 0, hudT = 0;
     return {
+      // the nearest monster on the hunt (for the HUD): its name, and how many blows it can still take
+      foe() { let b = null, bd = 1e9; for (const m of M.active()) { if (m.state === 'dying' || m.state === 'gone') continue; const d = Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z); if (d < bd) { bd = d; b = m; } } return b && { name: b.K.name, hp: Math.max(0, b.hp), max: b.K.hp }; },
       monsters: M, hours: DN, animals: A, siddhis: Sd, sites: St, astras: As, nearShrine, realm,
       // a naga's bite from a story (Bhogavati's jewel), as from a naga met on the way
       bite() { bite(null); },
@@ -115,11 +122,14 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHour, onSight,
         slash.material.opacity = swing * 3.2; slash.position.set(Y.pos.x + Math.sin(Y.heading) * 2.6, Y.pos.y + 2, Y.pos.z + Math.cos(Y.heading) * 2.6);
         if (Y.frozen && !Y.dead) return; // a life event is open: the world waits
         M.update(dt, t, dodgeT > 0 || Sd.state.dodging);
+        // the rhythm of a fight, on the buttons: dodge as the red ring closes in, strike while a monster reels within reach
+        pad.classList.toggle('warn', M.list.some((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - 0.45)); // (the last moment, when a dodge works)
+        pad.classList.toggle('open', M.list.some((m) => m.state === 'open' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 5.2));
         if (!Y.dead) { Sd.update(dt, t, nearShrine()); As.update(dt); }
         St.update(dt, t);
         if (Y.dead) return;
         // the years pass while the life is lived; prana returns slowly when nothing is hunting
-        L.played += dt; L.age = (L.played / 60) * YEARS_PER_MINUTE * fast;
+        L.played += dt; L.age = (L.age0 || 0) + (L.played / 60) * YEARS_PER_MINUTE * fast;
         const part = DN.update(L.played, t); M.setNight(DN.night());
         if (part) { if (part.id === 'night') nightfall(); else if (part.id === 'dawn') daybreak(); onHour?.(part); }
         const years = (dt / 60) * YEARS_PER_MINUTE * fast;

@@ -451,7 +451,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const knob = joy.firstChild; let id = null;
       const move = (e) => { const r = joy.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = Math.min(1, Math.hypot(dx, dy) / 46), a = Math.atan2(dy, dx);
         Y.joy.x = Math.cos(a) * m; Y.joy.y = -Math.sin(a) * m; knob.style.transform = `translate(${Math.cos(a) * m * 46}px, ${Math.sin(a) * m * 46}px)`; };
-      joy.addEventListener('pointerdown', (e) => { id = e.pointerId; try { joy.setPointerCapture(id); } catch { /* not every pointer can be captured */ } Y.auto = null; move(e); });
+      joy.addEventListener('pointerdown', (e) => { id = e.pointerId; try { joy.setPointerCapture(id); } catch { /* not every pointer can be captured */ } Y.auto = Y.held = null; move(e); });
       joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
       const end = () => { id = null; Y.joy.x = Y.joy.y = 0; knob.style.transform = ''; };
       joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
@@ -463,7 +463,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const ripus = Y && RIPU_WORLDS[world.id] ? createRipus({
     scene, own, time, renderer, camera, glowTex, Y, lamp: Y.lamp, container, onOvercome, onYield,
     // an enemy met stops a walk set going by a click: the visitor faces it themselves, never passes it on autopilot
-    onEncounter: (r) => { if (r) Y.auto = null; onEncounter?.(r); }, sfx: (n, v, o) => sound?.play(n, v, o),
+    onEncounter: (r) => { if (r) hold(); onEncounter?.(r); }, sfx: (n, v, o) => sound?.play(n, v, o),
     ids: RIPU_WORLDS[world.id], places: ripuPlaces(RIPU_WORLDS[world.id].length, Y.trail, Y.spots, Y.pos),
     ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
   }) : null;
@@ -513,7 +513,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const onWalkKey = (e) => {
     if (!Y || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
     const k = WALK[e.key.toLowerCase()]; if (!k) return;
-    if (e.type === 'keydown') { Y.keys.add(k); if (k !== 'run') Y.auto = null; if (e.key.startsWith('Arrow')) e.preventDefault(); } else Y.keys.delete(k);
+    if (e.type === 'keydown') { Y.keys.add(k); if (k !== 'run') Y.auto = Y.held = null; if (e.key.startsWith('Arrow')) e.preventDefault(); } else Y.keys.delete(k);
   };
   if (Y) { addEventListener('keydown', onWalkKey); addEventListener('keyup', onWalkKey); addEventListener('blur', () => Y.keys.clear()); }
 
@@ -526,8 +526,14 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     onStation?.(i);
   }
   const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3(), nxt = new THREE.Vector3();
+  // a walk set going by a click is held, not lost, while something else has the yatri's attention (an inner enemy, a
+  // choice to make, a card being read, a monster on the hunt), and goes on by itself once that is over
+  function hold() { if (Y.auto) Y.held = Y.auto; Y.auto = null; }
+  let wasBusy = false;
   function walk(dt, t) {
-    if (Y.frozen) { Y.keys.clear(); Y.auto = null; Y.joy.x = Y.joy.y = 0; } // a life ending, or a choice being made
+    if (Y.frozen) { Y.keys.clear(); hold(); Y.joy.x = Y.joy.y = 0; } // a life ending, or a choice being made
+    const busy = !!Y.busy?.(); if (busy && !wasBusy) hold(); wasBusy = busy; // (a click on Go while hunted still walks: to flee)
+    if (Y.held && !Y.auto && !Y.frozen && !Y.dead && !busy && !ripus?.active) { Y.auto = Y.held; Y.held = null; }
     const k = Y.keys, ix = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0) + Y.joy.x, iy = (k.has('f') ? 1 : 0) - (k.has('b') ? 1 : 0) + Y.joy.y;
     // the input is relative to the camera: "forward" is the way the camera looks
     camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.set(-fwd.z, 0, fwd.x);
@@ -637,7 +643,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // the diyas flicker every frame; the way itself is worked out four times a second
     diyas.forEach((d, k) => { if (d.visible) d.material.opacity = 0.8 + 0.2 * Math.sin(t * 5 + k * 1.3); });
     if (t - guideT < 0.25) return; guideT = t;
-    const want = nextPlace(), show = want >= 0 && want !== current && !ripus?.active;
+    const aim = (Y.auto || Y.held)?.i, want = aim != null && aim >= 0 ? aim : nextPlace(), show = want >= 0 && want !== current && !ripus?.active;
     guideI = show ? want : -1;
     guideEl.classList.toggle('show', show);
     if (!show) { diyas.forEach((d) => { d.visible = false; }); return; }
@@ -705,7 +711,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // the yatri set down at a point at once (prapti; coming back from another world), the camera with them
   function place(x, z, heading) {
     if (!Y) return;
-    Y.pos.set(x, real.standHeight(x, z), z); Y.auto = null; Y.speed = 0; if (heading != null) Y.heading = heading;
+    Y.pos.set(x, real.standHeight(x, z), z); Y.auto = Y.held = null; Y.speed = 0; if (heading != null) Y.heading = heading;
     // the camera comes too: behind the way the yatri faces, at its usual distance and height
     const h = Y.heading; camera.position.set(x - Math.sin(h) * 15, Y.pos.y + 7, z - Math.cos(h) * 15); controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z);
   }
@@ -713,7 +719,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (!Y || ripus?.active) return;
     const from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), to = Y.nearestOnTrail(x, z), step = to >= from ? 2 : -2, way = [];
     for (let k = from; step > 0 ? k <= to : k >= to; k += step) { const [px, pz] = Y.trail[k]; if (!Y.spots.some((o) => o.r && Math.hypot(px - o.x, pz - o.z) < o.r + 1.5)) way.push([px, pz]); }
-    Y.auto = { i: null, way, x, z, far: way.length > 30 };
+    Y.auto = { i: null, way, x, z, far: way.length > 30 }; Y.held = null;
   }
   function go(i) {
     i = Math.max(0, Math.min(stations.length - 1, i));
@@ -731,7 +737,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const [lx, lz] = way.length ? way[way.length - 1] : [Y.pos.x, Y.pos.z];
       let ax = lx - s.x, az = lz - s.z; const ad = Math.hypot(ax, az) || 1;
       const fx = s.x + (ax / ad) * (s.r + 3), fz = s.z + (az / ad) * (s.r + 3);
-      Y.auto = { i, way, x: fx, z: fz, far: way.length > 30 }; lastAim = i;
+      Y.auto = { i, way, x: fx, z: fz, far: way.length > 30 }; Y.held = null; lastAim = i;
       return;
     }
     current = i; currentPit = -1; pits.forEach((p) => p.group.scale.setScalar(1));

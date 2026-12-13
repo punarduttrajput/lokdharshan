@@ -234,4 +234,7 @@ export default {
   'One soul, born again and again in the Puranic cosmos': 'ஓர் ஆன்மா, புராணப் பிரபஞ்சத்தில் மீண்டும் மீண்டும் பிறக்கிறது',
   'Begin again as a new soul': 'புதிய ஆன்மாவாக மீண்டும் தொடங்குங்கள்', 'Forget every life so far, and start from the first birth': 'இதுவரையான எல்லாப் பிறவிகளையும் மறந்து முதல் பிறப்பிலிருந்து தொடங்குங்கள்',
   'Forget every life of this soul and begin again? This cannot be undone.': 'இந்த ஆன்மாவின் எல்லாப் பிறவிகளையும் மறந்து மீண்டும் தொடங்கவா? இதைத் திரும்பப் பெற முடியாது.',
+  // ---- the account button ----
+  "Guest · sign in": "விருந்தினர் · உள்நுழைக",
+  "Signed in": "உள்நுழைந்துள்ளீர்கள்",
 };

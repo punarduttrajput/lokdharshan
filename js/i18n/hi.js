@@ -232,4 +232,7 @@ export default {
   'One soul, born again and again in the Puranic cosmos': 'एक आत्मा, पौराणिक ब्रह्माण्ड में बार-बार जन्म लेती हुई',
   'Begin again as a new soul': 'नई आत्मा के रूप में फिर आरम्भ करें', 'Forget every life so far, and start from the first birth': 'अब तक के सभी जीवन भूलकर पहले जन्म से आरम्भ करें',
   'Forget every life of this soul and begin again? This cannot be undone.': 'इस आत्मा के सभी जीवन भूलकर फिर आरम्भ करें? यह वापस नहीं होगा।',
+  // ---- the account button ----
+  "Guest · sign in": "अतिथि · साइन इन",
+  "Signed in": "साइन इन हैं",
 };

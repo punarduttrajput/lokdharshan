@@ -18,7 +18,7 @@ export const KINDS = {
   yaksha: { name: 'Yaksha', sa: 'यक्ष', color: '#ffe08a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 1.5, wind: 1, friend: true },
 };
 
-export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y, ground, walkable, sfx, onHit, onSlay, onHunt }) {
+export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y, ground, walkable, sfx, onHit, onSlay, onHunt, spare }) {
   const px = { value: 1 }, geos = {}, list = [];
   const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
     g.strokeStyle = 'rgba(255,80,40,.9)'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 56, 0, 6.283); g.stroke(); return own(new THREE.CanvasTexture(c)); })();
@@ -69,8 +69,8 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, d = Math.hypot(dx, dz);
       if (d > 5.2 || (dx * fx + dz * fz) / (d || 1) < 0.2) continue;
       m.hp -= m.state === 'open' ? 2 : 1; m.f.U.uFlash.value = 1; hit++;
-      // thrown back a little, and its wind-up broken
-      glide(m, m.pos.x + (dx / (d || 1)) * 4, m.pos.z + (dz / (d || 1)) * 4, 100, 1);
+      // pushed back a step (not out of reach of the next blow), and its wind-up broken
+      glide(m, m.pos.x + (dx / (d || 1)) * 1.6, m.pos.z + (dz / (d || 1)) * 1.6, 100, 1);
       if (m.state === 'wind') { m.state = 'hunt'; m.t = 0; }
       if (m.hp <= 0) { m.state = 'dying'; m.t = 0; sfx('dissolve', 0.8); onSlay?.(m); }
     }
@@ -95,8 +95,8 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       else if (m.state === 'idle') {
         glide(m, m.home.x + Math.sin(t * 0.3 + m.home.x) * 3, m.home.z + Math.cos(t * 0.27 + m.home.z) * 3, 2, dt);
         // they see further in the dark
-        if (d < K.aggro * (1 + nightK * 0.5) && !m.dormant && !hidden) { m.state = 'hunt'; m.t = 0; onHunt?.(m); }
-      } else if (hidden && (m.state === 'hunt' || m.state === 'wind')) {
+        if (d < K.aggro * (1 + nightK * 0.5) && !m.dormant && !hidden && !spare?.()) { m.state = 'hunt'; m.t = 0; onHunt?.(m); }
+      } else if ((hidden || spare?.()) && (m.state === 'hunt' || m.state === 'wind')) {
         // anima: the yatri is as small as an atom, and the monster has lost them
         m.state = 'home'; m.t = 0; f.ring.material.opacity = 0; f.aura.material.opacity = 0.25;
       } else if (m.state === 'hunt') {

@@ -99,6 +99,16 @@ export const BIRTHS = {
   r: { place: 'A busy river town', line: 'You are born among traders and boatmen on the ghats. The world pulls at you from the first day.' },
   t: { place: 'A village at the forest’s edge', line: 'You are born poor, where the forest is close and the nights are long. Life will test you early.' },
 };
+// the other places each leaning may be born into, so lives do not all begin in the same spot (the first of each,
+// above, is the one a boon asks for)
+export const MORE_BIRTHS = {
+  s: [{ place: 'A temple town on the Ganga', line: 'You are born where bells ring at every dawn and the river is sung to. Devotion comes easily to you.' },
+    { place: 'A hermitage in the foothills', line: 'You are born among cedars and cold streams, where sages come to sit. Stillness comes easily to you.' }],
+  r: [{ place: 'A royal city', line: 'You are born in a city of markets and chariots. Ambition is in the air you breathe.' },
+    { place: 'A merchants’ caravan', line: 'You are born on the road, among camels and bargaining. You will always want to see what lies further.' }],
+  t: [{ place: 'A fishing village by the sea', line: 'You are born where nets are mended by firelight and the sea takes what it wants. Life will be hard, and it will make you strong.' },
+    { place: 'A town in a lean year', line: 'You are born when the granaries are empty. Hunger will be an old companion.' }],
+};
 // the boons bought in Svarga with the punya of the life before (live.js shows them; the server checks their cost)
 export const BOONS = [
   { id: 'prana', name: 'Strong prana', text: 'Begin your next life with a quarter more prana.', cost: 15 },
@@ -109,7 +119,9 @@ export const BOONS = [
 ];
 export function birthOf({ samskara = null, boons = [], practice = 0 } = {}, rand = Math.random) {
   const has = (id) => boons.includes(id);
-  const lean = has('ashram') ? 's' : (BIRTHS[samskara?.lean] ? samskara.lean : 's'), B = BIRTHS[lean];
+  // a soul with nothing carried yet may be born in any of the three ways; a boon of the ashram asks for the ashram itself
+  const lean = has('ashram') ? 's' : BIRTHS[samskara?.lean] ? samskara.lean : ['s', 'r', 't'][Math.min(2, Math.floor(rand() * 3))];
+  const all = [BIRTHS[lean], ...MORE_BIRTHS[lean]], B = has('ashram') ? all[0] : all[Math.min(all.length - 1, Math.floor(rand() * all.length))];
   const g = { s: 0, r: 0, t: 0 }; if (samskara?.g) for (const x in samskara.g) if (x in g) g[x] += Math.max(-2, Math.min(2, +samskara.g[x] || 0));
   const pranaMax = 100 + (has('prana') ? 25 : 0);
   // tapas: half of the soul's best practice returns (Gita 6.43)
