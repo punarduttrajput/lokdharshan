@@ -10,7 +10,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { post, SHADER_OUT, SKY_TEXEL } from './post.js';
 import { LOKAS } from '../data/lokas.js';
 import { MERU, VARSHAS } from '../data/bhumandala.js';
-import { gfxLite, gfxLow } from './gfx.js';
+import { gfxLite, gfxLow, gfxPR, frameGate } from './gfx.js';
 
 const TAU = Math.PI * 2;
 // the line work shared by the diagram scenes (Dhruva, the Brahmanda): one gold, bright and dim
@@ -41,7 +41,7 @@ function starField(n, radius, px, tex, pick = () => true) {
 function stage(container, { fov = 50, bloom = 0.9, threshold = 0.2 } = {}) {
   const low = gfxLow();
   const renderer = new THREE.WebGLRenderer({ antialias: low });
-  renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(gfxPR());
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
   const labels = new CSS2DRenderer(); labels.domElement.className = 'lila-labels'; container.appendChild(labels.domElement);
@@ -51,7 +51,8 @@ function stage(container, { fov = 50, bloom = 0.9, threshold = 0.2 } = {}) {
   const frames = [], cleanups = [], clock = new THREE.Clock(), tex = glowTexture();
   const resize = () => { const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return; renderer.setSize(w, h); labels.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
-  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; frames.forEach((f) => f(dt, t)); composer.render(); labels.render(scene, camera); });
+  const gate = frameGate(); // at most 60 frames a second on a phone (gfx.js)
+  renderer.setAnimationLoop((now) => { if (!gate(now)) return; const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; frames.forEach((f) => f(dt, t)); composer.render(); labels.render(scene, camera); });
   const on = (target, type, fn, opts) => { target.addEventListener(type, fn, opts); cleanups.push(() => target.removeEventListener(type, fn, opts)); };
   return {
     renderer, scene, camera, tex, on,

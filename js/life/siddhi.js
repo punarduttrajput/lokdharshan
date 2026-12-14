@@ -4,10 +4,13 @@
 // of the former body" (Gita 6.43). The siddhis are the eight the Bhagavata names (11.15.4–5), with garima.
 // Used to protect, they cost only tejas. Used for show, they feed pride (11.15.33): papa, and Mada grows in you.
 import * as THREE from 'three';
+import { ICON } from '../scene/icons.js';
 
 // the table itself lives in karma.js, which the server reads as well
 import { SIDDHIS, siddhiById, TEJAS_MAX } from './karma.js';
 export { SIDDHIS, siddhiById, TEJAS_MAX };
+// each siddhi's colour: its glow round the yatri while it holds, and its button
+const COL = { laghima: '#bfe8ff', garima: '#c9b48a', anima: '#d9c4ff', mahima: '#ffd27a', prapti: '#ffe9a8', prakamya: '#8fe8d0', ishitva: '#ff9a3a', vashitva: '#f2c6ff' };
 
 export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, L, M, { onGain, onUse, onShow, onBroken, onBlast, onWater, onReach, onCalm, onBurn } = {}) {
   L.tapas ??= 0; L.tejas ??= 40; L.pride ??= 0;
@@ -18,7 +21,8 @@ export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, 
 
   // ---- the buttons: each siddhi once it has come; the first four on one row, the last four (Phase E) above ----
   const row = (list, cls) => { const bar = document.createElement('div'); bar.className = cls;
-    bar.innerHTML = list.map((s) => `<button type="button" data-sid="${s.id}" hidden title="${s.text}"><b>${s.name}</b><kbd>${s.key.toUpperCase()}</kbd></button>`).join('');
+    // round icon buttons: the name is the label, what it does the tooltip, the key a small badge (keyboards only)
+    bar.innerHTML = list.map((s) => `<button type="button" class="ls-icon" data-sid="${s.id}" hidden aria-label="${s.name}" title="${s.text}" style="--c:${COL[s.id] || '#ffe9a8'}">${ICON[s.id] || ''}<kbd>${s.key.toUpperCase()}</kbd></button>`).join('');
     bar.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-sid]'); if (b) { e.preventDefault(); use(b.dataset.sid); } });
     container.appendChild(bar); return bar; };
   const bars = [row(SIDDHIS.slice(0, 4), 'life-siddhis'), row(SIDDHIS.slice(4), 'life-siddhis life-siddhis2')];
@@ -33,7 +37,6 @@ export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, 
   // a glow round the yatri while a siddhi holds: its colour says which
   const aura = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color('#9fd8ff'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
   aura.scale.set(5, 5, 1); scene.add(aura);
-  const COL = { laghima: '#bfe8ff', garima: '#c9b48a', anima: '#d9c4ff', mahima: '#ffd27a', prakamya: '#8fe8d0', ishitva: '#ff9a3a' };
   // the shockwave of mahima: a ring of gold across the ground
   const ringOf = (color) => { const m = new THREE.Mesh(own(new THREE.RingGeometry(0.85, 1, 64)), own(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })));
     m.rotation.x = -Math.PI / 2; scene.add(m); return m; };

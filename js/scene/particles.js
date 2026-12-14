@@ -3,6 +3,7 @@
 // them forward to give the form relief. They gather from a drifting cloud, breathe with a slow
 // shimmer, and scatter away from the cursor before settling back.
 import * as THREE from 'three';
+import { gfxPR, frameGate } from './gfx.js';
 
 export const loadImage = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 export async function emblemImage(svg, color) {
@@ -117,7 +118,7 @@ export function sample(img, { maxH = 340, step = 1, emblem = false, tint }) {
 
 export async function mountParticleDevata(container, { src, emblemSvg, color = '#F2B544' }) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0x000000, 0);
+  renderer.setPixelRatio(gfxPR()); renderer.setClearColor(0x000000, 0);
   container.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50); camera.position.set(0, 0, 4.4);
@@ -215,7 +216,9 @@ export async function mountParticleDevata(container, { src, emblemSvg, color = '
   const clock = new THREE.Clock(); let formStart = 0;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let tx = 0, ty = 0;
-  renderer.setAnimationLoop(() => {
+  const gate = frameGate(); // at most 60 frames a second on a phone (gfx.js)
+  renderer.setAnimationLoop((now) => {
+    if (!gate(now)) return;
     const t = clock.getElapsedTime(), k = t - formStart;
     const form = reduce ? 1 : Math.min(1, k / FORM);
     // with no statue to reveal (an emblem), the particles simply stay

@@ -136,6 +136,7 @@ export default {
   'Do not push. Stand before it and bow (Space) three times.': 'धक्का न दें। इसके सामने खड़े होकर तीन बार प्रणाम (Space) करें।',
   'Go close to it and bless it (Space) three times. It keeps its distance: follow.': 'इसके पास जाकर तीन बार आशीर्वाद (Space) दें। यह दूर रहता है: पीछा करें।',
   'Forbear': 'सहें', 'Give away': 'दान दें', 'Raise lamp': 'दीप उठाएँ', 'Bow': 'प्रणाम', 'Bless': 'आशीर्वाद', ' (hold)': ' (दबाए रखें)',
+  'Run': 'दौड़ें',
   'It grows as you reach for it': 'जितना पकड़ना चाहें, उतना बढ़ता है',
   'Be still…': 'स्थिर रहें…',
   'Its fire weakens': 'इसकी आग कमज़ोर पड़ रही है',

@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { post } from './post.js';
+import { gfxPR, frameGate } from './gfx.js';
 
 // ---- procedural surfaces: smooth value noise painted onto canvases ----
 function noise2(seed) {
@@ -53,7 +54,7 @@ const eggR = (y) => { const u = (y - EGG.yc) / EGG.half; return u <= -1 || u >= 
 export function mountCosmos(container, { onFocus, onHover } = {}) {
   // (no antialiasing on the canvas: every frame goes through the bloom's composer, whose target is multisampled: post.js)
   const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(gfxPR());
   renderer.setClearColor(0x02040c);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -126,7 +127,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
     g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
     scene.add(new THREE.Points(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
-      uniforms: { uTime: timeU, uPR: { value: Math.min(devicePixelRatio, 2) } },
+      uniforms: { uTime: timeU, uPR: { value: gfxPR() } },
       vertexShader: 'uniform float uTime; uniform float uPR; attribute float aSize; attribute float aPhase; varying vec3 vC; varying float vT; void main(){ vC = color; vT = .55 + .45*sin(uTime*(1.2+fract(aPhase)*2.) + aPhase*7.); gl_PointSize = aSize * uPR * (.7 + .3*vT); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: 'varying vec3 vC; varying float vT; void main(){ vec2 p = gl_PointCoord-.5; float d = length(p); float core = smoothstep(.5,.0,d); float cross = max(smoothstep(.06,.0,abs(p.x))*smoothstep(.5,.1,abs(p.y)), smoothstep(.06,.0,abs(p.y))*smoothstep(.5,.1,abs(p.x))); gl_FragColor = vec4(vC*(core*core + cross*.6)*vT, 1.); }' })));
   }
@@ -242,7 +243,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   }
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); mg.setAttribute('aSpeed', new THREE.BufferAttribute(ms, 1)); mg.setAttribute('aPhase', new THREE.BufferAttribute(mph, 1));
   const motes = new THREE.Points(mg, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: timeU, uPR: { value: Math.min(devicePixelRatio, 2) } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: timeU, uPR: { value: gfxPR() } },
     vertexShader: 'uniform float uTime; uniform float uPR; attribute float aSpeed; attribute float aPhase; varying float vA; void main(){ vec3 p = position; float t = fract(aPhase + uTime*aSpeed*.012); p.y = -46. + mod(position.y + 46. + uTime*aSpeed*1.1, 92.); p.x += sin(uTime*.3 + aPhase*20.)*1.2; p.z += cos(uTime*.25 + aPhase*17.)*1.2; vA = smoothstep(-46.,-38.,p.y) * smoothstep(46.,36.,p.y) * (.55+.45*sin(uTime*2.+aPhase*40.)); vec4 mv = modelViewMatrix*vec4(p,1.); gl_PointSize = uPR * (2. + aSpeed*2.5) * (60./-mv.z); gl_Position = projectionMatrix*mv; }',
     fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord-.5); float a = smoothstep(.5,.0,d) * vA; gl_FragColor = vec4(vec3(1.,.88,.6)*a, a); }' }));
   celestial.add(motes);
@@ -430,7 +431,9 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   addEventListener('resize', resize); resize();
   const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   // (stopped altogether while a world is open over the cosmos: setActive below)
-  const loop = () => {
+  const gate = frameGate(); // at most 60 frames a second on a phone (gfx.js)
+  const loop = (now) => {
+    if (!gate(now)) return;
     const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
     shellMat.uniforms.uTime.value = t; timeU.value = t;
     for (const R of rings) R.ring.rotation.z = t * R.speed;

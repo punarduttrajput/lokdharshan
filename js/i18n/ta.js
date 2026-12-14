@@ -137,6 +137,7 @@ export default {
   'Do not push. Stand before it and bow (Space) three times.': 'தள்ள வேண்டாம். அதன் முன் நின்று மூன்று முறை வணங்குங்கள் (Space).',
   'Go close to it and bless it (Space) three times. It keeps its distance: follow.': 'அதன் அருகே சென்று மூன்று முறை ஆசீர்வதியுங்கள் (Space). அது விலகியே இருக்கும்: பின்தொடருங்கள்.',
   'Forbear': 'பொறு', 'Give away': 'கொடு', 'Raise lamp': 'விளக்கை உயர்த்து', 'Bow': 'வணங்கு', 'Bless': 'ஆசீர்வதி', ' (hold)': ' (அழுத்திப் பிடி)',
+  'Run': 'ஓடு',
   'It grows as you reach for it': 'எட்ட முயலும்தோறும் அது வளர்கிறது',
   'Be still…': 'அசையாமல் இருங்கள்…',
   'Its fire weakens': 'அதன் நெருப்பு தணிகிறது',

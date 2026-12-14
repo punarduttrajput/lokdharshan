@@ -2,6 +2,7 @@
 // others. Three: Agneya (fire), Varuna (water) and Vayavya (wind). They need no tejas, only time between uses, and
 // an astra is never loosed on nothing: with no monster near, it does not come.
 import * as THREE from 'three';
+import { ICON } from '../scene/icons.js';
 
 export const ASTRAS = [
   { id: 'agneya', name: 'Agneya', sa: 'आग्नेय', key: '5', cool: 18, color: '#ff8a2a', text: 'Fire: a sheet of flame ahead burns every monster in its way.' },
@@ -14,7 +15,7 @@ export function createAstras({ Y, container, scene, own, glowTex, sfx }, L, M, {
   L.astras ??= [];
   const cool = {};
   const bar = document.createElement('div'); bar.className = 'life-siddhis life-astras';
-  bar.innerHTML = ASTRAS.map((a) => `<button type="button" data-aid="${a.id}" hidden title="${a.text}"><b>${a.name}</b><kbd>${a.key}</kbd></button>`).join('');
+  bar.innerHTML = ASTRAS.map((a) => `<button type="button" class="ls-icon" data-aid="${a.id}" hidden aria-label="${a.name}" title="${a.text}" style="--c:${a.color}">${ICON[a.id]}<kbd>${a.key}</kbd></button>`).join('');
   bar.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-aid]'); if (b) { e.preventDefault(); use(b.dataset.aid); } });
   container.appendChild(bar);
   // each button found once, and its state written only when it changes (update() runs every frame)

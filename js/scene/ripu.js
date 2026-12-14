@@ -7,12 +7,14 @@
 import * as THREE from 'three';
 import { ripuById } from '../data/ripus.js';
 import { loadKama, makeKama } from './kamaFigure.js';
+import { ICON } from './icons.js';
 import { SHADER_OUT } from './post.js';
 import { t, t as tr } from '../i18n/index.js'; // tr: inside update(), where t is the clock
 
 const C = (h) => new THREE.Color(h);
 const GOLD = C('#ffd77a'), MOHA_FOG = C('#8e86a6');
 const ACTION = { kama: null, krodha: 'Forbear', lobha: 'Give away', moha: 'Raise lamp', mada: 'Bow', matsarya: 'Bless' };
+const ACT_ICON = { krodha: 'forbear', lobha: 'give', moha: 'lamp', mada: 'bow', matsarya: 'bless' };
 const HOLD = { krodha: true, moha: true }; // these are held, the others tapped
 
 // ---- the figure: points sampled inside a smoke body (head, chest, arms, a tail that tapers to the ground) ----
@@ -141,8 +143,10 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
   function show(d) {
     $('.rh-name').textContent = d.def.name; $('.rh-sa').textContent = d.def.sa; $('.rh-mean').textContent = t(d.def.meaning);
     $('.rh-how').textContent = t(d.def.how); hud.style.setProperty('--rc', d.def.color);
-    act.style.display = ACTION[d.id] ? '' : 'none'; act.textContent = ACTION[d.id] ? t(ACTION[d.id]) + (HOLD[d.id] ? t(' (hold)') : '') : '';
-    act.title = 'Space'; setNote(''); delete note.dataset.given; setBar(0);
+    // the one action, as a round icon: its name is the label (and the tooltip, with the key)
+    const label = ACTION[d.id] ? t(ACTION[d.id]) + (HOLD[d.id] ? t(' (hold)') : '') : '';
+    act.style.display = ACTION[d.id] ? '' : 'none'; act.innerHTML = ACTION[d.id] ? `${ICON[ACT_ICON[d.id]]}<kbd>Space</kbd>` : '';
+    act.setAttribute('aria-label', label); act.title = label ? `${label} · Space` : ''; setNote(''); delete note.dataset.given; setBar(0);
     hud.hidden = false; requestAnimationFrame(() => hud.classList.add('in'));
   }
   function hide() { hud.classList.remove('in'); setTimeout(() => { if (!active) hud.hidden = true; }, 350); }

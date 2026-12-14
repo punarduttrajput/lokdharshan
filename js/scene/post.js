@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { gfxPhone } from './gfx.js';
 
 // the end of a custom shader's main(): tone mapped and encoded like the built-in materials when drawn straight to the
 // canvas (inside the composer the renderer leaves both to the OutputPass, and these lines do nothing)
@@ -29,7 +30,8 @@ export const SKY_TEXEL = `vec4 skyTexel(sampler2D map, vec3 d){
 `;
 
 export function post(renderer, scene, camera, bloom) {
-  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? 4 : 0 });
+  // (a phone smooths edges with 2 samples, not 4: half the memory traffic, and on its dense screen hardly seen)
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? (gfxPhone() ? 2 : 4) : 0 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
   return {

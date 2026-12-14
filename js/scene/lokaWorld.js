@@ -15,8 +15,9 @@ import { createYatri } from './yatri.js';
 import { createRipus, ripuPlaces } from './ripu.js';
 import { RIPU_WORLDS } from '../data/ripus.js';
 import { createSound } from './sound.js';
-import { gfxChoice, gfxLow } from './gfx.js';
+import { gfxChoice, gfxLow, gfxPR, frameGate } from './gfx.js';
 import { t } from '../i18n/index.js';
+import { ICON } from './icons.js';
 
 // ---- small helpers ----
 const C = (h) => new THREE.Color(h);
@@ -37,7 +38,7 @@ const canvasTex = (size, draw) => { const c = document.createElement('canvas'); 
 export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, life, startAt = 0, nextPlace } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(gfxLow() ? 1 : Math.min(devicePixelRatio, 2)); // Graphics: Low draws no extra pixels
+  renderer.setPixelRatio(gfxPR()); // Graphics: Low draws no extra pixels, a phone at most 1.5 a pixel (gfx.js)
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
@@ -464,6 +465,11 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
       const end = () => { id = null; Y.joy.x = Y.joy.y = 0; knob.style.transform = ''; };
       joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end); joyEnd = end;
+      // and beside it, what Shift does on a keyboard: a toggle to run (it stays on until tapped again)
+      const runBtn = document.createElement('button'); runBtn.type = 'button'; runBtn.className = 'yatri-run';
+      runBtn.innerHTML = ICON.run; runBtn.setAttribute('aria-label', t('Run')); runBtn.title = t('Run'); runBtn.setAttribute('aria-pressed', 'false');
+      runBtn.addEventListener('click', () => { Y.runOn = !Y.runOn; runBtn.classList.toggle('on', Y.runOn); runBtn.setAttribute('aria-pressed', String(Y.runOn)); });
+      container.appendChild(runBtn);
     }
     controls.addEventListener('start', () => { Y.dragging = true; });
     controls.addEventListener('end', () => { Y.dragging = false; });
@@ -560,7 +566,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const [tx, tz] = Y.auto.way?.length ? Y.auto.way[0] : [Y.auto.x, Y.auto.z];
       mv.set(tx - Y.pos.x, 0, tz - Y.pos.z); const d = mv.length(); amount = d > 0.6 || Y.auto.way?.length ? 1 : 0; if (!amount) Y.auto = null;
     }
-    const run = k.has('run') || (Y.auto && Y.auto.far);
+    const run = k.has('run') || Y.runOn || (Y.auto && Y.auto.far);
     // a long walk to a chosen station goes at a pilgrim's run; a long run of the keys too
     // (Y.speedMul, Y.light, Y.lift and Y.sit are set by the story game's siddhis and tapas, js/life/siddhi.js)
     const target = amount > 0.05 ? (Y.auto?.far && amount ? 17 : run ? 13 : 6.5) * amount * (ripus ? ripus.speedMul : 1) * (Y.speedMul || 1) : 0;
@@ -796,8 +802,19 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
 
   // ---- the loop ----
   const FORM = 2.6, HOLD = 0.3, REVEAL = 1.7, wp = new THREE.Vector3(); let first = true;
-  renderer.setAnimationLoop(() => {
-    const t = clock.getElapsedTime(); time.value = reduce ? 0 : t;
+  // the frame rate: at most 60 on a phone, and 30 while nothing moves (gfx.js). Still means: no touch, key or wheel
+  // for a moment, no flight, the yatri standing with nothing hunting it, no inner enemy met, and no statue forming
+  const gate = frameGate(); let touchedAt = 0;
+  const touched = () => { touchedAt = performance.now(); };
+  const WAKE = ['pointerdown', 'pointermove', 'keydown', 'wheel'];
+  WAKE.forEach((ev) => addEventListener(ev, touched, { passive: true }));
+  const forming = (t) => statues.some((st) => st.ready && st.start >= 0 && t >= st.start && !st.done);
+  const isStill = (now, t) => now - touchedAt > 1500 && !flight && !forming(t)
+    && (!Y || (Y.speed < 0.05 && !Y.auto && !Y.dragging && !Y.dead && !Y.busy?.() && !ripus?.active));
+  renderer.setAnimationLoop((now) => {
+    const t0 = clock.getElapsedTime(), still = !first && isStill(now, t0);
+    if (!gate(now, still)) return;
+    const t = t0; time.value = reduce ? 0 : t;
     if (flight) {
       const k = Math.min(1, (t - flight.start) / flight.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       camera.position.lerpVectors(flight.p0, flight.p1, e); camera.position.y += Math.sin(Math.PI * e) * flight.lift;
@@ -828,7 +845,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     pits.forEach((p, i) => { p.disk.rotation.z = t * (0.4 + (i % 3) * 0.15); p.glow.material.opacity = 0.55 + 0.25 * Math.sin(t * 1.7 + i); });
     composer.render(); labels.render(scene, camera);
     if (first) { first = false; onReady?.(); }
-    adapt(t);
+    adapt(t, still);
   });
 
   // ---- adaptive resolution: a world that cannot keep up renders fewer pixels, never below the screen's own size;
@@ -838,9 +855,10 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const PR_MAX = renderer.getPixelRatio();
   let probe = null, prevT = -1, ceil = Infinity, lite = false;
   const setPR = (pr) => { renderer.setPixelRatio(pr); composer.setPixelRatio(pr); PR.value = pr; resize(); };
-  function adapt(t) {
+  function adapt(t, still) {
     const ft = t - prevT; prevT = t;
-    if (real?.settling) { probe = null; return; }
+    // (held to 30 while still, the frames say nothing of what the device could do: not measured then)
+    if (real?.settling || still) { probe = null; return; }
     if (!probe) { probe = { from: t + 2.5, ft: [] }; return; } // let the first flight and shader compilation settle
     if (t < probe.from) return;
     probe.ft.push(ft);
@@ -868,7 +886,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     go, walkTo, place, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
-      disposed = true; renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
+      disposed = true; renderer.setAnimationLoop(null); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
       removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('blur', onBlur); removeEventListener('keydown', onGuideKey);
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);

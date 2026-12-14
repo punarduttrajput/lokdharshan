@@ -9,6 +9,7 @@ import { createAnimals } from './animals.js';
 import { createSiddhis } from './siddhi.js';
 import { createSites } from './sites.js';
 import { createAstras } from './astra.js';
+import { ICON } from '../scene/icons.js';
 
 // realm: the world the life is in for now (Phase E): Bhurloka, or Bhuvarloka above, or a bila-svarga below
 // a child is let be: until the age of the sacred thread (upanayana, at eight) no monster hunts the yatri
@@ -63,7 +64,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     // the creatures of the land, and the button to feed a cow when one is near
     const A = earth ? createAnimals(api, { onSight, onHarm, onTend, onSpare, onBite: (a) => bite(a), sfx: api.sfx })
       : { list: [], update() {}, tend() {}, struck() {}, bindPrompt() {}, dispose() {} };
-    const feed = document.createElement('button'); feed.type = 'button'; feed.className = 'lp-feed'; feed.hidden = true; feed.innerHTML = 'Feed the cow <kbd>G</kbd>';
+    const feed = document.createElement('button'); feed.type = 'button'; feed.className = 'lp-feed lp-icon'; feed.hidden = true;
+    feed.setAttribute('aria-label', 'Feed the cow'); feed.title = 'Feed the cow'; feed.innerHTML = `${ICON.feed}<kbd>G</kbd>`;
     feed.addEventListener('pointerdown', (e) => { e.preventDefault(); tend(); }); pad.prepend(feed);
     A.bindPrompt({ get on() { return !feed.hidden; }, set(on) { feed.hidden = !on; } });
     let t0 = 0;
