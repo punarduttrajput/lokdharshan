@@ -125,10 +125,12 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+    // a calm twinkle: each star between 80% and full brightness, once every 6 to 12 seconds, at a steady size
+    // (a deeper, faster pulse, or a size that changes, made the small stars blink)
     scene.add(new THREE.Points(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
       uniforms: { uTime: timeU, uPR: { value: gfxPR() } },
-      vertexShader: 'uniform float uTime; uniform float uPR; attribute float aSize; attribute float aPhase; varying vec3 vC; varying float vT; void main(){ vC = color; vT = .55 + .45*sin(uTime*(1.2+fract(aPhase)*2.) + aPhase*7.); gl_PointSize = aSize * uPR * (.7 + .3*vT); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      vertexShader: 'uniform float uTime; uniform float uPR; attribute float aSize; attribute float aPhase; varying vec3 vC; varying float vT; void main(){ vC = color; vT = .9 + .1*sin(uTime*(.5+fract(aPhase)*.5) + aPhase*7.); gl_PointSize = aSize * uPR; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: 'varying vec3 vC; varying float vT; void main(){ vec2 p = gl_PointCoord-.5; float d = length(p); float core = smoothstep(.5,.0,d); float cross = max(smoothstep(.06,.0,abs(p.x))*smoothstep(.5,.1,abs(p.y)), smoothstep(.06,.0,abs(p.y))*smoothstep(.5,.1,abs(p.x))); gl_FragColor = vec4(vC*(core*core + cross*.6)*vT, 1.); }' })));
   }
   const eggProfile = (scale = 1, from = -1, to = 1, steps = 64) => { const pts = []; for (let i = 0; i <= steps; i++) { const u = from + (to - from) * (i / steps), y = EGG.yc + u * EGG.half; pts.push(new THREE.Vector2(Math.max(0.001, eggR(y) * scale), y)); } return pts; };
@@ -244,7 +246,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); mg.setAttribute('aSpeed', new THREE.BufferAttribute(ms, 1)); mg.setAttribute('aPhase', new THREE.BufferAttribute(mph, 1));
   const motes = new THREE.Points(mg, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: timeU, uPR: { value: gfxPR() } },
-    vertexShader: 'uniform float uTime; uniform float uPR; attribute float aSpeed; attribute float aPhase; varying float vA; void main(){ vec3 p = position; float t = fract(aPhase + uTime*aSpeed*.012); p.y = -46. + mod(position.y + 46. + uTime*aSpeed*1.1, 92.); p.x += sin(uTime*.3 + aPhase*20.)*1.2; p.z += cos(uTime*.25 + aPhase*17.)*1.2; vA = smoothstep(-46.,-38.,p.y) * smoothstep(46.,36.,p.y) * (.55+.45*sin(uTime*2.+aPhase*40.)); vec4 mv = modelViewMatrix*vec4(p,1.); gl_PointSize = uPR * (2. + aSpeed*2.5) * (60./-mv.z); gl_Position = projectionMatrix*mv; }',
+    vertexShader: 'uniform float uTime; uniform float uPR; attribute float aSpeed; attribute float aPhase; varying float vA; void main(){ vec3 p = position; float t = fract(aPhase + uTime*aSpeed*.012); p.y = -46. + mod(position.y + 46. + uTime*aSpeed*1.1, 92.); p.x += sin(uTime*.3 + aPhase*20.)*1.2; p.z += cos(uTime*.25 + aPhase*17.)*1.2; vA = smoothstep(-46.,-38.,p.y) * smoothstep(46.,36.,p.y) * (.8+.2*sin(uTime*.6+aPhase*40.)); vec4 mv = modelViewMatrix*vec4(p,1.); gl_PointSize = uPR * (2. + aSpeed*2.5) * (60./-mv.z); gl_Position = projectionMatrix*mv; }',
     fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord-.5); float a = smoothstep(.5,.0,d) * vA; gl_FragColor = vec4(vec3(1.,.88,.6)*a, a); }' }));
   celestial.add(motes);
 
