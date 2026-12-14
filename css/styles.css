@@ -956,7 +956,16 @@ body.title-on .cosmos-ui, body.title-on .cosmos-label { visibility: hidden; }
 .tm-item.sel .tm-mark { opacity: 1; transform: rotate(45deg) scale(1); }
 .tm-item[data-primary] .tm-label { color: var(--gold-hi); }
 .tm-item[data-primary].sel .tm-label { color: #fff; text-shadow: 0 0 22px rgba(242, 181, 68, .55); }
-.ts-settings { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 30px; animation: tsIn .6s .8s both; }
+/* the settings, folded behind a gear: the gear turns as they open beside it */
+.ts-set { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 30px; animation: tsIn .6s .8s both; }
+.ts-gear { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: rgba(7, 11, 26, .55); color: var(--muted); cursor: pointer; transition: color .2s, border-color .2s, transform .35s; }
+.ts-gear svg { width: 20px; height: 20px; }
+.ts-gear:hover, .ts-set.open .ts-gear { color: var(--gold-hi); border-color: var(--line2); }
+.ts-set.open .ts-gear { transform: rotate(60deg); }
+.ts-settings { display: flex; flex-wrap: wrap; gap: 8px; animation: tsSet .25s ease-out both; }
+.ts-settings[hidden] { display: none; }
+@keyframes tsSet { from { opacity: 0; transform: translateX(-8px); } }
+@media (prefers-reduced-motion: reduce) { .ts-gear { transition: none; } .ts-settings { animation: none; } }
 .ts-settings button { font: 500 13px var(--sans); color: var(--muted); background: rgba(7, 11, 26, .55); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
 .ts-settings button:hover { color: var(--ink); border-color: var(--line2); }
 .ts-settings b { color: var(--gold-hi); font-weight: 600; margin-left: 4px; }

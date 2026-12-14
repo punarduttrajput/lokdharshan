@@ -19,6 +19,9 @@ const setting = {
   lang: () => langName(),
 };
 const shown = (k) => (k === 'lang' ? setting.lang() : t(setting[k]()));
+// the settings are folded behind a gear; kept open across a redraw (a change of language draws the screen again)
+let settingsOpen = false;
+const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M10.3 2.5h3.4l.5 2.6a7.5 7.5 0 0 1 1.9 1.1l2.5-.9 1.7 2.9-2 1.7a7.6 7.6 0 0 1 0 2.2l2 1.7-1.7 2.9-2.5-.9a7.5 7.5 0 0 1-1.9 1.1l-.5 2.6h-3.4l-.5-2.6a7.5 7.5 0 0 1-1.9-1.1l-2.5.9-1.7-2.9 2-1.7a7.6 7.6 0 0 1 0-2.2l-2-1.7 1.7-2.9 2.5.9a7.5 7.5 0 0 1 1.9-1.1z"/><circle cx="12" cy="12" r="3"/></svg>';
 const egg = `<svg viewBox="0 0 120 150" aria-hidden="true"><defs>
   <linearGradient id="tEgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF4D6"/><stop offset=".5" stop-color="#F2B544"/><stop offset="1" stop-color="#9C5F14"/></linearGradient>
   <radialGradient id="tGlow"><stop offset="0" stop-color="#F2B544" stop-opacity=".45"/><stop offset="1" stop-color="#F2B544" stop-opacity="0"/></radialGradient>
@@ -66,12 +69,14 @@ export function titleView() {
         ${first}
         ${S.lives || L ? item('#/', t('Begin again as a new soul'), t('Forget every life so far, and start from the first birth'), 'data-newsoul') : ''}
       </ul></nav>
-      <div class="ts-settings" role="group" aria-label="${t('Settings')}">
+      <div class="ts-set${settingsOpen ? ' open' : ''}">
+      <button type="button" class="ts-gear" data-tsgear aria-expanded="${settingsOpen}" aria-controls="tsSettings" aria-label="${t('Settings')}" title="${t('Settings')}">${GEAR}</button>
+      <div class="ts-settings" id="tsSettings" role="group" aria-label="${t('Settings')}"${settingsOpen ? '' : ' hidden'}>
         <button data-ts="pilgrim" aria-label="${t('Walk as')}">${t('Pilgrim')} <b>${shown('pilgrim')}</b></button>
         <button data-ts="sound" aria-label="${t('Sound')}">${t('Sound')} <b>${shown('sound')}</b></button>
         <button data-ts="gfx" aria-label="${t('Graphics quality: Auto, Low for older phones, or High')}" title="${t('Low: fewer trees, no shadows, for older phones')}">${t('Graphics')} <b>${shown('gfx')}</b></button>
         <button data-ts="lang" aria-label="Language · भाषा · மொழி" title="${lang() === 'en' ? 'हिन्दी, தமிழ்' : t('Draft translation: the place texts are still in English')}">${t('Language')} <b>${shown('lang')}</b></button>
-      </div>
+      </div></div>
     </div>
     <footer class="ts-foot"><span class="ts-press"><kbd>↑</kbd><kbd>↓</kbd> ${t('choose')} · <kbd>Enter</kbd> ${t('select')}</span><a href="#/about">${t('About & credits').replace('&', '&amp;')}</a></footer>
   </section>`;
@@ -90,7 +95,16 @@ export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () =>
   mark(0, false);
   items.forEach((a, k) => a.addEventListener('pointerenter', () => mark(k, false)));
   items.forEach((a, k) => a.addEventListener('focus', () => mark(k, false)));
+  // the settings, folded behind the gear: it opens and closes them; Escape or a click elsewhere closes them
+  const gearBox = root.querySelector('.ts-set'), gear = root.querySelector('[data-tsgear]'), panel = root.querySelector('#tsSettings');
+  const openSettings = (on) => {
+    if (!gear) return;
+    settingsOpen = on; panel.hidden = !on; gearBox.classList.toggle('open', on); gear.setAttribute('aria-expanded', String(on));
+  };
+  const onDocDown = (e) => { if (!root.isConnected) { removeEventListener('pointerdown', onDocDown); return; } if (settingsOpen && !gearBox.contains(e.target)) openSettings(false); };
+  addEventListener('pointerdown', onDocDown);
   root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-tsgear]')) { openSettings(!settingsOpen); if (settingsOpen) panel.querySelector('button')?.focus({ preventScroll: true }); return; }
     const s = e.target.closest('[data-ts]');
     if (s) {
       const k = s.dataset.ts;
@@ -110,10 +124,11 @@ export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () =>
   const onKey = (e) => {
     if (!root.isConnected) { removeEventListener('keydown', onKey); return; }
     if (document.querySelector('dialog[open]') || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
+    if (e.key === 'Escape' && settingsOpen) { openSettings(false); gear.focus({ preventScroll: true }); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(at + (e.key === 'ArrowDown' ? 1 : -1)); }
     else if (e.key === 'Enter' && !e.target.closest?.('a, button')) { e.preventDefault(); items[at].click(); }
   };
   addEventListener('keydown', onKey);
   const unwatch = watchChip(root);
-  return () => { removeEventListener('keydown', onKey); unwatch(); };
+  return () => { removeEventListener('keydown', onKey); removeEventListener('pointerdown', onDocDown); unwatch(); };
 }
