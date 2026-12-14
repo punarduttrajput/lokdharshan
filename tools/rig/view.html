@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Dev tool: views a model from the front, side and back on a 0.05 grid, to place a skeleton's joints by eye.
+     Open http://localhost:5180/tools/rig/view.html?f=kama_source.glb (add &rig=1 to see a rigged model's bones) -->
+<meta charset="utf-8"><title>rig view</title>
+<style>body{margin:0;background:#222;color:#ddd;font:12px monospace}canvas{display:block}#i{position:fixed;left:8px;top:8px;white-space:pre}</style>
+<div id="i"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), file = q.get('f') || 'kama_source.glb';
+// one view at a time when the window is narrow: ?v=0 front, 1 side, 2 back (default: all three side by side)
+const only = q.has('v') ? +q.get('v') : null, W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setScissorTest(true); document.body.appendChild(r.domElement);
+r.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a2a2a');
+scene.add(new THREE.HemisphereLight('#fff', '#888', 4)); scene.add(new THREE.AmbientLight('#fff', 1.5)); const d = new THREE.DirectionalLight('#fff', 2); d.position.set(1, 2, 3); scene.add(d);
+const g = await new GLTFLoader().loadAsync(file);
+const root = g.scene; scene.add(root);
+root.traverse((o) => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material.side = THREE.DoubleSide; } });
+const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+// a grid every 0.05 in x/y through the model's centre, and a darker line every 0.25
+const grid = new THREE.Group(); const lm = (col) => new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: .55 });
+for (let v = -1; v <= 1.0001; v += 0.05) { const major = Math.abs(v * 4 - Math.round(v * 4)) < 1e-6, m = lm(Math.abs(v) < 1e-6 ? '#f44' : major ? '#aaa' : '#555');
+  for (const [a, b] of [[[v, -1, 0], [v, 1, 0]], [[-1, v, 0], [1, v, 0]]]) grid.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]), m)); }
+grid.renderOrder = 9; scene.add(grid);
+let skel = null; if (q.has('rig')) { skel = new THREE.SkeletonHelper(root); skel.material.depthTest = false; skel.renderOrder = 10; scene.add(skel); }
+const mixer = g.animations.length ? new THREE.AnimationMixer(root) : null;
+const clip = g.animations.find((a) => a.name === q.get('clip')) || g.animations[0];
+if (mixer && clip) mixer.clipAction(clip).play();
+// a skinned model's box is not its posed size: ?cy=0.9&h=2 frames a centre height and a height by hand
+if (q.has('cy')) c.y = +q.get('cy');
+const views = only == null ? 3 : 1, asp = (W / views) / H, ext = q.has('h') ? +q.get('h') / 2 : size.y * 0.56;
+const cams = [0, Math.PI / 2, Math.PI].map((a) => { const cam = new THREE.OrthographicCamera(-ext * asp, ext * asp, ext, -ext, 0.01, 50); cam.position.set(Math.sin(a) * 5, c.y, Math.cos(a) * 5); cam.lookAt(0, c.y, 0); cam.userData.a = a; return cam; });
+document.getElementById('i').textContent = `${file}  size ${size.toArray().map((v) => v.toFixed(3))}  min ${box.min.toArray().map((v) => v.toFixed(3))}  max ${box.max.toArray().map((v) => v.toFixed(3))}\nclips: ${g.animations.map((a) => a.name + ' ' + a.duration.toFixed(2) + 's').join(', ') || 'none'}  ·  front (+z) | side (+x) | back`;
+const t0 = performance.now(); let tq = q.has('t') ? +q.get('t') : null;
+window.setTime = (t) => { tq = t; };
+function frame() {
+  if (mixer) { if (tq != null) mixer.setTime(tq); else mixer.setTime((performance.now() - t0) / 1000); }
+  cams.forEach((cam, k) => { if (only != null && k !== only) return; const w = W / views, x = only == null ? k * w : 0; r.setViewport(x, 0, w, H); r.setScissor(x, 0, w, H); grid.rotation.y = cam.userData.a; r.render(scene, cam); });
+  requestAnimationFrame(frame);
+}
+frame();
+window.ready = true;
+</script>

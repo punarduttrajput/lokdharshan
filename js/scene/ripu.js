@@ -1,10 +1,12 @@
 // The six inner enemies (shad-ripu) as figures of smoke that wait between the places of a walkable world.
 // Each is met when the yatri comes near and is dissolved by its own antidote, never fought: it turns to
 // golden light and the virtue is recorded (see js/data/ripus.js for the texts behind each one).
-// Built here from particles (no downloaded model): a dark smoke body with a coloured ember aura, glowing eyes
-// and a smoky tail on which the figure hovers.
+// Built here from particles: a dark smoke body with a coloured ember aura, glowing eyes and a smoky tail on which
+// the figure hovers. Kama alone has a body of its own (js/scene/kamaFigure.js, an animated model): once it has
+// loaded it stands in for the smoke and the eyes, inside the same embers, aura and shadow.
 import * as THREE from 'three';
 import { ripuById } from '../data/ripus.js';
+import { loadKama, makeKama } from './kamaFigure.js';
 import { SHADER_OUT } from './post.js';
 import { t, t as tr } from '../i18n/index.js'; // tr: inside update(), where t is the clock
 
@@ -91,8 +93,16 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
     const shadow = new THREE.Mesh(own(new THREE.PlaneGeometry(4.5, 4.5)), own(new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.06; group.add(shadow);
     scene.add(group);
-    return { group, U, eyes, aura, shadow };
+    const fig = { group, U, eyes, aura, shadow, body: null };
+    // desire takes a form: the model replaces the smoke body when it arrives (if it never does, the smoke stays)
+    if (def.id === 'kama') loadKama().then((S) => {
+      if (disposed) return;
+      fig.body = makeKama(S); group.add(fig.body.object);
+      smoke.visible = false; eyes.forEach((e) => { e.visible = false; });
+    }).catch((e) => console.warn('kama model', e));
+    return fig;
   }
+  let disposed = false;
 
   // ---- the enemies, each waiting at its place ----
   const R = ids.map((id, i) => {
@@ -340,6 +350,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
           f.U.uDiss.value = 0;
         }
         if (!f.group.visible) return;
+        f.body?.pose(dt, d.state, moving, f.U.uDiss.value);
         f.U.uS.value = d.scale * BASE;
         f.group.position.set(d.pos.x, ground(d.pos.x, d.pos.z) + 0.25 + Math.sin(t * 1.3 + d.home.x) * 0.15, d.pos.z);
         f.group.scale.setScalar(d.scale * BASE);
@@ -348,7 +359,7 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       // false forms of delusion hover and turn too
       if (active?.id === 'moha') active.extra.decoys.forEach((f, k) => { if (!f.group.visible) return; f.group.position.y = ground(f.pos.x, f.pos.z) + 0.25 + Math.sin(t * 1.3 + k) * 0.15; f.group.rotation.y = Math.atan2(Y.pos.x - f.pos.x, Y.pos.z - f.pos.z); });
     },
-    dispose() { removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); hud.remove(); },
+    dispose() { disposed = true; R.forEach((d) => d.f.body?.dispose()); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); hud.remove(); },
   };
 }
 
