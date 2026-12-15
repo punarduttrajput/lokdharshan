@@ -75,7 +75,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         float cl = fbm(q * 1.4 + vec2(uTime * .01, 0.));
         c = mix(c, uHor * 1.25, smoothstep(.45, .85, cl) * .45 * (1. - clamp(y * 1.5, 0., 1.)));
         // a burning band low on the horizon of the narakas
-        c += uKind * vec3(.6, .12, .03) * exp(-pow(y * 9., 2.)) * (.6 + .4 * fbm(vD.xz * 6. + uTime * .05));
+        c += uKind * vec3(.6, .12, .03) * exp(-y * y * 81.) * (.6 + .4 * fbm(vD.xz * 6. + uTime * .05));
         float s = hh(floor(vD.xy * 420.) + floor(vD.z * 420.)); float tw = .6 + .4 * sin(uTime * 2. + s * 80.);
         c += vec3(1.) * step(.9985, s) * uStars * tw * smoothstep(.0, .3, y);
         if (y < 0.) c = uHor;
@@ -117,7 +117,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
           } else {
             float ridge = 1. - abs(fbm(p * .045 + 9.) * 2. - 1.);
             float pulse = .65 + .35 * sin(uTime * (uKind == 0. ? 1.1 : .5) + p.x * .07 + p.y * .05);
-            float vein = pow(ridge, uKind == 1. ? 34. : 30.) * uVeinAmt * pulse;
+            float vein = pow(max(ridge, 0.), uKind == 1. ? 34. : 30.) * uVeinAmt * pulse;
             if (uKind == 1.) vein += step(.995, hh(floor(p * 2.3))) * uVeinAmt * (.5 + .5 * sin(uTime * 2. + hh(floor(p * 2.3)) * 50.)); // jewels in the rock
             c += uVein * vein * 1.6;
           }
@@ -207,7 +207,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: `uniform float uTime; uniform vec3 uC; varying vec2 vU; varying vec3 vW; ${GLSL_NOISE}
           void main(){ float f = fbm(vec2(vU.x * 60. - uTime * .9, vU.y * 4.)); float e = smoothstep(0., .25, vU.y) * smoothstep(1., .75, vU.y);
-            vec3 c = mix(uC * .12, uC * 1.4, pow(f, 2.2)) * e + uC * .05; float fog = exp(-length(vW - cameraPosition) * .008); gl_FragColor = vec4(c * fog, 1.);${SHADER_OUT}}` })));
+            vec3 c = mix(uC * .12, uC * 1.4, pow(max(f, 0.), 2.2)) * e + uC * .05; float fog = exp(-length(vW - cameraPosition) * .008); gl_FragColor = vec4(c * fog, 1.);${SHADER_OUT}}` })));
       water.position.y = 0.25; g.add(water);
       // a narrow stone bridge with lamp posts
       const deck = box(3, 0.5, 13, stone); deck.position.y = 1.1; g.add(deck);

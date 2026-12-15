@@ -100,7 +100,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
         void main(){
           vec3 d = vD;
           // a galactic band along a tilted great circle
-          float band = exp(-pow(dot(d, normalize(vec3(.32,.88,-.34))) * 3.2, 2.));
+          float bd = dot(d, normalize(vec3(.32,.88,-.34))) * 3.2; float band = exp(-bd * bd); // (not pow(bd, 2.): pow of a negative number is NaN on many GPUs, and the bloom spreads a NaN into black blocks)
           float cl = fbm(d*3.2 + vec3(0., uTime*.004, 0.));
           float wisps = fbm(d*7. + cl*1.6);
           vec3 c = vec3(.006,.01,.03);
@@ -155,7 +155,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0xf2b544) }, uFade: { value: 1 } },
     vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); vY = position.y; gl_Position = projectionMatrix*mv; }',
-    fragmentShader: 'uniform float uTime; uniform vec3 uColor; uniform float uFade; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float f = pow(1. - abs(dot(vN, vV)), 2.6); float band = .5 + .5*sin(vY*1.6 - uTime*.8); gl_FragColor = vec4(uColor * (f*1.25 + .04 + band*.03) * uFade, (f*.85 + .05) * uFade); }',
+    fragmentShader: 'uniform float uTime; uniform vec3 uColor; uniform float uFade; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float f = pow(max(0., 1. - abs(dot(vN, vV))), 2.6); float band = .5 + .5*sin(vY*1.6 - uTime*.8); gl_FragColor = vec4(uColor * (f*1.25 + .04 + band*.03) * uFade, (f*.85 + .05) * uFade); }',
   });
   const shell = new THREE.Mesh(new THREE.LatheGeometry(eggProfile(1), 128), shellMat); scene.add(shell);
   const shellLines = new THREE.Group(); scene.add(shellLines);

@@ -433,7 +433,7 @@ export function brahmanda(container, hud) {
   // the golden egg (a fresnel shell) and Meru as the axis
   const egg = new THREE.Mesh(new THREE.SphereGeometry(18, 64, 48), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1. - abs(dot(vN, vV)), 2.6); gl_FragColor = vec4(vec3(1., .78, .35) * f * .6, f * .6);${SHADER_OUT}}` }));
+    fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = pow(max(0., 1. - abs(dot(vN, vV))), 2.6); gl_FragColor = vec4(vec3(1., .78, .35) * f * .6, f * .6);${SHADER_OUT}}` }));
   egg.scale.set(1, 1.45, 1); scene.add(egg);
   const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 50, 12), new THREE.MeshBasicMaterial({ color: C('#ffd98a') })); scene.add(axis);
   // the diagram's line work: the egg's equator and meridians drawn in gold, as on the Brahmanda
