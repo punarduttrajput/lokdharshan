@@ -1499,3 +1499,72 @@ body.ripu-on .fx-panel, body.life-dying .fx-panel, body.ripu-on .fx-combo { disp
 
 /* a place's card or the missions open: the rank chip steps aside, so the card's close button is never under it */
 .life-ui .world-card.show ~ .fx-panel { display: none; }
+
+/* ==== phones held sideways (landscape, at most 520px tall): the world in the middle, the hands at the corners ====
+   left thumb: the stick and run · right thumb: strike, dodge, the siddhis and astras · top edge: the HUD (left) and
+   the rank (right) · the bottom middle, between the thumbs: the place strip and the guide · cards as a side sheet */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root { --top: 48px; }
+  .topbar { height: 48px; padding: 0 14px; } .brand-name { font-size: 20px; } .brand svg { width: 26px; height: 26px; }
+  /* the HUD: one compact block at the top left */
+  .life-ui .world-head { left: 10px; top: 6px; right: auto; max-width: min(300px, 42vw); }
+  .life-ui .world-back { font-size: 11px; }
+  .life-ui .world-head h1 { font-size: 17px; margin: 0; } .life-ui .world-head h1 .sa { font-size: 11px; }
+  .life-ui .life-hud { font-size: 12px; gap: 3px 10px; margin-top: 3px; }
+  .life-ui .life-hud .lh-prana span, .life-ui .lh-hunger span { font-size: 10px; letter-spacing: .1em; }
+  .life-ui .lh-prana i, .life-ui .lh-hunger i { width: 74px !important; }
+  .life-ui .life-hud .world-narrate { padding: 3px 10px 3px 24px; font-size: 11.5px; } .life-ui .life-hud .world-narrate::before { left: 9px; width: 8px; height: 8px; margin-top: -4px; }
+  .life-ui .lh-tejas i, .life-ui .lh-tapas i { width: 64px; }
+  /* the rank: a chip in the top right, no bar */
+  .fx-panel { top: 6px; right: 8px; width: auto; max-width: 170px; font-size: 12px; }
+  .fx-panel .fx-rank { padding: 4px 10px; } .fx-panel .fx-rank i, .fx-panel .fx-rn .sa { display: none; } .fx-rn { font-size: 14px; }
+  .fx-panel.open { max-width: 240px; } .fx-list li { padding: 4px 8px; } .fx-next { display: none; }
+  /* the monster being fought, and the first fight's lesson, along the top middle */
+  .life-foe { top: 6px; padding: 4px 10px; } .life-foe b { font-size: 12px; }
+  .life-coach { top: 40px; bottom: auto; max-width: 42vw; padding: 6px 12px; } .life-coach b { font-size: 14px; } .life-coach span { font-size: 12.5px; }
+  /* the left thumb: the stick in the corner, run beside it */
+  .yatri-joy { left: 12px; bottom: 12px; width: 104px; height: 104px; }
+  .yatri-joy span { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  .yatri-run { left: 124px; bottom: 16px; width: 44px; height: 44px; } .yatri-run svg { width: 22px; height: 22px; }
+  /* the right thumb: strike and dodge in the corner, the siddhis and astras in rows above them */
+  .life-pad { right: 12px; bottom: 12px; gap: 8px; }
+  .life-pad .lp-icon { width: 50px; height: 50px; } .life-pad .lp-icon svg { width: 24px; height: 24px; }
+  .life-siddhis { right: 12px; bottom: 70px; gap: 6px; flex-wrap: nowrap; }
+  .life-siddhis .ls-icon { width: 38px; height: 38px; } .life-siddhis .ls-icon svg { width: 19px; height: 19px; }
+  .life-siddhis.life-siddhis2, .life-siddhis.life-astras { bottom: 114px; }
+  .life-rise { right: 12px; bottom: 158px; padding: 8px 14px; font-size: 13px; }
+  .fx-combo { right: 76px; bottom: 150px; } .fx-combo b { font-size: 30px; }
+  /* the bottom middle, between the thumbs: the guide, and the place's strip above it */
+  .yatri-guide { left: 50%; right: auto; bottom: 10px; max-width: calc(100vw - 2 * 186px); transform: translate(-50%, 10px); gap: 6px; padding: 4px 4px 4px 8px; }
+  .yatri-guide.show { transform: translate(-50%, 0); }
+  .yg-text small { display: none; } .yg-text b { font-size: 12px; max-width: 100%; } .yg-go { padding: 6px 10px; font-size: 12px; }
+  .yg-arrow { width: 24px; height: 24px; } .yg-arrow svg { width: 15px; height: 15px; }
+  .life-ui .world-strip, .life-ui .world-card.show ~ .world-strip { top: auto; bottom: 56px; left: 50%; width: calc(100vw - 2 * 186px); padding: 6px 6px 6px 12px; gap: 8px; transform: translate(-50%, 0); }
+  .life-ui .world-strip h2 { font-size: 15px; } .life-ui .world-strip .btn { padding: 6px 11px; font-size: 12px; } .life-ui .world-strip .ws-act { gap: 6px; flex-wrap: nowrap; }
+  .life-ui .world-strip .ws-x { width: 28px; height: 28px; }
+  /* what is told: toasts and banners in the upper middle, small */
+  .life-ui .life-toast { top: calc(64px + var(--k, 0) * 50px); max-width: 44vw; padding: 6px 12px; }
+  .life-ui .life-toast b { font-size: 14px; } .life-ui .life-toast small { font-size: 12px; }
+  .fx-banner { top: 18%; min-width: 0; max-width: 56vw; padding: 8px 18px 10px; } .fx-banner b { font-size: 21px; } .fx-banner span { font-size: 12.5px; }
+  .fx-pop.crit { font-size: 24px; }
+  /* a place's story or the missions: a sheet down the right side, the world still seen beside it */
+  .life-ui .world-card { top: 0; right: 0; bottom: 0; width: min(52vw, 440px); border-radius: 0; padding: 14px 16px; }
+  /* a choice or a card that speaks: scrolls inside the screen, compact */
+  .life-event { padding: 8px; align-items: start; overflow-y: auto; }
+  .life-event .le-card { max-height: calc(100dvh - 16px); overflow-y: auto; padding: 14px 18px; margin: auto; }
+  .life-event .le-art { max-height: 90px; }
+  .life-event .jm-text { font-size: 14.5px; margin: 6px 0; } .life-event .jm-opt { padding: 9px 12px; font-size: 14px; } .life-event .jm-opts { gap: 6px; }
+  .life-event h2 { font-size: 20px; }
+  .lpz-card { padding: 14px 18px; max-height: calc(100dvh - 24px); overflow-y: auto; } .lpz-card h2 { font-size: 22px; } .lpz-row { margin: 8px 0; }
+  .life-ui .world-hint { display: none !important; }
+  /* the janma, the court and the endings: a shorter card that scrolls */
+  /* (the view already pads for the top bar: the page and the stage add only a little) */
+  .life-page { padding: 8px 12px 10px; }
+  .janma-stage { margin-top: 0; min-height: calc(100dvh - var(--top) - 18px); padding: 8px; }
+  .jm-card { padding: 14px 20px; max-height: calc(100dvh - var(--top) - 34px); overflow-y: auto; }
+  .jm-card h1 { font-size: 26px; } .jm-card h2 { font-size: 21px; } .jm-card .jm-text { font-size: 14.5px; margin: 6px 0; }
+  .jm-card .jm-art { max-height: 120px; width: auto; }
+  .life-sum ul { grid-template-columns: repeat(6, 1fr); gap: 6px; } .life-sum li b { font-size: 18px; } .life-sum li span { font-size: 10px; }
+}
+/* the rank waits for the world to open, not drawn over the veil */ .life-ui .world-loading:not(.done) ~ .fx-panel { display: none; }
+@media (pointer: coarse), (orientation: landscape) and (max-height: 520px) { .life-ui .lh-keys { display: none; } }

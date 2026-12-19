@@ -133,7 +133,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
       const out = [];
       for (let k = 0; k < 14 && out.length < 3; k++) {
         const a = Math.random() * 6.283, r = 38 + Math.random() * 22, x = Y.pos.x + Math.sin(a) * r, z = Y.pos.z + Math.cos(a) * r;
-        if (walkable(x, z) && stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.r || 3) + 8)) out.push(M.add(!out.length && dark() ? 'vetala' : 'bhuta', x, z, { tag: 'night' }));
+        // (the night's creatures wait too, while the soul's first fight is still being taught: stir())
+        if (walkable(x, z) && stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.r || 3) + 8)) out.push(M.add(!out.length && dark() ? 'vetala' : 'bhuta', x, z, { tag: 'night', dormant: !taught() }));
       }
       nightOnes = out; St.nightfall();
     }

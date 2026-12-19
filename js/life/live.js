@@ -348,6 +348,7 @@ function live(q) {
   }
   const setFrozen = (on) => { if (open?.Y && !open.Y.dead) open.Y.frozen = on; };
   let loading = false, paused = false; // (the world's veil is still up; the player has paused, or gone away)
+  const onOpen = [], whenOpen = (f) => { if (loading) onOpen.push(f); else open?.timers.push(setTimeout(f, 900)); };
   // the world waits while a choice is open, a card is being read (the missions, a place's story), or it is paused
   const sync = () => setFrozen(loading || paused || !ev.hidden || card.classList.contains('show'));
   const cardWatch = new MutationObserver(sync); cardWatch.observe(card, { attributes: true, attributeFilter: ['class'] });
@@ -645,7 +646,8 @@ function live(q) {
   Promise.all([import('../scene/lokaWorld.js'), import('../scene/loadProgress.js')]).then(([{ mountLokaWorld }, { veil }]) => {
     if (!stage.isConnected) return;
     // until the veil lifts the life waits (its clock, and anything that would hunt the yatri)
-    loading = true; const lifeVeil = veil($('worldLoading'), { onLift: () => { loading = false; sync(); } });
+    // (what is said on arriving waits for the veil to lift, so it is said over the world and not over the loading)
+    loading = true; const lifeVeil = veil($('worldLoading'), { onLift: () => { loading = false; sync(); onOpen.splice(0).forEach((f) => open?.timers.push(setTimeout(f, 900))); } });
     w = mountLokaWorld(stage, W, {
       startAt: 0,
       nextPlace: () => { if (home && (L.hunger || 0) > 70) return W.stations.findIndex((s) => s.id === 'dwellers'); // hungry: home to eat
@@ -748,8 +750,8 @@ function live(q) {
     }
     if (home && L.from) { delete L.from; soul.save(); }
     // a child's first steps: watched over, and shown the way
-    if (home && L.age < SAFE_AGE && !seen(L, 'h:safe')) { L.seen['h:safe'] = 1; open.timers.push(setTimeout(() => toast('You are a child, watched over', `No monster hunts you until you are ${SAFE_AGE}. Follow the diyas to the shrines`), 1500)); }
-    if (!home && !L.seen['r:' + realm]) { L.seen['r:' + realm] = 1; open.timers.push(setTimeout(() => toast(`${R.name} · ${R.sa}`, R.arrive), 1200)); }
+    if (home && L.age < SAFE_AGE && !seen(L, 'h:safe')) { L.seen['h:safe'] = 1; whenOpen(() => toast('You are a child, watched over', `No monster hunts you until you are ${SAFE_AGE}. Follow the diyas to the shrines`)); }
+    if (!home && !L.seen['r:' + realm]) { L.seen['r:' + realm] = 1; whenOpen(() => toast(`${R.name} · ${R.sa}`, R.arrive)); }
     if (fast > 1) window.__life = { w, sys, L, onStation, Y: open.Y, ground: open.ground, walkable: open.walkable, realm, travel }; // ?fast is for testing: years pass 25× faster
   });
 

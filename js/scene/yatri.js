@@ -41,6 +41,27 @@ const fetchFigure = (k) => (LOADED[k] ??= Promise.all([import('three/addons/load
     return { g, clone: SU.clone };
   })).catch((err) => { delete LOADED[k]; throw err; }));
 
+// ---- how fast each walking clip carries the figure: its feet's backward speed while they are planted ----
+// The clips walk in place, so the ground a cycle covers is read from the feet: sampled over one cycle, the speed of a
+// foot in the lowest fifth of its height is the speed the ground must pass beneath it. Worked out once per figure
+// (in the file's own units; times the figure's scale, in the world's), so the steps can keep time with the ground and
+// the feet never skate. A clip that cannot be measured gets a plain guess.
+// Also where in the cycle the first foot comes down (its lowest point, 0..1), so two clips that start their cycles on
+// different feet can still be stepped together. Positions are read in the figure's own space, whatever holds it.
+function groundSpeed(scene, clip, feet) {
+  const mixer = new THREE.AnimationMixer(scene), a = mixer.clipAction(clip); a.play();
+  const N = 90, dt = clip.duration / N, v = new THREE.Vector3(), tracks = feet.map(() => []);
+  for (let i = 0; i <= N; i++) { mixer.setTime(i * dt); scene.updateMatrixWorld(true); feet.forEach((b, j) => { scene.worldToLocal(b.getWorldPosition(v)); tracks[j].push([v.y, v.z]); }); }
+  mixer.stopAllAction(); mixer.uncacheRoot(scene);
+  const speeds = tracks.map((s) => {
+    const ys = s.map((p) => p[0]), lo = Math.min(...ys), cut = lo + (Math.max(...ys) - lo) * 0.2, vs = [];
+    for (let i = 1; i < s.length; i++) if (s[i][0] < cut && s[i - 1][0] < cut) vs.push(-(s[i][1] - s[i - 1][1]) / dt);
+    return vs.length ? vs.reduce((x, y) => x + y, 0) / vs.length : NaN;
+  }).filter((x) => x > 0);
+  const y0 = tracks[0].map((p) => p[0]), contact = y0.indexOf(Math.min(...y0)) / N;
+  return { v: speeds.length ? speeds.reduce((x, y) => x + y, 0) / speeds.length : NaN, contact };
+}
+
 // bones the clips leave alone are set to the pose the mesh was bound in (the file's rest pose for them is the
 // template's, not the sculpt's), worked out from the skin's inverse bind matrices
 function holdBindPose(scene, re) {
@@ -139,11 +160,20 @@ export function createYatri(own) {
       // stand it on the ground at the pilgrim's height, facing the way the yatri walks (+z)
       scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(scene), s = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
       const holder = new THREE.Group(); holder.scale.setScalar(s); holder.position.y = -box.min.y * s; holder.add(scene);
-      const mixer = new THREE.AnimationMixer(scene), clip = (n) => n && g.animations.find((a) => a.name.endsWith(n));
+      const clip = (n) => n && g.animations.find((a) => a.name.endsWith(n));
+      // the ground each gait covers in a second, in world units (measured before the figure's own mixer plays)
+      const feet = []; scene.traverse((o) => { if (o.isBone && /foot/i.test(o.name) && !/toe|end/i.test(o.name)) feet.push(o); });
+      const measure = (c, guess) => { const m = c && feet.length ? groundSpeed(scene, c, feet) : null, v = m ? m.v * s : NaN;
+        return { v: Number.isFinite(v) && v > 0.2 ? v : guess, at: m?.contact || 0 }; };
+      const W = measure(clip(F.walk), 1.4), R = measure(clip(F.run), 5);
+      const gait = { walk: W.v, run: R.v, at: { walk: W.at, run: R.at } };
+      const mixer = new THREE.AnimationMixer(scene);
       const act = {}; for (const n of ['idle', 'walk', 'run', 'bow', 'sit']) { const c = clip(F[n]); if (c) { act[n] = mixer.clipAction(c); act[n].play(); act[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } }
+      // the walk and the run are not left to run on their own clocks: their time is set from the ground covered (below)
+      if (act.walk) act.walk.timeScale = 0; if (act.run) act.run.timeScale = 0;
       const bone = (n) => scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n)); // the loader drops dots from names
       letGo(fig);
-      fig = { holder, mixer, act, mine, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, once: F.once || [], w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
+      fig = { holder, mixer, act, mine, gait, phase: 0, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, once: F.once || [], w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
       root.add(holder); body.visible = false; root.add(lampHolder); lampHolder.scale.setScalar(SIMPLE);
       // the sage's lamp is the chakra in his hand: its glow rides at the disc's middle, and no diya is shown
       lampHolder.children[0].visible = !F.chakra;
@@ -160,19 +190,31 @@ export function createYatri(own) {
     setKind(k) { saveKind(k); load(k); },
     choice: pilgrimKind,
     dispose() { gone = true; letGo(fig); fig = null; },
-    // speed01: 0 standing, 1 walking, 2 running
+    // speed01: 0 standing, 1 walking, 2 running (speed / 6.5); speed: the same in world units a second, when known
     // bow01: 0 upright, 1 bowed low with joined hands (namaskara)
     // sit01: 0 standing, 1 seated in meditation (the story game's tapas)
-    update(dt, speed01, t, bow01 = 0, sit01 = 0) {
+    update(dt, speed01, t, bow01 = 0, sit01 = 0, speed = speed01 * 6.5) {
       if (fig) {
-        // blend standing, walking and running by speed; the steps keep time with the ground covered
-        const run = THREE.MathUtils.smoothstep(speed01, 1.15, 1.6), move = THREE.MathUtils.smoothstep(speed01, 0.04, 0.3), bow = fig.act.bow ? bow01 : 0, sit = fig.act.sit ? sit01 : 0, up = (1 - bow) * (1 - sit);
+        // The gait follows the ground actually covered, so the feet stay planted (no skating):
+        // - slow, the walk; quicker, the run, blended between the two by speed against each clip's own pace (gait);
+        // - both cycles share one phase, advanced by the distance walked over the blended stride, so the legs of the
+        //   two clips are always at the same point of the step and the blend never shuffles them.
+        const G = fig.gait, k = (x) => 1 - Math.exp(-x * dt); // (eased by rate, the same at any frame rate)
+        const move = THREE.MathUtils.smoothstep(speed, 0.12, 0.6);
+        const run = fig.act.run ? THREE.MathUtils.smoothstep(speed, G.walk * 1.25, Math.max(G.walk * 1.25 + 0.6, G.run * 0.75)) : 0;
+        const bow = fig.act.bow ? bow01 : 0, sit = fig.act.sit ? sit01 : 0, up = (1 - bow) * (1 - sit);
         const goal = { idle: (1 - move) * up, walk: move * (1 - run) * up, run: move * run * up, bow: bow * (1 - sit), sit };
         // a clip played once (the sage's bow) starts from its beginning each time it is called for
         for (const n of fig.once) if (fig.act[n] && goal[n] > 0.05 && fig.w[n] < 0.02) fig.act[n].time = 0;
-        for (const n in fig.act) { fig.w[n] += (goal[n] - fig.w[n]) * Math.min(1, dt * 8); fig.act[n].setEffectiveWeight(fig.w[n]); }
-        if (fig.act.walk) fig.act.walk.timeScale = THREE.MathUtils.clamp(speed01, 0.55, 1.4);
-        if (fig.act.run) fig.act.run.timeScale = THREE.MathUtils.clamp(speed01 / 2, 0.7, 1.4);
+        for (const n in fig.act) { fig.w[n] += (goal[n] - fig.w[n]) * k(10); fig.act[n].setEffectiveWeight(fig.w[n]); }
+        // the stride of one whole cycle, blended as the clips are; past the run's own pace the legs quicken with the
+        // ground, up to twice the clip's tempo (beyond that a little glide is kinder than a blur of legs)
+        const wr = fig.w.run / Math.max(1e-3, fig.w.walk + fig.w.run) || 0;
+        const strideW = G.walk * (fig.act.walk?.getClip().duration || 1), strideR = G.run * (fig.act.run?.getClip().duration || 1);
+        const stride = strideW + (strideR - strideW) * wr, tempoMax = 2 / ((fig.act.run || fig.act.walk)?.getClip().duration || 1);
+        fig.phase = (fig.phase + Math.min(speed / Math.max(0.1, stride), tempoMax) * dt) % 1;
+        // (each clip's own footfall is set at the shared phase, so the first foot comes down together in both)
+        for (const n of ['walk', 'run']) if (fig.act[n]) fig.act[n].time = ((fig.phase + G.at[n]) % 1) * fig.act[n].getClip().duration;
         // the bow itself, bent onto the spine after the animation. Last frame's bend is taken off first: the
         // mixer leaves a bone alone when its animated value has not changed, so a bend left on would pile up
         if (fig.bent) for (const b of fig.spine) b.rotateX(-fig.bent);
