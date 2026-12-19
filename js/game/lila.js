@@ -62,6 +62,7 @@ function play(id, back) {
     card: (html) => { const c = $('.lh-card'); c.innerHTML = html; c.hidden = false; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); clearTimeout(cardT); cardT = setTimeout(() => c.classList.remove('show'), 9000); },
     controls: (html) => { $('.lh-controls').innerHTML = html; },
     done: ({ title, sa, text }) => {
+      if (open !== me) return; // a journey already closed (or replaced by a new one) completes nothing
       const gained = yatra.learn('l:' + id, PUNYA); if (open) open.completed = true;
       $('.lh-controls').innerHTML = ''; $('.lh-hint').classList.remove('show'); $('.lh-card').classList.remove('show'); hud.status(title);
       const d = $('.lh-done'); d.hidden = false;

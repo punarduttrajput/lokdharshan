@@ -174,7 +174,8 @@ function dvipaMap() {
       <text x="${C}" y="${(C + lok.r1 + 14).toFixed(0)}" class="ch-label ch-faint" style="text-anchor:middle">beyond Lokaloka: the unlit (aloka)</text></g></svg>`;
 }
 export function dvipaInfo(id, kind = 'land') {
-  const d = DVIPAS.find((x) => x.id === id), b = BEYOND.find((x) => x.id === id);
+  // an unknown ring (a hand-typed #/bhumandala?ring=) shows Jambudvipa
+  const b = BEYOND.find((x) => x.id === id), d = DVIPAS.find((x) => x.id === id) || (b ? null : DVIPAS[0]);
   if (b) return `<p class="kicker">Beyond the seven</p><div class="sa">${b.sa}</div><h2>${esc(b.name)}</h2><p class="muted" style="margin-top:12px">${esc(b.note)}</p>`;
   if (kind === 'ocean') return `<p class="kicker">Ocean around ${esc(d.name)}</p><h2>${esc(d.ocean)}</h2><dl><dt>Width</dt><dd>${num(d.width)} yojanas, as wide as the dvipa it rings</dd><dt>Surrounds</dt><dd>${esc(d.name)}</dd></dl>`;
   return `<p class="kicker">Dvipa ${DVIPAS.indexOf(d) + 1} of 7</p><div class="sa">${d.sa}</div><h2>${esc(d.name)}</h2><p class="muted" style="margin-top:10px">${esc(d.note)}</p>
@@ -224,7 +225,8 @@ function jambuMap() {
     <text x="${C}" y="${C - R - 8}" fill="#DDE6FF" font-size="12" text-anchor="middle" font-family="Inter" pointer-events="none">NORTH</text><text x="${C}" y="${C + R + 20}" fill="#DDE6FF" font-size="12" text-anchor="middle" font-family="Inter" pointer-events="none">SOUTH · Lavana ocean</text></svg>`;
 }
 export function varshaInfo(id) {
-  const v = VARSHAS.find((x) => x.id === id);
+  // an unknown varsha shows Ilavrita, Meru's own
+  const v = VARSHAS.find((x) => x.id === id) || VARSHAS.find((x) => x.id === 'ilavrita') || VARSHAS[0]; id = v.id;
   const extra = id === 'ilavrita' ? `<dl><dt>Meru</dt><dd>${num(MERU.height)} yojanas high, ${num(MERU.below)} below ground; ${num(MERU.top)} wide at the summit, ${num(MERU.base)} at the foot</dd>
     <dt>Summit</dt><dd>${esc(MERU.summit)}</dd><dt>Buttresses</dt><dd>${MERU.buttresses.map((b) => `${b.name} (${b.dir}, ${b.tree.toLowerCase()})`).join('; ')}</dd><dt>Rivers</dt><dd>${MERU.rivers.join('; ')}</dd></dl>` : '';
   return `<p class="kicker">Varsha of Jambudvipa</p><h2>${esc(v.name)}</h2><p class="muted" style="margin-top:10px">${esc(v.note)}</p>${extra}${id === 'bharata' ? '<a class="btn gold" href="#/loka/bhur" style="margin-top:18px">Enter Bhurloka</a>' : ''}`;
@@ -232,6 +234,7 @@ export function varshaInfo(id) {
 
 // ---------------------------------------------------------------- Kala
 export function kalaView(sel = 'kali') {
+  if (!YUGAS.some((y) => y.id === sel)) sel = YUGAS.some((y) => y.id === 'kali') ? 'kali' : YUGAS[0].id; // an unknown ?yuga= shows the Kali yuga
   const total = YUGAS.reduce((a, y) => a + y.years, 0), C = 220, R = 170, w = 46;
   let a0 = -90;
   const segs = YUGAS.map((y) => { const a1 = a0 + (y.years / total) * 360, p = (a) => [C + R * Math.cos(a * Math.PI / 180), C + R * Math.sin(a * Math.PI / 180)], s = p(a0 + 0.8), e = p(a1 - 0.8), large = a1 - a0 > 180 ? 1 : 0, mid = (a0 + a1) / 2;

@@ -57,7 +57,8 @@ export async function verifyCode(email, token) {
   if (e) throw e;
 }
 // (the soul stays this account's in this browser: another account signing in here puts it aside, see attach)
-export async function signOut() { const c = await client(); await sync().catch(() => {}); await c.auth.signOut(); session = null; emit(); }
+// (scope local: only this browser signs out; the account's other devices keep their sign-in)
+export async function signOut() { const c = await client(); await sync().catch(() => {}); await c.auth.signOut({ scope: 'local' }); session = null; emit(); }
 
 // ---- guest to account ----
 // The first sign-in on this device: if the account has no soul yet, this guest soul becomes it. If the account has
@@ -69,7 +70,7 @@ const attach = () => (attaching ||= attachNow().finally(() => { attaching = null
 async function attachNow() {
   const c = await client(), uid = session?.user?.id; if (!uid) return;
   if (soul.soul().owner && soul.soul().owner !== uid) {
-    if (!soul.swap(uid)) { await c.auth.signOut(); session = null; error = 'This browser has no room to keep the other account’s soul'; emit(); return; }
+    if (!soul.swap(uid)) { await c.auth.signOut({ scope: 'local' }); session = null; error = 'This browser has no room to keep the other account’s soul'; emit(); return; }
     adopted(); emit();
   }
   const S = soul.soul();
@@ -77,13 +78,17 @@ async function attachNow() {
   if (S.owner === uid) return sync(true);
   const { data: row, error: e } = await c.from('souls').select('state, lives, updated_at').eq('user_id', uid).maybeSingle();
   if (e) throw e;
-  const blankHere = !S.lives && !S.life && !S.last;
-  if (!row || (!row.lives && !row.state?.life && !row.state?.last)) { soul.setOwner(uid); return sync(true); }
-  if (blankHere || confirm(`This account already has a soul (${row.lives} ${row.lives === 1 ? 'life' : 'lives'} lived). Take it up on this device? This browser's soul (${S.lives} lived) will be replaced.\n\nCancel keeps this browser's soul and signs you out.`)) {
+  const blankHere = !lived(S);
+  if (!row || (!row.lives && !lived(row.state))) { soul.setOwner(uid); return sync(true); }
+  const freed = row.state?.freed?.length ? ', and freed' : '';
+  if (blankHere || confirm(`This account already has a soul (${row.lives} ${row.lives === 1 ? 'life' : 'lives'} lived${freed}). Take it up on this device? This browser's soul (${S.lives} lived) will be replaced.\n\nCancel keeps this browser's soul and signs you out.`)) {
     soul.adopt({ ...row.state, pending: [] }, uid, row.updated_at); emit(); adopted(); return;
   }
-  await c.auth.signOut(); session = null; emit();
+  await c.auth.signOut({ scope: 'local' }); session = null; emit();
 }
+// whether a save has lived at all: a life lived or in progress, or, after moksha (soul.newCycle, which counts lives from
+// nought again), the record of the ways out found and the endings seen. Such a soul is never written over as empty
+export const lived = (s) => !!(s && (s.lives || s.life || s.last || s.freed?.length || Object.keys(s.endings || {}).length));
 
 // ---- the sync: the soul's row, then each life's row, its new events and how it ended, then the whole save ----
 export function unsent(S) {
@@ -96,13 +101,15 @@ export async function sync(force = false) {
   if (!force && Date.now() - lastSync < 5000) return true;
   busy = (async () => {
     try {
-      const uid = session.user.id, S = soul.soul();
+      const uid = session.user.id, S = soul.soul(), rev = S.rev;
       if (S.owner !== uid) return false; // (whose soul this is, attach settles first)
       const r = await push(await client(), S, uid);
       // a newer save made on another device: taken up here, with the lives this browser has still to send
       if (r?.pull) { soul.adopt({ ...r.pull.state, pending: S.pending || [] }, uid, r.pull.updated_at); adopted(); }
-      else { S.synced = S.rev + 1; soul.save(); }
-      lastSync = Date.now(); error = ''; return true;
+      // the cloud holds the save as it was when the sync began: the save about to be made marks that, unless the
+      // game saved while the sync was on the way, which leaves those saves still to send
+      else { S.synced = S.rev === rev ? rev + 1 : rev; soul.save(); }
+      lastSync = Date.now(); error = split || (soul.life()?.sync?.lost === 'split' ? SPLIT : ''); split = ''; return true;
     }
     catch (e) { fail(e); return false; }
     finally { busy = null; emit(); }
@@ -133,7 +140,9 @@ export async function push(c, S, uid) {
     }
     const row = ok(await c.from('souls').select('state, lives, updated_at').eq('user_id', uid).single());
     const changedHere = S.rev > (S.synced ?? -1);
-    if (row.updated_at !== S.cloudAt && (!changedHere || ahead(row.state, S))) return { pull: row };
+    // (the life here was also played on from another device, whose acts the book kept: that device's save goes on it)
+    const splitHere = S.life?.sync?.lost === 'split' && row.state?.life?.id === S.life.id;
+    if (row.updated_at !== S.cloudAt && (!changedHere || splitHere || ahead(row.state, S))) return { pull: row };
     at = row.updated_at;
   }
   throw new Error('The save is changing on another device');
@@ -143,24 +152,32 @@ export async function push(c, S, uid) {
 // row security refuses it, for good) is let go, so it cannot hold up the rest; any other failure stops here, to be
 // tried again from the same place.
 const REFUSED = new Set(['42501', '23503', '23514', '22P02']);
+// a life played on from the same point on two devices: the book keeps the acts that reached it first
+const SPLIT = 'This life was also lived on another device, and the book keeps that one: what was done here since is not counted';
+let split = '';
 async function book(c, S, uid) {
-  const ok = (r) => { if (r.error) throw r.error; };
+  const ok = (r) => { if (r.error) throw r.error; return r.data; };
   for (const L of [...(S.pending || []), ...(S.life ? [S.life] : [])]) {
     L.id ||= crypto.randomUUID(); L.sync ||= { row: false, n: 0, end: false }; L.g0 ||= { s: 0, r: 0, t: 0 }; // lives begun before Phase C
     if (L.sync.lost || (L.sync.wait && Date.now() - L.sync.wait < 15000)) continue; // (its birth is being asked of the server)
     try {
       if (!L.sync.row) {
-        // (born_at is the server's: the time the row arrives)
-        ok(await c.from('lives').upsert({ id: L.id, soul_id: uid, n: L.n, place: L.place, lean: L.lean, span: L.span, g0: L.g0 }, { onConflict: 'id', ignoreDuplicates: true }));
+        // (born_at is the server's: the time the row arrives. fresh: the first life after beginning again, so the
+        // server carries nothing over to it, even when it was begun offline and the birth function never heard)
+        ok(await c.from('lives').upsert({ id: L.id, soul_id: uid, n: L.n, place: L.place, lean: L.lean, span: L.span, g0: L.g0, fresh: !!L.fresh }, { onConflict: 'id', ignoreDuplicates: true }));
+        // the birth was asked of the server and its answer never came: the server may have made the row all the same
+        if (L.sync.asked) reconcile(L, ok(await c.from('lives').select('n, span, g0, tapas0, server_born').eq('id', L.id).maybeSingle()));
         L.sync.row = true;
       }
       while (L.sync.n < L.ledger.length) {
         const from = L.sync.n, part = L.ledger.slice(from, from + 200);
-        ok(await c.from('karma_events').upsert(part.map(({ t, type, punya, papa, g, note, ...data }, k) => ({ soul_id: uid, life_id: L.id, seq: from + k, t, type, data })), { onConflict: 'life_id,seq', ignoreDuplicates: true }));
+        if (!(await send(c, L.id, part.map(({ t, type, punya, papa, g, note, ...data }, k) => ({ soul_id: uid, life_id: L.id, seq: from + k, t, type, data }))))) {
+          L.sync.lost = 'split'; split = SPLIT; console.warn('life lived on another device too', L.id); break;
+        }
         L.sync.n = from + part.length;
       }
       // how it ended, once the last thought is known
-      if (L.cause && L.last && !L.sync.end) {
+      if (L.cause && L.last && !L.sync.end && !L.sync.lost) {
         ok(await c.from('lives').update({ cause: L.cause, last_thought: L.last, ended_at: new Date().toISOString() }).eq('id', L.id));
         L.sync.end = true;
       }
@@ -170,6 +187,40 @@ async function book(c, S, uid) {
     }
   }
   S.pending = (S.pending || []).filter((L) => !L.sync.lost && !(L.sync.row && L.sync.n >= L.ledger.length && L.sync.end));
+}
+// One batch of a life's acts into the book (an insert: the book refuses a place already taken, 23505). Acts already
+// there that are the same as these (a batch sent again because its answer was lost on the way) are let be, and the
+// rest sent; other acts in their places mean the life was played on from the same point on another device too, and
+// false is returned: the book keeps what reached it first.
+async function send(c, lifeId, rows) {
+  for (let todo = rows, i = 0; i < 4; i++) {
+    const r = await c.from('karma_events').insert(todo);
+    if (!r.error) return true;
+    if (r.error.code !== '23505') throw r.error;
+    const { data: had, error: e } = await c.from('karma_events').select('seq, t, type, data').eq('life_id', lifeId).gte('seq', rows[0].seq).lte('seq', rows[rows.length - 1].seq);
+    if (e) throw e;
+    const mine = new Map(rows.map((x) => [x.seq, x]));
+    if (!(had || []).every((h) => sameAct(h, mine.get(h.seq)))) return false;
+    const there = new Set((had || []).map((h) => h.seq)); todo = rows.filter((x) => !there.has(x.seq));
+    if (!todo.length) return true;
+  }
+  throw new Error('The book is busy: try again');
+}
+// the same act, as the book gives it back (jsonb keeps its keys in its own order, and t is a real)
+const canon = (x) => (Array.isArray(x) ? x.map(canon) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, canon(x[k])])) : x);
+const sameAct = (a, b) => !!b && a.type === b.type && Math.abs((+a.t || 0) - (+b.t || 0)) < 0.05
+  && JSON.stringify(canon(a.data ?? {})) === JSON.stringify(canon(JSON.parse(JSON.stringify(b.data ?? {}))));
+// The birth asked of the server came too late, so the browser played its own (birth, below); if the server made the
+// row all the same, its birth is the one the book holds and the judge reads. The life here takes it up as far as is
+// safe while it is being played: its number, its span, and the gunas and tapas it began with (the running ones moved
+// by as much). Its place and leaning stay, as the world is already built around them; the judge does not read them.
+function reconcile(L, row) {
+  const was = L.sync.asked;
+  if (!row?.server_born || L.cause || typeof was !== 'object') return;
+  if (Number.isInteger(row.n)) L.n = row.n;
+  if (row.span > 0) L.span = row.span;
+  if (row.g0) { L.g ||= {}; for (const k of ['s', 'r', 't']) L.g[k] = (L.g[k] || 0) + (+row.g0[k] || 0) - (+L.g0?.[k] || 0); L.g0 = { s: 0, r: 0, t: 0, ...row.g0 }; }
+  if (Number.isFinite(row.tapas0) && Number.isFinite(was.tapas)) L.tapas = Math.max(0, (L.tapas || 0) + row.tapas0 - was.tapas);
 }
 
 // ---- the server's two judgements; null means play on with the browser's own ----
@@ -184,7 +235,7 @@ async function call(name, body, ms) {
 }
 // the verdict of the life that has just ended: its events must all be there first
 export async function judge(L) {
-  if (!enabled || !L?.id) return null;
+  if (!enabled || !L?.id || L.sync?.lost) return null; // (a life the book does not hold as it was played here)
   await readyP;
   if (!session) return null;
   if (busy) await busy; // a sync begun earlier may not hold the last acts
@@ -195,8 +246,10 @@ export async function judge(L) {
 // own work (it may put this soul aside for another account's) and the sending of the life before (so the server
 // judges the life just lived, not an older one); the new life's own row waits meanwhile, so that the server can make
 // it. If the answer comes too late, the browser's birth stands and its row follows; the server, drawing from the
-// same life id (karma.js seeded), will have chosen the same birth for the same soul, so the row it may still write
-// names the birth that is being played.
+// same life id (karma.js seeded), draws the same chances; but what it draws from (the judged samskara, the soul's
+// practice, the boons allowed) may differ from this browser's, so the row it may still write can name another birth.
+// When this life's own row is sent (book), a row the server made is read back and taken up (reconcile); asked notes
+// the tapas the browser began the life with, for that.
 export async function birth(L) {
   if (!enabled || !L?.id) return null;
   L.sync ||= { row: false, n: 0, end: false }; L.sync.wait = Date.now();
@@ -207,6 +260,7 @@ export async function birth(L) {
     await withTimeout(attachP, left()).catch(() => {});
     if (soul.life() !== L) return null; // (another soul was taken up in its place)
     await withTimeout(sync(true), left()).catch(() => {});
+    L.sync.asked = { tapas: L.tapas || 0 };
     return await call('birth', { life_id: L.id, n: L.n, boons: L.boons || [], fresh: !!L.fresh }, Math.max(2000, left()));
   } finally { L.sync.wait = 0; }
 }

@@ -1393,3 +1393,109 @@ body:has(.life-siddhis2 button:not([hidden])) .life-siddhis.life-astras { bottom
 @media (max-width: 720px) { .yatri-run { left: 50px; bottom: 216px; } .free-walk:has(.world-card.show) .yatri-run { opacity: 0; pointer-events: none; } }
 @media (max-width: 640px) { .life-siddhis.life-siddhis2, .life-siddhis.life-astras { bottom: 224px; } body:has(.life-siddhis2 button:not([hidden])) .life-siddhis.life-astras { bottom: 276px; } }
 body.life-dying .yatri-run { display: none; }
+
+/* ---- the seeker's road and how a fight feels (js/life/fx.js, merit.js) ---- */
+.fx-pop { position: fixed; z-index: 35; transform: translate(-50%, 0); pointer-events: none; font: 700 20px/1 var(--sans); color: #fff; text-shadow: 0 2px 6px #000, 0 0 2px #000; white-space: nowrap; animation: fxRise 1.25s ease-out forwards; }
+.fx-pop.hit { color: #ffe7a8; }
+.fx-pop.crit { color: #fff; font-size: 30px; text-shadow: 0 0 14px #ffb347, 0 2px 6px #000; animation-name: fxCrit; }
+.fx-pop.hurt { color: #ff8a7a; font-size: 18px; transform: none; }
+.fx-pop.perfect { color: #9fe6ff; font: 700 22px/1 var(--display); letter-spacing: .04em; text-shadow: 0 0 16px #3fb7ff, 0 2px 6px #000; }
+.fx-pop.punya, .fx-pop.hud { transform: none; font-size: 15px; color: var(--gold-hi); }
+.fx-pop.merit { color: #d9c2ff; font-size: 15px; text-shadow: 0 0 10px #8a5cff, 0 2px 5px #000; }
+@keyframes fxRise { 0% { opacity: 0; translate: 0 8px; } 15% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -46px; } }
+@keyframes fxCrit { 0% { opacity: 0; scale: .5; } 18% { opacity: 1; scale: 1.25; } 35% { scale: 1; } 100% { opacity: 0; translate: 0 -40px; } }
+
+.fx-combo { position: absolute; right: 22px; bottom: 160px; z-index: 7; text-align: center; pointer-events: none; opacity: 0; transform: scale(.7); transition: opacity .3s, transform .3s; }
+.fx-combo.on { opacity: 1; transform: none; animation: fxPunch .25s ease-out; }
+.fx-combo b { display: block; font: 700 44px/1 var(--display); color: var(--gold-hi); text-shadow: 0 0 18px rgba(255,190,80,.8), 0 2px 8px #000; }
+.fx-combo small { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 4px #000; }
+.fx-combo.hot b { color: #fff; text-shadow: 0 0 22px #ff7a2a, 0 0 6px #ffcf6a, 0 2px 8px #000; }
+@keyframes fxPunch { 0% { transform: scale(1.5); } 100% { transform: none; } }
+
+.fx-banner { position: fixed; left: 50%; top: 34%; z-index: 36; transform: translate(-50%, -10px) scale(.96); opacity: 0; pointer-events: none; text-align: center; min-width: min(420px, 88vw); padding: 14px 26px 16px; border-radius: 16px; background: linear-gradient(180deg, rgba(40,26,8,.92), rgba(18,12,30,.92)); border: 1px solid var(--gold); box-shadow: 0 0 40px rgba(242,181,68,.35); transition: opacity .35s, transform .35s; }
+.fx-banner.in { opacity: 1; transform: translate(-50%, 0); }
+.fx-banner small { display: block; font-size: 11px; letter-spacing: .26em; text-transform: uppercase; color: var(--gold); }
+.fx-banner b { display: block; font: 600 28px/1.15 var(--display); color: var(--gold-hi); margin: 4px 0 2px; }
+.fx-banner span { color: rgba(255,255,255,.85); font-size: 14px; }
+.fx-banner.rank { border-color: #b69cff; box-shadow: 0 0 46px rgba(150,110,255,.45); background: linear-gradient(180deg, rgba(36,20,70,.94), rgba(14,10,30,.94)); }
+.fx-banner.rank small, .fx-banner.rank b { color: #e3d6ff; }
+.fx-banner.siddhi { border-color: #7fd0ff; box-shadow: 0 0 46px rgba(90,180,255,.4); }
+.fx-banner.goal { border-color: #8fe0a0; box-shadow: 0 0 40px rgba(110,220,140,.35); }
+
+.fx-panel { position: absolute; right: 18px; top: 18px; z-index: 6; width: 250px; pointer-events: auto; font-size: 13px; }
+.fx-rank { display: block; width: 100%; text-align: left; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(182,156,255,.5); background: rgba(16,10,32,.78); color: var(--ink); font: inherit; cursor: pointer; backdrop-filter: blur(6px); }
+.fx-rn { font: 600 16px var(--display); color: #e3d6ff; }
+.fx-rn .sa { font-size: 13px; color: #b69cff; margin-left: 4px; }
+.fx-rank i, .ls-rank i { display: block; height: 5px; margin: 5px 0 4px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.fx-rank i b, .ls-rank i b { display: block; height: 100%; background: linear-gradient(90deg, #8a5cff, #e3d6ff); transition: width .5s; }
+.fx-goals { color: var(--muted); }
+.fx-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.fx-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(14,10,24,.72); border: 1px solid rgba(255,255,255,.08); }
+.fx-list li small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.fx-list li.done { border-color: rgba(143,224,160,.55); color: #c9f5d3; }
+.fx-next { margin: 6px 2px 0; color: var(--muted); font-size: 12px; text-shadow: 0 1px 4px #000; }
+.life-pad.crit .lp-strike { box-shadow: 0 0 0 3px #fff, 0 0 26px #9fe6ff; }
+body.ripu-on .fx-panel, body.life-dying .fx-panel, body.ripu-on .fx-combo { display: none; }
+
+.life-sum { margin: 14px 0 6px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); }
+.life-sum ul { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.life-sum li { position: relative; padding: 8px; border-radius: 10px; background: rgba(0,0,0,.25); text-align: center; }
+.life-sum li b { display: block; font: 600 24px/1.1 var(--display); color: var(--gold-hi); }
+.life-sum li span { font-size: 11px; color: var(--muted); }
+.life-sum li.best { border: 1px solid var(--gold); }
+.life-sum li em { position: absolute; top: -8px; right: 6px; font-style: normal; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; padding: 1px 6px; border-radius: 8px; background: var(--gold); color: #1E1200; }
+.ls-rank { margin: 0; font-size: 13px; }
+.ls-rank small { color: var(--muted); }
+.jm-road { margin: 12px 0; }
+.jm-road .kicker { margin: 10px 0 0; }
+@media (max-width: 640px) {
+  .fx-panel { width: auto; max-width: 200px; right: 10px; top: 10px; }
+  .fx-panel:not(.open) .fx-rank i, .fx-panel:not(.open) .fx-rn .sa { display: none; }
+  .fx-combo { right: 14px; bottom: 236px; }
+  .fx-combo b { font-size: 34px; }
+  .life-sum ul { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .fx-pop, .fx-combo.on { animation: none; } }
+.ls-rank .sa, .jm-road .sa { font-size: 13px; color: #b69cff; display: inline; margin: 0; }
+
+/* ---- the play screen, pared down: the world first (live.js) ---- */
+.life-ui #lifeKicker { display: none; }
+.life-ui .world-head h1 { font-size: clamp(22px, 2.2vw, 30px); }
+.life-ui .world-head h1 .sa { font-size: .55em; }
+.life-ui .lh-hunger:not(.on) { display: none; }
+.life-ui .world-strip .kicker, .life-ui .world-strip .ws-line { display: none; }
+.life-ui .world-strip { padding-top: 8px; padding-bottom: 8px; }
+.life-ui .world-strip h2 { font-size: 20px; }
+.life-ui .world-hint { opacity: 0; pointer-events: none; transition: opacity .4s; left: 50%; right: auto; top: auto; bottom: 86px; transform: translateX(-50%); white-space: nowrap; }
+.life-ui .world-hint.show { opacity: 1; }
+.lh-keys { min-width: 0; padding-left: 11px; padding-right: 11px; }
+@media (hover: none) { .lh-keys { display: none; } }
+@media (max-width: 900px) { .life-ui .world-hint { white-space: normal; width: min(560px, calc(100vw - 32px)); text-align: center; border-radius: 12px; } }
+
+/* ---- readable at play size (the game-ui-ux skill: HUD text toward 18px at 1080p on PC, contrast 4.5:1) ---- */
+.life-ui .life-hud { font-size: 16px; }
+.life-ui .life-hud .lh-prana span, .life-ui .lh-hunger span { font-size: 12px; letter-spacing: .14em; }
+.life-ui .life-toast b { font-size: 17px; } .life-ui .life-toast small { font-size: 14px; color: rgba(255,255,255,.88); }
+.fx-panel { font-size: 14px; } .fx-goals, .fx-next, .fx-list li small { color: #c3cbe8; }
+.fx-combo small { font-size: 12px; }
+@media (min-width: 1600px) { .life-ui .life-hud { font-size: 18px; } .fx-panel { font-size: 16px; width: 290px; } .life-ui .life-toast b { font-size: 19px; } .life-ui .life-toast small { font-size: 16px; } }
+
+/* ---- the pause: a modal on top of the world, its focus kept inside (live.js) ---- */
+.life-pause { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: 16px; background: rgba(6,4,14,.62); backdrop-filter: blur(4px); }
+.life-pause[hidden] { display: none; }
+.lpz-card { width: min(440px, 100%); padding: 24px 26px; border-radius: 18px; background: rgba(16,12,28,.96); border: 1px solid rgba(242,181,68,.45); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.lpz-card h2 { font-size: 30px; margin: 6px 0 4px; }
+.lpz-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 14px 0; font-size: 15px; }
+.lpz-row input[type=range] { flex: 1; max-width: 200px; accent-color: var(--gold); }
+.lpz-check { justify-content: flex-start; }
+.lpz-check input { width: 18px; height: 18px; accent-color: var(--gold); }
+.lpz-card .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+
+/* the lesson of the first fight, above the buttons until its step is done (live.js coach) */
+.life-coach { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 8; max-width: min(520px, calc(100vw - 32px)); padding: 10px 18px; border-radius: 14px; text-align: center; pointer-events: none; background: rgba(16,30,60,.9); border: 1px solid #9fd4ff; box-shadow: 0 0 26px rgba(90,170,255,.35); }
+.life-coach b { display: block; color: #e3f2ff; font-size: 17px; } .life-coach span { color: #cfe6ff; font-size: 15px; }
+@media (max-width: 640px) { .life-coach { bottom: 300px; } }
+.life-coach { bottom: 208px; } @media (max-width: 640px) { .life-coach { bottom: 300px; } } @media (max-height: 500px) { .life-coach { bottom: auto; top: 96px; } }
+
+/* a place's card or the missions open: the rank chip steps aside, so the card's close button is never under it */
+.life-ui .world-card.show ~ .fx-panel { display: none; }

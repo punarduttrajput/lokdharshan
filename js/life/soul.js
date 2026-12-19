@@ -15,8 +15,9 @@ const KEY = 'lokdharshan.soul.v1', REV = KEY + '.rev', VERSION = 2;
 const blank = () => ({ v: VERSION, rev: 0, lives: 0, samskara: null, boons: [], endings: {}, codex: {}, life: null, last: null, owner: null, pending: [], savedAt: 0, cloudAt: null, synced: -1 });
 // a save of an older shape, made current: v1 (before the version) lacked rev and the cloud's marks
 export function migrate(s) {
+  // (the version is read from the save as it came: blank() would supply the current one to a save that has none)
   const o = { ...blank(), ...s };
-  if (!(o.v >= 2)) { o.pending = Array.isArray(o.pending) ? o.pending : []; o.rev = +o.rev || 0; o.cloudAt = null; o.synced = -1; o.v = 2; }
+  if (!(+s?.v >= 2)) { o.pending = Array.isArray(o.pending) ? o.pending : []; o.rev = +o.rev || 0; o.cloudAt = null; o.synced = -1; o.v = 2; }
   return o;
 }
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
@@ -43,13 +44,18 @@ let S = s0 ? migrate(s0) : blank();
 const hooks = new Set();
 export const onSave = (fn) => { hooks.add(fn); return () => hooks.delete(fn); };
 const storedRev = () => { try { return +(store()?.getItem(REV)) || 0; } catch { return 0; } };
+// what was last written, less the marks every save changes: a save with nothing new in it writes nothing, so two tabs
+// open on one life do not take up each other's saves in turn for ever (each taking-up redraws, and a redraw saves)
+let lastBody = '';
+const body = () => { const { rev, savedAt, ...rest } = S; return JSON.stringify(rest); };
 export const save = () => {
   // another tab has taken up this soul's newer save: this tab's world is out of date, and writes nothing
   if (stale) return;
   // another tab saved since this one last read: its save stands, and is taken up here instead of written over
-  if (storedRev() > S.rev) { const s = read(KEY); if (s && (+s.rev || 0) > S.rev) { S = migrate(s); taken(); return; } }
+  if (storedRev() > S.rev) { const s = read(KEY); if (s && (+s.rev || 0) > S.rev) { S = migrate(s); lastBody = body(); taken(); return; } }
+  const b = body(); if (b === lastBody && storage.ok) return;
   S.rev = Math.max(S.rev || 0, storedRev()) + 1; S.savedAt = Date.now();
-  if (write(KEY, S)) try { store()?.setItem(REV, String(S.rev)); } catch { /* the save itself holds rev */ }
+  if (write(KEY, S)) { lastBody = b; try { store()?.setItem(REV, String(S.rev)); } catch { /* the save itself holds rev */ } }
   hooks.forEach((f) => f(S));
 };
 // another tab's save: the soul in memory follows it, and the page is drawn again ('soul-adopted', main.js). A hidden
@@ -63,7 +69,7 @@ function taken() {
 globalThis.addEventListener?.('storage', (e) => {
   if (e.key !== KEY || e.newValue == null) return;
   let s; try { s = JSON.parse(e.newValue); } catch { return; }
-  if (s && typeof s === 'object' && (+s.rev || 0) > S.rev) { S = migrate(s); taken(); }
+  if (s && typeof s === 'object' && (+s.rev || 0) > S.rev) { S = migrate(s); lastBody = body(); taken(); }
 });
 globalThis.document?.addEventListener?.('visibilitychange', () => { if (stale && document.visibilityState === 'visible') taken(); });
 // another device's save, taken up whole (cloud.js); cloudAt: the cloud row's updated_at it came with
@@ -127,7 +133,11 @@ export function reborn(b) {
   L.sync.row = true; save();
 }
 // the server's verdict: its numbers stand in place of this browser's
-export function judged(v) { const L = S.life; if (!L || !v?.end) return; L.judged = v; L.punya = v.punya; L.papa = v.papa; if (v.g) L.g = v.g; save(); }
+// (the server's reading of a death defending others stands too, so the court's scenes agree with its verdict)
+export function judged(v) { const L = S.life; if (!L || !v?.end) return; L.judged = v; L.punya = v.punya; L.papa = v.papa; if (v.g) L.g = v.g; if (L.cause && typeof v.protecting === 'boolean') L.cause.protecting = v.protecting; save(); }
+// the verdict this browser reads, once: decided at the first reading of the book and kept, so the punya spent in
+// Svarga or the papa purified in a naraka cannot change it when the court is shown again (a reload)
+export function verdictOnce(read) { const L = S.life; if (!L) return null; if (!L.verdict) { L.verdict = read(L); L.atJudgement = { punya: L.punya, papa: L.papa }; save(); } return L.verdict; }
 
 // ---- Chitragupta's book: one event per act ----
 export function record(type, data = {}) {
@@ -141,8 +151,12 @@ export function record(type, data = {}) {
   if (r.wrong != null) L.wrongs.push(r.wrong);
   if (r.ripu) L.yields[r.ripu] = (L.yields[r.ripu] || 0) + 1;
   save();
+  recorded.forEach((f) => f(e));
   return e;
 }
+// told of each act as it is written (the page shows the punya rising, and counts it toward the day's goals)
+const recorded = new Set();
+export const onRecord = (fn) => { recorded.add(fn); return () => recorded.delete(fn); };
 
 // ---- the end of a life ----
 // the age at death goes with the cause, and a death defending others is read from the book as the server reads it
@@ -161,7 +175,9 @@ export function close(end, samskara) {
   // a liberation is remembered by the soul's record, even across new cycles (Phase F)
   if (!samskara && (end === 'vaikuntha' || end === 'brahmaloka')) S.freed = [...(S.freed || []), { end, n: L.n, lives: S.lives, at: new Date().toISOString() }];
   S.practice = Math.max(S.practice || 0, Math.floor(L.tapas || 0)); // the yoga practised is not lost
-  S.last = { n: L.n, end, cause: L.cause, age: Math.round(L.age), punya: L.punya, papa: L.papa, place: L.place };
+  // (the punya and papa as the book was read, before Svarga spent the one or a naraka purified the other)
+  const read = L.atJudgement || L;
+  S.last = { n: L.n, end, cause: L.cause, age: Math.round(L.age), punya: read.punya, papa: read.papa, place: L.place };
   // a signed-in soul keeps the ended life until all of it has reached the server (oldest first, as they are sent)
   if (S.owner && L.id && !(L.sync?.row && L.sync.n >= L.ledger.length && L.sync.end)) {
     const { seen, missions, ...keep } = L; S.pending = [...(S.pending || []), keep].slice(-200);

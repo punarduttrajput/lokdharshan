@@ -123,6 +123,47 @@ places' long descriptions (the explorer's content, English everywhere for now) a
   reachable. "You came to Entering Bhurloka" now reads "You came to Bhurloka". The account button is translated.
 The functions were redeployed (version 5).
 
+**The seeker's road (2026-12-19)** (`js/life/merit.js`, `fx.js`). A play-test found the life slow and quiet. This
+adds a layer of play on top of it. None of it is karma: nothing here is written in the book, sent to the judge or
+able to change a verdict.
+- **The feel of a fight.** A strike that lands shows its damage, shakes the screen and holds the monsters still for a
+  moment. Strikes in a row build a combo. A dodge at the last moment of a wind-up is a *perfect dodge*: the monsters
+  slow down and the next strike lands as hard as on an open monster.
+- **Monsters keep coming.** From age 8, monsters come out of the forest at the edge of sight, more of them and more
+  often as the life goes on, up to seven at a time. The judge's per-year caps still bound the punya they can give.
+- **Merit and ranks.** Merit comes from punya, slayings, combos, perfect dodges, missions, goals and years lived, and
+  it carries across lives and new cycles. There are ten ranks, from Sadhaka to Brahmarshi. Each brings a small perk
+  that is not karma: more prana, quicker strikes and dodges, a longer perfect-dodge window, faster healing.
+- **The sankalpa.** Three goals each day, the same all day. Once all three are kept, a harder three follow.
+- **Banners** mark a new rank, a siddhi, a mission or a goal. A life's end shows **this life in numbers** against
+  the soul's best, and the janma card shows the rank and the day's goals.
+- **Pacing.** "Be born" on the title screen goes straight to the birth. The first story of a life waits about a
+  minute.
+
+**The gamedev-skills redesign passes (2026-12-19).** Six passes, each following a skill from
+gamedev-skills/awesome-gamedev-agent-skills. The engine, the story and the saves are kept, as game-loop asks for an
+existing game.
+- **game-loop.** Lost progress is fixed first: a life pauses with P or Esc, or when the window loses focus or the page
+  is hidden. The pause is a modal that keeps focus inside it.
+- **game-feel.** Moments come in tiers (`TIERS` in `fx.js`): small, medium and large.
+  - The camera gets trauma: its shake is trauma², built from summed sines and decaying in real time. It is laid on the
+    camera only for the frame's render (`lokaWorld.js`).
+  - Hit-stop has one owner: 0.05 s for a blow and 0.12 s for a kill or a crit.
+  - A struck monster squashes and comes back with an ease-out-back.
+  - The pause sets the shake strength and can reduce flashing. Reduced motion starts the shake at 0.
+- **level-design.** The first fight of a soul is taught where failing costs little: one bhuta, with a two-step lesson
+  line, while every other monster waits. After that, pacing is a sawtooth: a rest after each fight is won, and
+  spikes at night.
+- **rpg.** `tests/balance.test.mjs` checks the numbers against targets:
+  - Strikes to overcome a monster and blows the yatri survives, by role (`js/life/kinds.js`).
+  - Minutes to each rank: 3–6 minutes for each of the first five, rising to an hour, at an estimated
+    `MERIT_PER_MINUTE`. Measure that estimate and retune it.
+  - Perks only ever grow.
+- **game-ui-ux.** HUD text is larger, and larger again above 1600 px. Contrast is raised, and the pause is a modal.
+- **camera-systems.** The swing behind the yatri uses 1 − e^(−rate·dt), so it is the same at any frame rate.
+- **web-game-playtest.** Play with real keys at 1024×600, phone portrait and phone landscape. It found that a strike
+  missed a monster standing on the yatri, which is now fixed.
+
 ## 1. The idea in one paragraph
 
 You are a soul. Every play begins with a **janma**, a birth, on the landing page. You are born into **Bhurloka**,

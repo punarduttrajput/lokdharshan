@@ -27,7 +27,9 @@ Deno.serve(async (req) => {
     if (!(await knock(admin, user.id))) return json({ error: 'Too soon: ask again in a moment' }, 429);
     const { data: soul } = await admin.from('souls').select('practice').eq('user_id', user.id).single();
 
-    // the life before (the latest row to arrive: born_at is the server's clock), judged now if it ended while offline
+    // the life before (the latest row to arrive: born_at is the server's clock), judged now if it ended while offline.
+    // (A life the soul began again with offline came with fresh on its row, which set the practice to nought then:
+    // migration 20261219000000; the life before is then of the new soul's own cycle)
     const { data: prev } = await admin.from('lives').select('*').eq('soul_id', user.id).order('born_at', { ascending: false }).limit(1).maybeSingle();
     let verdict: Record<string, any> | null = null;
     if (prev?.cause) verdict = await judgeRow(admin, user.id, prev);
@@ -43,7 +45,7 @@ Deno.serve(async (req) => {
     const B = birthOf({ samskara: verdict?.samskara ?? null, boons: allowed, practice: soul?.practice ?? 0 }, seeded(life_id));
     // the number the player sees: theirs, unless the life before shows it should be higher (not after beginning again)
     const num = fresh ? n : Math.max(n, (prev?.n ?? 0) + 1);
-    const { error } = await admin.from('lives').insert({ id: life_id, soul_id: user.id, n: num, place: B.place, lean: B.lean, span: B.span, g0: B.g, tapas0: B.tapas, server_born: true });
+    const { error } = await admin.from('lives').insert({ id: life_id, soul_id: user.id, n: num, place: B.place, lean: B.lean, span: B.span, g0: B.g, tapas0: B.tapas, server_born: true, fresh: !!fresh });
     if (error?.code === '23505') { // the browser's own row came first (its answer was too late): that birth stands
       const { data: row } = await admin.from('lives').select('*').eq('id', life_id).eq('soul_id', user.id).maybeSingle();
       if (row) return again(row);

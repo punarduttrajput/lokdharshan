@@ -3,7 +3,7 @@
 // and reports to the page through callbacks; the karma of what happens is written by the page (live.js).
 import * as THREE from 'three';
 import { createMonsters } from './monsters.js';
-import { YEARS_PER_MINUTE } from './soul.js';
+import { YEARS_PER_MINUTE, soul } from './soul.js';
 import { dayNight } from './daynight.js';
 import { createAnimals } from './animals.js';
 import { createSiddhis } from './siddhi.js';
@@ -15,7 +15,9 @@ import { ICON } from '../scene/icons.js';
 // a child is let be: until the age of the sacred thread (upanayana, at eight) no monster hunts the yatri
 export const SAFE_AGE = 8;
 
-export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, siddhi, astra, sites: siteHooks, fast = 1, realm = 'bhur' }) {
+// perks: what the seeker's rank brings (merit.js); fight: the hooks of how a fight feels (fx.js, through live.js)
+const PERKS = { strikeCd: 0.55, dodgeCd: 1.1, perfect: 0.45, regen: 2.5 };
+export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, siddhi, astra, sites: siteHooks, fast = 1, realm = 'bhur', perks = PERKS, fight = {} }) {
   return (api) => {
     const { Y, container, stations, trail, ground, walkable } = api;
     // only Bhurloka has its creatures and its story places; rakshasas and pishachas haunt the middle air too
@@ -35,16 +37,45 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
       for (const side of [1, -1]) { const off = 16 + (k % 3) * 5, x = x0 + (-dz / l) * off * side, z = z0 + (dx / l) * off * side;
         if (walkable(x, z) && clearOf(x, z, 14)) { spots.push([x, z]); break; } }
     }
-    if (haunted) spots.forEach(([x, z], k) => M.add(k % 3 === 2 ? 'bhuta' : 'rakshasa', x, z));
+    // (in Bhurloka they wait, not hunting, until the first fight of the soul has been taught: stir() below)
+    // (taught once for the soul; a soul that has already lived a life has met its monsters)
+    const S = soul(), taught = () => !earth || !!S.taught || (S.lives || 0) >= 1;
+    if (haunted) spots.forEach(([x, z], k) => M.add(k % 3 === 2 ? 'bhuta' : 'rakshasa', x, z, { dormant: !taught() }));
 
     // ---- the yatri's actions ----
     let strikeCd = 0, dodgeT = 0, dodgeCd = 0, swing = 0;
+    // the feel of a fight: a blow that lands holds the world still for a heartbeat (stopT); a perfect dodge slows the
+    // monsters for a moment (slowT) and readies a strike that lands as on an open monster (critT); strikes landed
+    // one after another make a combo
+    let stopT = 0, slowT = 0, critT = 0, combo = 0, comboAt = -9;
     const slash = new THREE.Sprite(api.own(new THREE.SpriteMaterial({ map: api.glowTex, color: new THREE.Color('#ffd77a'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
     slash.scale.set(5, 2.2, 1); api.scene.add(slash);
-    function strike() { if (Y.dead || Y.frozen || strikeCd > 0) return; strikeCd = 0.55; swing = 0.25; if (!M.strike()) A.struck(); }
+    // where a point of the world is on the screen (the numbers that rise from a blow)
+    const v3 = new THREE.Vector3();
+    function screenOf(p, up = 3.5) {
+      const r = api.renderer.domElement.getBoundingClientRect(); v3.set(p.x, p.y + up, p.z).project(api.camera);
+      return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, behind: v3.z > 1 };
+    }
+    function strike() {
+      if (Y.dead || Y.frozen || strikeCd > 0) return; strikeCd = perks.strikeCd; swing = 0.25;
+      const crit = critT > 0, n = M.strike(crit);
+      if (!n) { A.struck(); return; }
+      critT = 0; slash.material.color.set(crit ? '#ffffff' : '#ffd77a');
+      combo = t0 - comboAt < 2.2 ? combo + 1 : 1; comboAt = t0; fight.onCombo?.(combo);
+      // the tier of the blow (fx.js TIERS): large when it lands hard or ends the monster, medium otherwise. One hit-stop
+      // for the strike, however many it reached: the longest asked for, never added up
+      for (const h of M.hits) {
+        const tier = h.crit || h.m.hp <= 0 ? 'large' : 'medium'; stopT = Math.max(stopT, tier === 'large' ? 0.12 : 0.05);
+        const s = screenOf(h.m.pos); if (!s.behind) fight.onHit?.({ ...s, n: h.dmg, crit: h.crit, tier, m: h.m, combo });
+      }
+    }
     function tend() { if (Y.dead || Y.frozen) return; A.tend(t0); }
     function dodge() {
-      if (Y.dead || Y.frozen || dodgeCd > 0) return; dodgeCd = 1.1; dodgeT = 0.45;
+      if (Y.dead || Y.frozen || dodgeCd > 0) return; dodgeCd = perks.dodgeCd; dodgeT = 0.45;
+      // at the last moment of a monster's wind-up, near enough to have struck: a perfect dodge
+      const close = M.list.find((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - perks.perfect && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 9);
+      if (close) { slowT = 0.6; critT = 1.8; const s = screenOf(Y.pos, 2.5); fight.onPerfect?.(s); }
+      fight.onDodge?.(!!close || M.list.some((m) => m.state === 'wind' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 9));
       const k = Y.keys, back = !(k.has('f') || k.has('b') || k.has('l') || k.has('r')) && Math.hypot(Y.joy.x, Y.joy.y) < 0.2;
       const a = Y.heading + (back ? Math.PI : 0); Y.dash = { x: Math.sin(a), z: Math.cos(a), t: 0.25 };
     }
@@ -83,7 +114,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     // prana lost: to a monster's blow (the default cause), a naga's venom, or hunger
     function hurt(m, dmg, cause = { kind: 'slain', by: m?.K.name }, flash = true) {
       if (Y.dead) return;
-      L.prana = Math.max(0, L.prana - dmg); calmT = 0; if (flash) { onHurt?.(m, dmg); container.animate([{ boxShadow: 'inset 0 0 120px rgba(255,40,20,.7)' }, { boxShadow: 'inset 0 0 0 rgba(255,40,20,0)' }], { duration: 600 }); }
+      // (a blow taken is a medium moment: the monsters hold for it too; with flashing reduced, the red is a faint tint)
+      L.prana = Math.max(0, L.prana - dmg); calmT = 0; if (flash) { combo = 0; fight.onCombo?.(0); stopT = Math.max(stopT, 0.05); onHurt?.(m, dmg); const a = fight.flash?.() === false ? 0.25 : 0.7; container.animate([{ boxShadow: `inset 0 0 120px rgba(255,40,20,${a})` }, { boxShadow: 'inset 0 0 0 rgba(255,40,20,0)' }], { duration: 600 }); }
       if (L.prana <= 0) { Y.dead = true; Y.frozen = true; onDeath?.(cause); }
     }
     // a naga's bite: a blow, then venom that burns for a while (Parikshit died of Takshaka's bite, Bhagavata 12.6)
@@ -109,11 +141,40 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     const dark = () => (((L.tithi0 || 0) + DN.day) % 30) >= 15;
     function daybreak() { St.daybreak(); nightOnes.forEach((m) => { if (m.state !== 'gone' && m.state !== 'dying') { m.state = 'dying'; m.t = 0; } }); nightOnes = []; }
 
+    // ---- the land stirs: in Bhurloka, monsters keep coming out of the forest as the life goes on (more of them, and
+    // more often, as it grows older), at the edge of sight and never at a place's own ground ----
+    // The pacing is a sawtooth (the level-design skill): a quiet stretch after every fight is won, before the next
+    // comes; the nights are the spikes (more of them, sooner), the days are calmer.
+    // And a mechanic is taught where failing costs little: the first monster of the soul's play is one bhuta (the
+    // weakest, its blow the lightest), coming straight for the yatri at eight; until it is overcome, no other monster
+    // hunts. Overcome, the others wake (fight.onTaught)
+    let stirT = 20, teacher = null, fighting = false;
+    const spot = (r0, r1) => { for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, r = r0 + Math.random() * (r1 - r0), x = Y.pos.x + Math.sin(a) * r, z = Y.pos.z + Math.cos(a) * r;
+      if (walkable(x, z) && stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.r || 3) + 12)) return [x, z]; } return null; };
+    function stir(dt) {
+      if (!earth || L.age < SAFE_AGE) return;
+      if (!taught()) {
+        if (teacher && (teacher.state === 'gone' || teacher.state === 'dying')) {
+          S.taught = true; teacher = null; M.list.forEach((m) => { if (!m.K.friend) m.dormant = false; }); fight.onTaught?.(); stirT = 30; return;
+        }
+        if (!teacher && !Sd.state.sitting && !M.active().length) { const p = spot(20, 30); if (p) { teacher = M.add('bhuta', p[0], p[1], { tag: 'teach' }); teacher.state = 'hunt'; teacher.t = 0; onHunt?.(teacher); } }
+        return;
+      }
+      // a fight just won: the land is quiet for a while
+      const now = M.active().length; if (fighting && !now) stirT = Math.max(stirT, 25); fighting = now > 0;
+      stirT -= dt; if (stirT > 0) return;
+      const night = DN.night() > 0.5;
+      stirT = (Math.max(16, 34 - L.age * 0.25) + Math.random() * 10) * (night ? 0.6 : 1.15);
+      const cap = Math.min(7, 3 + Math.floor(L.age / 18) + (night ? 1 : 0)), alive = M.list.filter((m) => !m.K.friend && m.state !== 'gone' && m.state !== 'dying').length;
+      if (alive >= cap || Sd.state.sitting) return;
+      const p = spot(52, 76); if (p) M.add(Math.random() < 0.6 ? 'rakshasa' : 'bhuta', p[0], p[1]);
+    }
+
     let calmT = 0, hudT = 0;
     return {
       // the nearest monster on the hunt (for the HUD): its name, and how many blows it can still take
       foe() { let b = null, bd = 1e9; for (const m of M.active()) { if (m.state === 'dying' || m.state === 'gone') continue; const d = Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z); if (d < bd) { bd = d; b = m; } } return b && { name: b.K.name, hp: Math.max(0, b.hp), max: b.K.hp }; },
-      monsters: M, hours: DN, animals: A, siddhis: Sd, sites: St, astras: As, nearShrine, realm,
+      monsters: M, hours: DN, animals: A, siddhis: Sd, sites: St, astras: As, nearShrine, realm, screenOf,
       // a naga's bite from a story (Bhogavati's jewel), as from a naga met on the way
       bite() { bite(null); },
       get tithi() { return ((L.tithi0 || 0) + DN.day) % 30; },
@@ -126,7 +187,12 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         swing = Math.max(0, swing - dt);
         slash.material.opacity = swing * 3.2; slash.position.set(Y.pos.x + Math.sin(Y.heading) * 2.6, Y.pos.y + 2, Y.pos.z + Math.cos(Y.heading) * 2.6);
         if (Y.frozen && !Y.dead) return; // a life event is open: the world waits
-        M.update(dt, t, dodgeT > 0 || Sd.state.dodging);
+        // the monsters hold still for the heartbeat of a landed blow, and move slowly after a perfect dodge
+        stopT -= dt; slowT -= dt; critT -= dt;
+        if (combo && t - comboAt > 2.2) { combo = 0; fight.onCombo?.(0); }
+        M.update(stopT > 0 ? 0 : slowT > 0 ? dt * 0.35 : dt, t, dodgeT > 0 || Sd.state.dodging, dt);
+        pad.classList.toggle('crit', critT > 0);
+        stir(dt);
         // the rhythm of a fight, on the buttons: dodge as the red ring closes in, strike while a monster reels within reach
         pad.classList.toggle('warn', M.list.some((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - 0.45)); // (the last moment, when a dodge works)
         pad.classList.toggle('open', M.list.some((m) => m.state === 'open' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 5.2));
@@ -142,7 +208,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         if (L.hunger > 70 && !hungerWarned) { hungerWarned = true; onHungry?.(); } else if (L.hunger < 50) hungerWarned = false;
         if (venom > 0) { venom -= dt; hurt(null, dt * 4, { kind: 'snakebite' }, false); }
         if (L.hunger >= 100) hurt(null, dt * 1.6, { kind: 'starvation' }, false);
-        calmT += dt; if (calmT > 5 && !M.active().length && venom <= 0 && L.hunger < 100) L.prana = Math.min(L.pranaMax, L.prana + dt * 2.5);
+        calmT += dt; if (calmT > 5 && !M.active().length && venom <= 0 && L.hunger < 100) L.prana = Math.min(L.pranaMax, L.prana + dt * perks.regen);
         if (L.age >= L.span) { Y.dead = true; Y.frozen = true; onDeath?.({ kind: 'age' }); }
         if (t - hudT > 0.2) { hudT = t; onHUD?.({ near: M.active().length }); }
       },

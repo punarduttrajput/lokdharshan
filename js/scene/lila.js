@@ -263,9 +263,11 @@ export function meru(container, hud) {
   place(true);
 
   // controls: arrow keys or A/D, or the hold buttons for touch
-  const keys = new Set();
-  S.on(window, 'keydown', (e) => { if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'a', 'd', 'w', 's'].includes(e.key)) { keys.add(e.key); e.preventDefault(); } });
-  S.on(window, 'keyup', (e) => keys.delete(e.key));
+  // held keys are kept by the key itself (e.code), so Shift, Caps Lock or another layout cannot leave one stuck
+  const keys = new Set(), WALK_KEYS = ['arrowright', 'arrowleft', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'];
+  const keyOf = (e) => ({ KeyA: 'a', KeyD: 'd', KeyW: 'w', KeyS: 's' }[e.code] || (e.key || '').toLowerCase());
+  S.on(window, 'keydown', (e) => { const k = keyOf(e); if (WALK_KEYS.includes(k)) { keys.add(k); e.preventDefault(); } });
+  S.on(window, 'keyup', (e) => keys.delete(keyOf(e)));
   // the window losing focus swallows the key-ups (and the button's pointer-up): whatever was held is let go
   const letGo = () => { keys.clear(); hold.back = false; };
   S.on(window, 'blur', letGo); S.on(document, 'visibilitychange', () => { if (document.hidden) letGo(); });
@@ -277,10 +279,13 @@ export function meru(container, hud) {
   S.on(walkBtn, 'click', () => { hold.fwd = !hold.fwd; walkBtn.setAttribute('aria-pressed', String(hold.fwd)); walkBtn.textContent = hold.fwd ? 'Pause ❙❙' : 'Walk ›'; });
   const setBack = (v) => (e) => { hold.back = v; if (v) { backBtn.setPointerCapture?.(e.pointerId); if (hold.fwd) walkBtn.click(); } };
   S.on(backBtn, 'pointerdown', setBack(true)); S.on(backBtn, 'pointerup', setBack(false)); S.on(backBtn, 'pointercancel', setBack(false)); S.on(backBtn, 'lostpointercapture', setBack(false));
-  hud.status('Circuit 1 of 3 · tap Walk, or hold the → key');
+  // the status is a live region: written only when its words change, the progress in steps of 5%
+  let said = '';
+  const say = (s) => { if (s !== said) { said = s; hud.status(s); } };
+  say('Circuit 1 of 3 · tap Walk, or hold the → key');
 
   S.frame((dt, t) => {
-    dir = (hold.fwd || keys.has('ArrowRight') || keys.has('ArrowUp') || keys.has('d') || keys.has('w') ? 1 : 0) - (hold.back || keys.has('ArrowLeft') || keys.has('ArrowDown') || keys.has('a') || keys.has('s') ? 1 : 0);
+    dir = (hold.fwd || keys.has('arrowright') || keys.has('arrowup') || keys.has('d') || keys.has('w') ? 1 : 0) - (hold.back || keys.has('arrowleft') || keys.has('arrowdown') || keys.has('a') || keys.has('s') ? 1 : 0);
     if (!finished && dir) {
       theta += dir * SPEED * dt;
       const prog = theta - START;
@@ -290,7 +295,7 @@ export function meru(container, hud) {
         // a buttress passed for the first time tells its story
         for (const b of buttresses) { const d = ((b.a - START) % TAU + TAU) % TAU; if (!seen.has(b.name) && best >= d) { seen.add(b.name); hud.card(`<p class="kicker">${b.dir} · ${b.varsha ? b.varsha.name : ''}</p><h3>${b.name}</h3><p>${b.tree} grows on ${b.name}, the ${b.dir.toLowerCase()} buttress of Meru.${b.river ? ` The river ${b.river} flows ${b.dir.toLowerCase()} from here.` : ''}</p>${b.varsha ? `<p class="muted">${b.varsha.note}</p>` : ''}`); } }
         const c = Math.min(3, Math.floor(best / TAU) + 1);
-        hud.status(best >= GOAL ? 'Three circuits complete' : `Circuit ${c} of 3 · ${Math.round(((best % TAU) / TAU) * 100)}%`);
+        say(best >= GOAL ? 'Three circuits complete' : `Circuit ${c} of 3 · ${Math.floor(((best % TAU) / TAU) * 20) * 5}%`);
         if (best >= GOAL) {
           finished = true; hold.fwd = false;
           hud.done({ title: 'Pradakshina complete', sa: 'प्रदक्षिणा', text: 'Three circuits of Meru, keeping the mountain on your right, as the Sun’s chariot circles it each day (SB 5.21). Every lamp on the path is lit.' });
@@ -481,7 +486,8 @@ export function brahmanda(container, hud) {
     d.fly = { from: d.holder.position.clone(), q: d.holder.quaternion.clone(), to: new THREE.Vector3(0, yOf(i), 0), t: 0 };
     slots[i].material.opacity = 0;
     step++;
-    if (step === ORDER.length) setTimeout(() => hud.done({ title: 'The Brahmanda is whole', sa: 'ब्रह्माण्ड', text: `Fourteen worlds strung on the axis of Meru, from Satyaloka at the crown to Patala at the root${slips ? '' : ', set without a single slip'}.` }), 1000);
+    // (cleared if the stage closes first, so it cannot complete a journey opened after this one)
+    if (step === ORDER.length) { const doneT = setTimeout(() => hud.done({ title: 'The Brahmanda is whole', sa: 'ब्रह्माण्ड', text: `Fourteen worlds strung on the axis of Meru, from Satyaloka at the crown to Patala at the root${slips ? '' : ', set without a single slip'}.` }), 1000); S.cleanup(() => clearTimeout(doneT)); }
     else ask();
   }
   const ray = new THREE.Raycaster(), Q0 = new THREE.Quaternion(); // (Q0: a world's rest, upright on the axis)

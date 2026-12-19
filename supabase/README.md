@@ -17,12 +17,13 @@ Nothing waits on the network during play. Offline, the browser decides as before
 |---|---|
 | `migrations/20261210000000_soul_ledger.sql` | Tables `souls`, `lives`, `karma_events`; row security (each player only their own); column rights (the browser cannot write a verdict, or change or erase an event). |
 | `migrations/20261213000000_soul_guards.sql` | The server's clock for `lives.born_at` (the browser may no longer set it) and `souls.updated_at` (moves only when the save changes, so a device writes only over the copy it last saw); `lives.boons_granted_at` (Svarga boons spent once) and `lives.tapas0`; a 256 KB cap on a save, 4000 acts a life; `knock()`, one function call a moment apart per player. |
+| `migrations/20261219000000_soul_fresh.sql` | `lives.fresh` (the first life after "begin again", sent by the browser on the life's row too, so a life begun offline is honoured), and a trigger that sets the soul's practice to nought when such a row arrives. |
 | `deploy/build.mjs` | Writes `deploy/js/data/{janma,worlds,ripus}.js`, the trimmed data the functions are deployed with. |
 | `functions/judge` | `POST { life_id }` → the verdict of an ended life. Judged once; after that it stands. |
 | `functions/birth` | `POST { life_id, n, boons, fresh }` → the birth. Judges the life before first if it ended offline. |
-| `functions/_shared/soul.ts` | The caller's account, a service-role client, and judging one life. |
+| `functions/_shared/soul.ts` | The caller's account, a service-role client, and judging one life (with the ages its acts claim bounded by the server's clocks). |
 | `../js/life/cloud.js` | The browser side: sign-in, the sync, and the two calls (each falls back to the browser if slow or offline). |
-| `../tests/*.test.mjs` | `node tests/judge.test.mjs` and `node tests/sync.test.mjs`. |
+| `../tests/*.test.mjs` | `node tests/judge.test.mjs`, `node tests/sync.test.mjs` and `node tests/server-copy.test.mjs`. |
 
 ## Setting it up (once)
 
@@ -82,5 +83,19 @@ The project `ngjdmsynsgthmlfbjgtx` was set up on 2026-12-10 through the Supabase
   to the new account. A device already linked takes up the cloud's save when another device has saved since and
   nothing changed here, or when the cloud's is further along (more lives); otherwise it writes over the copy it saw.
 - "Begin again as a new soul" asks the next birth `fresh`, so nothing carries over from the account's old lives;
-  those lives stay in the book.
+  those lives stay in the book. A first life begun offline says so on its own row (`lives.fresh`): its arrival sets
+  the practice to nought, and the judge gives it no samskara, nor the offline lives after it any from before it.
+- The book takes each act once (an insert on `(life_id, seq)`). A batch sent again whose acts are already there, the
+  same, goes through; other acts in their places mean the life was played on from one save on two devices. The book
+  keeps the first to arrive: the browser stops sending that life, takes up the cloud's save when it holds that life,
+  and shows the player why (`cloud.status().error`).
+- When the birth function's answer comes too late, the browser plays its own birth, and the row the function may
+  still write is the one the judge reads. The browser reads that row back when it sends the life's own, and takes up
+  its number, span and starting gunas and tapas (its place and leaning stay: the world is already built).
+- The age an act claims is bounded by the server's clocks for a life the birth function made: no older than
+  `AGE0 + minutes since born_at (to the act's created_at) × 1.2 × 1.5 + 8` years; an act claiming more is judged at
+  that age. A life begun offline has no birth time the server saw, so its acts stand as dated. `YEARS_PER_MINUTE`
+  in `_shared/soul.ts` must match `js/life/soul.js` (`node tests/sync.test.mjs` checks). Test `?fast` signed out.
+- Deploy order for the 2026-12-19 fixes: apply `20261219000000_soul_fresh.sql` first (the browser now sends
+  `lives.fresh`, which an older database refuses), then deploy `judge` and `birth` again, then the site.
 - The `missions` table in GAME_PLAN.md is not made: missions travel in the save (`souls.state`) for now.

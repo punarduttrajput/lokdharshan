@@ -41,7 +41,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   renderer.setPixelRatio(gfxPR()); // Graphics: Low draws no extra pixels, a phone at most 1.5 a pixel (gfx.js)
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  container.appendChild(renderer.domElement);
+  // the picture says nothing to a screen reader; the buttons, the guide and the enemy panel beside it in the stage do
+  renderer.domElement.setAttribute('aria-hidden', 'true'); container.appendChild(renderer.domElement);
   const labels = new CSS2DRenderer(); labels.domElement.className = 'world-labels'; container.appendChild(labels.domElement);
 
   const scene = new THREE.Scene();
@@ -457,7 +458,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z); camera.position.set(Y.pos.x - Math.sin(Y.heading) * 15, Y.pos.y + 7, Y.pos.z - Math.cos(Y.heading) * 15);
     // a thumb-stick for touch screens
     if (matchMedia('(pointer: coarse)').matches) {
-      const joy = document.createElement('div'); joy.className = 'yatri-joy'; joy.innerHTML = '<span></span>'; container.appendChild(joy);
+      const joy = document.createElement('div'); joy.className = 'yatri-joy'; joy.setAttribute('aria-hidden', 'true'); joy.innerHTML = '<span></span>'; container.appendChild(joy);
       const knob = joy.firstChild; let id = null;
       const move = (e) => { const r = joy.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = Math.min(1, Math.hypot(dx, dy) / 46), a = Math.atan2(dy, dx);
         Y.joy.x = Math.cos(a) * m; Y.joy.y = -Math.sin(a) * m; knob.style.transform = `translate(${Math.cos(a) * m * 46}px, ${Math.sin(a) * m * 46}px)`; };
@@ -610,17 +611,18 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (Y.speed > 0.5 && !Y.dragging && (iy > 0.3 || (Y.auto && amount > 0.05 && Math.abs(ix) + Math.abs(iy) < 0.05))) {
       const off = camOff.subVectors(camera.position, controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z), behind = Y.heading + Math.PI;
       let da = behind - cur; da = Math.atan2(Math.sin(da), Math.cos(da));
-      const a = cur + da * Math.min(1, dt * 1.4); camera.position.x = controls.target.x + Math.sin(a) * dist; camera.position.z = controls.target.z + Math.cos(a) * dist;
+      // (eased by 1 − e^(−rate·dt), the camera-systems skill: the same swing at 30 frames a second as at 144)
+      const a = cur + da * (1 - Math.exp(-1.4 * dt)); camera.position.x = controls.target.x + Math.sin(a) * dist; camera.position.z = controls.target.z + Math.cos(a) * dist;
     }
     // having arrived, the yatri turns to face the station and the camera swings round behind them, unless the
     // visitor takes the view or walks on
     if (Y.face != null) {
       if (Y.dragging || Y.keys.size || Math.abs(Y.joy.x) + Math.abs(Y.joy.y) > 0.05) Y.face = null;
       else if (Y.speed < 0.6) {
-        let dh = Y.face - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * Math.min(1, dt * 4);
+        let dh = Y.face - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * (1 - Math.exp(-4 * dt));
         const off = camOff.subVectors(camera.position, controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z);
         let da = Y.face + Math.PI - cur; da = Math.atan2(Math.sin(da), Math.cos(da));
-        const a = cur + da * Math.min(1, dt * 2.2); camera.position.x = controls.target.x + Math.sin(a) * dist; camera.position.z = controls.target.z + Math.cos(a) * dist;
+        const a = cur + da * (1 - Math.exp(-2.2 * dt)); camera.position.x = controls.target.x + Math.sin(a) * dist; camera.position.z = controls.target.z + Math.cos(a) * dist;
         if (Math.abs(da) < 0.01 && Math.abs(dh) < 0.01) Y.face = null;
       }
     }
@@ -636,7 +638,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // ---- the way on: a compass to the next place not yet found, a line of small diyas on the path toward it,
   // and E (or the compass's button) to walk there ----
   const DIYAS = 12, diyas = [], camDir = new THREE.Vector3();
-  let guideI = -1, guideT = -1, guideEl = null;
+  let guideI = -1, guideT = -1, guideEl = null, guideSaid = '';
   if (Y && nextPlace) {
     // drawn over, not added to, the scene's light: an additive glow vanishes on a sunlit path
     // a flame: a teardrop of orange round a white-gold heart, with a soft halo
@@ -674,7 +676,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     let rel = Math.atan2(dx, dz) - Math.atan2(camDir.x, camDir.z); rel = Math.atan2(Math.sin(rel), Math.cos(rel));
     guideEl.querySelector('.yg-arrow').style.transform = `rotate(${-rel}rad)`;
     const title = stations[want].s.title;
-    guideEl.querySelector('b').textContent = `${title.length > 30 ? title.slice(0, 28) + '…' : title} · ${dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km'}`;
+    // to the nearest 5 m, and written only when it changes (each write is a mutation the translator reads)
+    const say = `${title.length > 30 ? title.slice(0, 28) + '…' : title} · ${dist < 1000 ? Math.round(dist / 5) * 5 + ' m' : (dist / 1000).toFixed(1) + ' km'}`;
+    if (say !== guideSaid) { guideSaid = say; guideEl.querySelector('b').textContent = say; }
     // the diyas: every few metres along the path, from where the yatri stands toward the place
     const from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), step = s.at >= from ? 1 : -1;
     diyas.forEach((d, k) => {
@@ -811,8 +815,19 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const forming = (t) => statues.some((st) => st.ready && st.start >= 0 && t >= st.start && !st.done);
   const isStill = (now, t) => now - touchedAt > 1500 && !flight && !forming(t)
     && (!Y || (Y.speed < 0.05 && !Y.auto && !Y.dragging && !Y.dead && !Y.busy?.() && !ripus?.active));
+  // ---- camera shake (the game-feel skill): trauma 0..1, added by a life's blows (fx.js) and decaying in real time;
+  // the shake is trauma² of a small offset made of summed sines (smooth, never a fresh random jump each frame), laid
+  // on the camera just for the frame's render and taken off again, so the follow and the controls never see it ----
+  let trauma = 0, shakeAt = 0; const shakeOff = new THREE.Vector3();
+  function shaken(now) {
+    const dt = Math.min(0.1, Math.max(0, (now - shakeAt) / 1000)); shakeAt = now;
+    trauma = Math.max(0, trauma - dt * 1.8); if (!trauma) return false;
+    const s = trauma * trauma, q = now / 1000;
+    shakeOff.set((Math.sin(q * 41) + Math.sin(q * 67.3)) * 0.3 * s, (Math.sin(q * 53.1) + Math.sin(q * 29.7)) * 0.2 * s, (Math.sin(q * 47.9) + Math.sin(q * 71.2)) * 0.3 * s);
+    camera.position.add(shakeOff); return true;
+  }
   renderer.setAnimationLoop((now) => {
-    const t0 = clock.getElapsedTime(), still = !first && isStill(now, t0);
+    const t0 = clock.getElapsedTime(), still = !first && isStill(now, t0) && !trauma;
     if (!gate(now, still)) return;
     const t = t0; time.value = reduce ? 0 : t;
     if (flight) {
@@ -843,7 +858,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // only nearby stations are named, so distant labels never pile up
     stations.forEach((st, i) => { const far = i === current || camera.position.distanceTo(st.g.position) > 52; if (st.far !== far) { st.far = far; st.label.element.classList.toggle('far', far); } });
     pits.forEach((p, i) => { p.disk.rotation.z = t * (0.4 + (i % 3) * 0.15); p.glow.material.opacity = 0.55 + 0.25 * Math.sin(t * 1.7 + i); });
+    const shook = shaken(now);
     composer.render(); labels.render(scene, camera);
+    if (shook) camera.position.sub(shakeOff);
     if (first) { first = false; onReady?.(); }
     adapt(t, still);
   });
@@ -883,6 +900,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
     free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null, get moved() { return Y?.moved || 0; },
+    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); },
     go, walkTo, place, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {

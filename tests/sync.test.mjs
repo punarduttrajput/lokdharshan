@@ -1,5 +1,6 @@
 ﻿// Run: node tests/sync.test.mjs
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,15 +18,19 @@ const cloud = await import(pathToFileURL(root + '/js/life/cloud.js'));
 const soul = await import(pathToFileURL(root + '/js/life/soul.js'));
 
 // a stand-in for the Supabase client: tables as arrays, with the same conflict rules as the migrations (souls'
-// updated_at is the server's, and moves only when the save changes), and a hook to fail a call
-const db = { souls: [], lives: [], karma_events: [] }; let failOn = null, calls = 0, clock = 0;
+// updated_at is the server's, and moves only when the save changes; an insert on a key already there is refused
+// whole, 23505), and a hook to fail a call
+const db = { souls: [], lives: [], karma_events: [] }, KEYS = { souls: ['user_id'], lives: ['id'], karma_events: ['life_id', 'seq'] }; let failOn = null, calls = 0, clock = 0;
 const stamp = () => new Date(Date.UTC(2026, 11, 13) + (++clock) * 1000).toISOString();
 const clone = (x) => JSON.parse(JSON.stringify(x));
 function from(table) {
-  const q = { op: 'select', filters: [], sel: false, single: false };
+  const q = { op: 'select', filters: [], within: [], sel: false, single: false };
   const run = () => {
     calls++; const f = failOn && failOn(table, calls, q); if (f) return { data: null, error: f === true ? new Error('network') : f };
-    const match = (x) => q.filters.every(([k, v]) => x[k] === v);
+    const match = (x) => q.filters.every(([k, v]) => x[k] === v) && q.within.every(([k, lo, hi]) => x[k] >= lo && x[k] <= hi);
+    if (q.op === 'insert') { const rows = [].concat(q.row), key = KEYS[table], same = (a, b) => key.every((k) => a[k] === b[k]);
+      if (rows.some((r, i) => db[table].some((x) => same(x, r)) || rows.some((o, j) => j < i && same(o, r)))) return { data: null, error: Object.assign(new Error('duplicate key'), { code: '23505' }) };
+      db[table].push(...rows.map(clone)); return { data: null, error: null }; }
     if (q.op === 'upsert') { for (const row of [].concat(q.row)) { const key = q.o.onConflict.split(','), hit = db[table].find((x) => key.every((k) => x[k] === row[k]));
       if (hit) { if (!q.o.ignoreDuplicates) Object.assign(hit, clone(row)); } else db[table].push(table === 'souls' ? { state: {}, lives: 0, updated_at: stamp(), ...clone(row) } : clone(row)); } return { data: null, error: null }; }
     if (q.op === 'update') { const hits = db[table].filter(match);
@@ -34,7 +39,8 @@ function from(table) {
     const rows = clone(db[table].filter(match)); return { data: q.single ? rows[0] ?? null : rows, error: null };
   };
   const b = {
-    upsert(row, o = {}) { Object.assign(q, { op: 'upsert', row, o }); return b; }, update(row) { Object.assign(q, { op: 'update', row }); return b; },
+    upsert(row, o = {}) { Object.assign(q, { op: 'upsert', row, o }); return b; }, insert(row) { Object.assign(q, { op: 'insert', row }); return b; },
+    gte(k, v) { q.within.push([k, v, Infinity]); return b; }, lte(k, v) { q.within.push([k, -Infinity, v]); return b; }, update(row) { Object.assign(q, { op: 'update', row }); return b; },
     select() { q.sel = true; return b; }, eq(k, v) { q.filters.push([k, v]); return b; }, single() { q.single = true; return b; }, maybeSingle() { q.single = true; return b; },
     then(res, rej) { return Promise.resolve(run()).then(res, rej); },
   };
@@ -136,6 +142,45 @@ ok(L2.n === 7 && L2.lean === 'r' && L2.prana === 125 && L2.sync.row && L2.g0.r =
 soul.judged({ end: 'svarga', punya: 30, papa: 1, g: { s: 3, r: 0, t: 0 } });
 ok(L2.punya === 30 && L2.judged.end === 'svarga', 'the server\'s verdict replaces the browser\'s numbers');
 
+// ---- the book refuses a place already taken: the same acts sent again go through; others mean a second device ----
+const M = soul.birth(); for (let i = 0; i < 30; i++) soul.record('tend', { what: 'cow', i, at: { b: 1, a: [2, { y: 1, x: 0 }] } });
+await cloud.push(fake, soul.soul(), uid);
+const inBook = () => db.karma_events.filter((e) => e.life_id === M.id).sort((a, b) => a.seq - b.seq);
+ok(inBook().length === 30 && M.sync.n === 30, 'a life\'s acts are inserted into the book');
+// the answer to the last batch was lost on the way: the batch is sent again, with an act done since (and the book
+// gives its acts back with their keys in its own order, as jsonb does)
+for (const e of inBook()) e.data = JSON.parse(JSON.stringify(e.data, Object.keys(e.data).reverse().concat('a', 'b', 'x', 'y')));
+M.sync.n = 20; soul.record('tend', { what: 'cow', i: 30 });
+await cloud.push(fake, soul.soul(), uid);
+ok(inBook().length === 31 && M.sync.n === 31 && !M.sync.lost, 'a batch sent again finds its own acts there, lets them be, and sends the one after');
+// another device took up this save and played on from the same point: its act reached the book first
+db.karma_events.push({ soul_id: uid, life_id: M.id, seq: 31, t: M.age, type: 'tend', data: { what: 'goat' } });
+otherDevice({ ...clone(db.souls[0].state), savedAt: 1 }); // (its save of the same life, older than this one)
+soul.record('tend', { what: 'cow', i: 31 }); soul.record('tend', { what: 'cow', i: 32 });
+r = await cloud.push(fake, soul.soul(), uid);
+ok(M.sync.lost === 'split' && inBook().length === 32 && inBook()[31].data.what === 'goat', 'other acts in their places: the book keeps the first to arrive, and this life sends no more');
+ok(cloud.unsent(soul.soul()) === 0 && r?.pull?.state?.life?.id === M.id, 'it is not counted unsent, and the other device\'s save of the life is taken up, though older');
+
+// ---- a birth asked of the server whose answer came too late: the row the server made is taken up ----
+const R = soul.birth(); R.sync.asked = { tapas: R.tapas || 0 };
+const rg = { ...R.g }, rg0 = { ...R.g0 }, rt = R.tapas || 0;
+db.lives.push({ id: R.id, soul_id: uid, n: R.n + 3, place: 'elsewhere', lean: 's', span: 71, g0: { s: 2, r: 0, t: 0 }, tapas0: rt + 6, server_born: true });
+soul.record('tend', { what: 'cow' }); const dg = R.g.s - rg.s;
+await cloud.push(fake, soul.soul(), uid);
+const rrow = db.lives.find((x) => x.id === R.id);
+ok(rrow.server_born && rrow.span === 71 && rrow.place === 'elsewhere', 'the server\'s row stands in the book');
+ok(R.n === rrow.n && R.span === 71 && R.g0.s === 2 && R.g.s === 2 + dg && R.tapas === rt + 6 && R.g.r === R.g0.r + (R.g.r - rg0.r - (R.g0.r - rg0.r)), 'and the life here takes up its number, span, and starting gunas and tapas');
+
+// ---- beginning again: the first life of the new soul says so on its row, even when begun offline ----
+soul.reset(); const F = soul.birth(); await cloud.push(fake, soul.soul(), uid);
+ok(F.fresh && db.lives.find((x) => x.id === F.id)?.fresh === true && db.lives.find((x) => x.id === M.id)?.fresh === false, 'the row of the first life after beginning again is fresh');
+
+// ---- a soul after moksha has lived, though it counts its lives from nought again ----
+ok(cloud.lived({ lives: 0, life: null, last: null, freed: [{ end: 'vaikuntha' }], endings: { vaikuntha: 'x' } }) && !cloud.lived({ lives: 0, life: null, last: null, endings: {} }), 'a freed soul is not taken for an empty one');
+// the server's measure of the game's pace is the game's own
+const ts = readFileSync(root + '/supabase/functions/_shared/soul.ts', 'utf8');
+ok(+ts.match(/YEARS_PER_MINUTE = ([\d.]+)/)?.[1] === soul.YEARS_PER_MINUTE, 'the judge bounds the ages of acts by the game\'s own years a minute');
+
 // a guest (no owner) keeps nothing pending
 soul.reset(); soul.setOwner(null); soul.birth(); soul.die({ kind: 'age' }); soul.setLast('self'); soul.close('bhur', null);
 ok(soul.soul().pending.length === 0, 'a guest soul keeps no pending lives');
@@ -155,9 +200,10 @@ const newer = { ...clone(soul.soul()), lives: 43, rev: soul.soul().rev + 2 };
 mem.set(KEY, JSON.stringify(newer)); mem.set(KEY + '.rev', String(newer.rev));
 soul.save();
 ok(JSON.parse(mem.get(KEY)).lives === 43 && soul.soul().lives === 43, 'a stale tab\'s save takes up the newer one instead of writing over it');
-await wait(350); soul.save(); ok(JSON.parse(mem.get(KEY)).rev === newer.rev + 1, 'then saves go on from there');
+// (a save with something new in it: soul.save writes nothing when nothing has changed)
+await wait(350); soul.soul().codex.t1 = 1; soul.save(); ok(JSON.parse(mem.get(KEY)).rev === newer.rev + 1, 'then saves go on from there');
 // a full storage: play goes on in memory, and the page can tell
-full = true; soul.save(); full = false;
+full = true; soul.soul().codex.t2 = 1; soul.save(); full = false;
 ok(soul.saveFailing() && soul.storage.error === 'QuotaExceededError' && heard['soul-save-failed'] === 1 && cloud.status().saveFailing, 'a save that cannot be written is told (soul-save-failed, saveFailing)');
 soul.save(); ok(!soul.saveFailing(), 'and the flag clears once a save is written again');
 // a save that cannot be read is kept aside, and a save of the old shape is brought up to date

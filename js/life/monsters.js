@@ -7,18 +7,10 @@ import * as THREE from 'three';
 import { sample, VERT, SMOKE_FRAG, EMBER_FRAG } from '../scene/ripu.js';
 import { loadRakshasa, makeRakshasa } from './rakshasaFigure.js';
 
-const C = (h) => new THREE.Color(h), GOLD = C('#ffd77a'), CALM = C('#f4f0ff');
-export const KINDS = {
-  // (a rakshasa, and Baka, walk as the sculpted figure once it has loaded: rakshasaFigure.js; figure: its tint)
-  rakshasa: { name: 'Rakshasa', sa: 'राक्षस', color: '#ff3b2a', hp: 3, dmg: 15, speed: 7, lunge: 26, aggro: 30, scale: 1.35, wind: 0.8, figure: true },
-  bhuta: { name: 'Bhuta', sa: 'भूत', color: '#7fd0ff', hp: 2, dmg: 9, speed: 9, lunge: 30, aggro: 24, scale: 1.05, wind: 0.6 },
-  // Phase D: the vetala that wakes on the darkest nights (slow, and its blow is heavy), and the yaksha who keeps the
-  // lake: no monster at all, he never hunts and cannot be struck
-  vetala: { name: 'Vetala', sa: 'वेताल', color: '#b8ff9a', hp: 4, dmg: 20, speed: 5.5, lunge: 22, aggro: 26, scale: 1.2, wind: 1.0 },
-  // Baka, who waits in his grove for Ekachakra's cart: he is Bhima's to end, not the yatri's (Mahabharata, Adi Parva)
-  baka: { name: 'Baka', sa: 'बक', color: '#c2281a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 2.6, wind: 1, friend: true, figure: '#d9a08a' },
-  yaksha: { name: 'Yaksha', sa: 'यक्ष', color: '#ffe08a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 1.5, wind: 1, friend: true },
-};
+const C = (h) => new THREE.Color(h), GOLD = C('#ffd77a'), CALM = C('#f4f0ff'), SQUASH = 0.18;
+// (the table of kinds is in kinds.js, which imports nothing, so tests/balance.test.mjs can check its numbers)
+import { KINDS } from './kinds.js';
+export { KINDS };
 
 export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y, ground, walkable, sfx, onHit, onSlay, onHunt, spare }) {
   const px = { value: 1 }, geos = {}, list = []; let gone = false; // (gone: this world has been left)
@@ -70,7 +62,11 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   }
 
   // ---- the yatri's strike: everything close and in front is hit ----
-  function strike() {
+  // crit: a strike right after a perfect dodge lands as hard as one on a monster left open. The monsters it reached
+  // are kept in `hits` (with the damage each took), for the numbers that rise from them (fx.js)
+  const hits = [];
+  function strike(crit = false) {
+    hits.length = 0;
     // the blow turns toward the nearest monster within reach, so a strike is never wasted on the camera's angle
     let near = null, nd = 5.2;
     for (const m of list) { if (!foe(m)) continue; const d = flat(m.pos, Y.pos); if (d < nd) { nd = d; near = m; } }
@@ -79,8 +75,9 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
     for (const m of list) {
       if (!foe(m)) continue;
       const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, d = Math.hypot(dx, dz);
-      if (d > 5.2 || (dx * fx + dz * fz) / (d || 1) < 0.2) continue;
-      m.hp -= m.state === 'open' ? 2 : 1; m.f.U.uFlash.value = 1; hit++;
+      // (a monster at the yatri's side, or right on them after its lunge, is in reach whichever way they face)
+      if (d > 5.2 || (d > 1.6 && (dx * fx + dz * fz) / d < 0.2)) continue;
+      const dmg = m.state === 'open' || crit ? 2 : 1; m.hp -= dmg; m.f.U.uFlash.value = 1; m.sq = SQUASH; hit++; hits.push({ m, dmg, crit: dmg > 1 });
       // pushed back a step (not out of reach of the next blow), and its wind-up broken
       glide(m, m.pos.x + (dx / (d || 1)) * 1.6, m.pos.z + (dz / (d || 1)) * 1.6, 100, 1);
       if (m.state === 'wind') { m.state = 'hunt'; m.t = 0; }
@@ -92,7 +89,8 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   // one gone (dissolved, or calmed and walked away): out of the scene, its own materials and figure freed
   function release(m) { const f = m.f; f.freed = true; scene.remove(f.group, f.ring); f.mats.forEach((x) => x.dispose()); f.model?.dispose(); }
 
-  function update(dt, t, dodging) {
+  // (realDt: the frame's own time, which a hit-stop or a slow moment does not hold back: the squash of a blow uses it)
+  function update(dt, t, dodging, realDt = dt) {
     px.value = renderer.getDrawingBufferSize(dbs).y * camera.projectionMatrix.elements[5] / 2;
     for (const m of list) {
       const f = m.f, K = m.K, d = flat(m.pos, Y.pos); m.t += dt;
@@ -142,7 +140,12 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
         f.model.pose(m.calm && m.state === 'dying' ? 'home' : m.state, Math.min(1, m.t / dur), Math.min(speed, 30), dt, t, f.U.uFlash.value, f.U.uAlpha.value * fade);
       }
       f.group.rotation.y = Math.atan2(Y.pos.x - m.pos.x, Y.pos.z - m.pos.z);
-      f.group.scale.setScalar(K.scale * (m.state === 'open' ? 0.92 : 1));
+      // struck: squashed wide and short, then back with a little overshoot (an ease-out-back over SQUASH seconds);
+      // it runs on real time, so it settles even while the hit-stop holds the monster
+      const sc = K.scale * (m.state === 'open' ? 0.92 : 1);
+      if (m.sq > 0) { m.sq = Math.max(0, m.sq - (realDt || dt)); const k = 1 - m.sq / SQUASH, b = 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2, w = 1.22 - 0.22 * b;
+        f.group.scale.set(sc * w, sc * (2 - w) * 0.92 + sc * 0.08, sc * w); }
+      else f.group.scale.setScalar(sc);
       f.group.visible = !m.hide && flat(m.pos, camera.position) < 240;
     }
     // the gone are let go: off the list (whoever still holds one sees it 'gone'), out of the scene, freed
@@ -180,5 +183,5 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   // garima: a monster that strikes a yatri as heavy as a mountain is left reeling
   const stun = (m, s = 2.6) => { if (m && m.state !== 'dying' && m.state !== 'gone') { m.state = 'open'; m.t = 0; m.stun = s; } };
   let nightK = 0, hidden = false;
-  return { add, strike, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; list.forEach(release); list.length = 0; } };
+  return { add, strike, hits, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; list.forEach(release); list.length = 0; } };
 }

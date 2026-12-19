@@ -126,10 +126,14 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
   const setNote = (s) => { if (note.textContent !== s) note.textContent = s; };
   let held = false, pressed = false;
   const down = () => { if (!held) pressed = true; held = true; act.classList.add('on'); }, up = () => { held = false; act.classList.remove('on'); };
-  act.addEventListener('pointerdown', (e) => { e.preventDefault(); down(); }); act.addEventListener('pointerup', up); act.addEventListener('pointerleave', up); act.addEventListener('pointercancel', up);
+  // a pointer presses and holds; a click that no pointer or Space began (Enter on the focused button, a screen
+  // reader's activation) is a short press of its own, so a pointer's own click does not press twice
+  let lastInput = -1e9;
+  act.addEventListener('pointerdown', (e) => { e.preventDefault(); lastInput = performance.now(); down(); }); act.addEventListener('pointerup', () => { lastInput = performance.now(); up(); }); act.addEventListener('pointerleave', up); act.addEventListener('pointercancel', up);
+  act.addEventListener('click', () => { if (!active || performance.now() - lastInput < 800) return; down(); setTimeout(up, 220); });
   const onKey = (e) => {
     if (e.key !== ' ' || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
-    if (!active) return; e.preventDefault();
+    if (!active) return; e.preventDefault(); lastInput = performance.now();
     if (e.type === 'keydown') { if (!e.repeat) down(); } else up();
   };
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);

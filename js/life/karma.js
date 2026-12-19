@@ -57,7 +57,8 @@ export function verdict(L) {
   const { s, r, t } = L.g, b = L.tags.bhakti || 0, j = L.tags.jnana || 0;
   // the name at the end: Vaikuntha for a life of bhakti, or one whose deeds or siddhis were given to the Lord (Phase F)
   if (L.last === 'name') return (b >= 4 || L.tags.arpana || L.tags.renounced) && s > t ? 'vaikuntha' : 'grace';
-  if (L.cause?.protecting) return 'svarga';
+  // (a life under the vow of arpana gave the fruit of even this deed away: Svarga is closed to it, as below)
+  if (L.cause?.protecting && !L.tags.arpana) return 'svarga';
   const sattva = s > r && s > t;
   if (sattva && L.last === 'self' && j >= 2) return 'brahmaloka';
   if (L.papa > L.punya && L.papa >= 6) return 'naraka';

@@ -36,25 +36,28 @@ const egg = `<svg viewBox="0 0 120 150" aria-hidden="true"><defs>
 // return to the life being lived, or go with Yama's messengers. The library, the worlds and the games are no longer
 // menus here; their content returns inside the story.
 const ENDS = { vaikuntha: 'Vaikuntha', brahmaloka: 'Satyaloka', svarga: 'Svarga', naraka: 'Naraka', bhur: 'Bhurloka', grace: 'Grace' };
+// the save is the browser's to change: every number in it is made a number before it reaches the page
+const N = (v) => Number(v) || 0;
 export function titleView() {
   const S = soulState(), L = S.life, last = S.last;
   const item = (href, label, sub, attrs = '') => `<li><a class="tm-item" href="${href}" ${attrs}><span class="tm-mark" aria-hidden="true"></span><span class="tm-label">${label}</span>${sub ? `<small>${sub}</small>` : ''}</a></li>`;
-  const first = L && !L.cause ? item('#/life/live', t('Return to your life'), `${t('Life')} ${L.n} · ${esc(L.place)} · ${Math.floor(L.age)} ${t('years')}`, 'data-primary')
-    : L ? item('#/life/court', t('Go with Yama’s messengers'), `${t('Life')} ${L.n} ${t('has ended')}`, 'data-primary')
-    : last ? item('#/life', t('Be born again'), `${t('After life')} ${last.n} · ${esc(ENDS[last.end] || '')}`, 'data-primary')
+  const first = L && !L.cause ? item('#/life/live', t('Return to your life'), `${t('Life')} ${N(L.n)} · ${esc(L.place)} · ${Math.floor(N(L.age))} ${t('years')}`, 'data-primary')
+    : L ? item('#/life/court', t('Go with Yama’s messengers'), `${t('Life')} ${N(L.n)} ${t('has ended')}`, 'data-primary')
+    : last ? item('#/life', t('Be born again'), `${t('After life')} ${N(last.n)} · ${esc(ENDS[last.end] || '')}`, 'data-primary')
     : item('#/life?first', t('Be born'), t('Begin as a soul, born into Bhurloka'), 'data-primary');
   const ends = Object.keys(S.endings || {}).length;
-  const status = L && !L.cause ? [`${t('Life')} ${L.n}`, esc(L.place)] : L ? [`${t('Life')} ${L.n}`, t('Your life has ended')] : last ? [`${t('After life')} ${last.n}`, `${esc(ENDS[last.end] || '')}`] : [t('A soul'), t('not yet born')];
+  const status = L && !L.cause ? [`${t('Life')} ${N(L.n)}`, esc(L.place)] : L ? [`${t('Life')} ${N(L.n)}`, t('Your life has ended')] : last ? [`${t('After life')} ${N(last.n)}`, `${esc(ENDS[last.end] || '')}`] : [t('A soul'), t('not yet born')];
+  const prana = L ? Math.max(0, Math.min(100, (N(L.prana) / (N(L.pranaMax) || 1)) * 100)) : 0;
   return `<section class="title-screen" aria-label="Lokdharshan">
     <div class="ts-vignette" aria-hidden="true"></div>
     <header class="ts-hud">
       <div class="ts-rank" style="--c:#F2B544">
         <span class="ts-orb" aria-hidden="true"></span>
         <div><small>${status[0]}</small><b>${status[1]}</b>
-          ${L && !L.cause ? `<div class="ts-punya"><span class="ts-bar" role="progressbar" aria-valuenow="${Math.round((L.prana / L.pranaMax) * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Prana')}"><i style="width:${(L.prana / L.pranaMax) * 100}%"></i></span><span><b>${L.punya}</b> ${t('punya')} · <b>${L.papa}</b> ${t('papa')}</span></div>` : ''}</div>
+          ${L && !L.cause ? `<div class="ts-punya"><span class="ts-bar" role="progressbar" aria-valuenow="${Math.round(prana)}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Prana')}"><i style="width:${prana}%"></i></span><span><b>${N(L.punya)}</b> ${t('punya')} · <b>${N(L.papa)}</b> ${t('papa')}</span></div>` : ''}</div>
       </div>
       <div class="ts-right"><dl class="ts-stats">
-        <div><dt>${t('Lives')}</dt><dd>${S.lives}</dd></div>
+        <div><dt>${t('Lives')}</dt><dd>${N(S.lives)}</dd></div>
         <div><dt>${t('Endings')}</dt><dd>${ends}<small>/6</small></dd></div>
       </dl>${accountChip()}</div>
     </header>

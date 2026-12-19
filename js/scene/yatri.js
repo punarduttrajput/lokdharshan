@@ -31,6 +31,16 @@ const FIGURES = {
     still: /clavicle|upperarm|lowerarm|hand|middle_01/ },
 };
 
+// each figure's file is fetched and read once, and copied for every yatri that walks as it: a skinned copy
+// (SkeletonUtils.clone), so the copy's skin follows its own bones. The clips are shared, the arms already taken out
+// of the sage's. A file that failed is tried again next time.
+const LOADED = {};
+const fetchFigure = (k) => (LOADED[k] ??= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')])
+  .then(([{ GLTFLoader }, SU]) => new GLTFLoader().loadAsync(FIGURES[k].file).then((g) => {
+    const re = FIGURES[k].still; if (re) g.animations.forEach((a) => { a.tracks = a.tracks.filter((tr) => !re.test(tr.name)); });
+    return { g, clone: SU.clone };
+  })).catch((err) => { delete LOADED[k]; throw err; }));
+
 // bones the clips leave alone are set to the pose the mesh was bound in (the file's rest pose for them is the
 // template's, not the sculpt's), worked out from the skin's inverse bind matrices
 function holdBindPose(scene, re) {
@@ -92,13 +102,21 @@ export function createYatri(own) {
   // ---- the animated figure ----
   let fig = null, kind = null, want = null, gone = false;
   const v = new THREE.Vector3(), out = { kind: null };
-  function dress(scene, F) {
+  // what the copies share with the file (its meshes and pictures) is given to the world once, to let go of when it
+  // closes; what each copy makes for itself (`mine`: its materials, the man's bare feet, the woman's palette) is let
+  // go of as soon as another figure takes its place
+  const shared = new Set(), share = (x) => { if (x && !shared.has(x)) { shared.add(x); own(x); } };
+  const letGo = (f) => { if (!f) return; root.remove(f.holder); f.mixer.stopAllAction(); f.mixer.uncacheRoot(f.mixer.getRoot()); f.mine.forEach((x) => x.dispose()); };
+  function dress(scene, F, mine) {
     scene.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true; o.frustumCulled = false; // a skinned figure's bounds do not follow its pose
-      const m = o.material; m.metalness = 0; m.roughness = 0.78;
+      share(o.geometry); if (Array.isArray(o.material)) return;
+      ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'].forEach((p) => share(o.material[p]));
+      const m = o.material = o.material.clone(); mine.push(m); m.metalness = 0; m.roughness = 0.78;
       if (F.colours?.[m.name]) m.color.set(F.colours[m.name]);
       if (F.feet?.material === m.name) {
+        o.geometry = o.geometry.clone(); mine.push(o.geometry);
         const p = o.geometry.attributes.position, col = new Float32Array(p.count * 3), dark = m.color.clone(), bare = C(F.feet.colour);
         for (let i = 0; i < p.count; i++) (p.getZ(i) < F.feet.below ? bare : dark).toArray(col, i * 3);
         o.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3)); m.vertexColors = true; m.color.set('#ffffff');
@@ -106,28 +124,26 @@ export function createYatri(own) {
       if (F.bands && m.map) {
         const cv = document.createElement('canvas'); cv.width = cv.height = 32; const cx = cv.getContext('2d');
         F.bands.forEach(([a, b, c]) => { cx.fillStyle = c; cx.fillRect(0, a, 32, b - a); });
-        const t = own(new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
-        m.map.dispose(); m.map = t;
+        const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+        mine.push(t); m.map = t;
       }
-      own(m); own(o.geometry);
     });
   }
   function load(k) {
     if (k === kind || k === want) return; want = k;
     const F = FIGURES[k];
-    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(F.file)).then((g) => {
+    fetchFigure(k).then(({ g, clone }) => {
       if (gone || want !== k) return;
-      const scene = g.scene; dress(scene, F);
+      const scene = clone(g.scene), mine = []; dress(scene, F, mine);
       if (F.still) holdBindPose(scene, F.still);
       // stand it on the ground at the pilgrim's height, facing the way the yatri walks (+z)
       scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(scene), s = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
       const holder = new THREE.Group(); holder.scale.setScalar(s); holder.position.y = -box.min.y * s; holder.add(scene);
-      if (F.still) g.animations.forEach((a) => { a.tracks = a.tracks.filter((tr) => !F.still.test(tr.name)); });
       const mixer = new THREE.AnimationMixer(scene), clip = (n) => n && g.animations.find((a) => a.name.endsWith(n));
       const act = {}; for (const n of ['idle', 'walk', 'run', 'bow', 'sit']) { const c = clip(F[n]); if (c) { act[n] = mixer.clipAction(c); act[n].play(); act[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } }
       const bone = (n) => scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n)); // the loader drops dots from names
-      if (fig) { root.remove(fig.holder); fig.mixer?.stopAllAction(); }
-      fig = { holder, mixer, act, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, once: F.once || [], w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
+      letGo(fig);
+      fig = { holder, mixer, act, mine, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, once: F.once || [], w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
       root.add(holder); body.visible = false; root.add(lampHolder); lampHolder.scale.setScalar(SIMPLE);
       // the sage's lamp is the chakra in his hand: its glow rides at the disc's middle, and no diya is shown
       lampHolder.children[0].visible = !F.chakra;
@@ -143,7 +159,7 @@ export function createYatri(own) {
     // change between the man and the woman (remembered for later visits)
     setKind(k) { saveKind(k); load(k); },
     choice: pilgrimKind,
-    dispose() { gone = true; },
+    dispose() { gone = true; letGo(fig); fig = null; },
     // speed01: 0 standing, 1 walking, 2 running
     // bow01: 0 upright, 1 bowed low with joined hands (namaskara)
     // sit01: 0 standing, 1 seated in meditation (the story game's tapas)

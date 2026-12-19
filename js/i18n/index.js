@@ -63,7 +63,7 @@ export function tx(s, l = lang(), depth = 0) {
   if (out == null && body.endsWith('…') && k.length >= 12) {
     const full = Object.keys(d).filter((x) => x.startsWith(k)); if (full.length === 1) { const r = d[full[0]]; out = r.length > k.length + 2 ? `${r.slice(0, k.length).trimEnd()}…` : r; }
   }
-  if (out == null) { out = body; if (depth === 0) MISSED.add(body); }
+  if (out == null) { out = body; if (depth === 0 && MISSED.size < 500) MISSED.add(body); } // (a sample is enough to find the gaps)
   out = lead + out + trail;
   if (depth === 0) { if (memo.size > 4000) memo.clear(); memo.set(s, out); }
   return out;
@@ -75,17 +75,40 @@ if (typeof window !== 'undefined') window.__i18nMissed = MISSED;
 // the page is watched while a language other than English is chosen: new text, and changed text, is put through tx.
 // Sanskrit (lang="sa", .sa, .dev), code, fields and anything the views translate themselves (data-i18n) are left alone.
 const SKIP = 'script,style,noscript,textarea,input,code,kbd,[lang="sa"],.sa,.dev,[data-i18n],[data-noi18n]';
-const wrote = new WeakMap();
+const ATTRS = ['title', 'aria-label', 'placeholder'];
+// what was written in place of each text and attribute, and the English it was made from, so a change of language
+// starts again from the English (labels that stay on the page, like the Brahmanda's, would otherwise keep the old one)
+const wrote = new WeakMap(), src = new WeakMap(), aWrote = new WeakMap(), aSrc = new WeakMap();
+function fixAttr(el, a) {
+  const v = el.getAttribute(a); if (!v || !/[A-Za-z]/.test(v) || aWrote.get(el)?.[a] === v) return;
+  const out = tx(v); if (out === v) return;
+  aSrc.set(el, { ...aSrc.get(el), [a]: v }); aWrote.set(el, { ...aWrote.get(el), [a]: out }); el.setAttribute(a, out);
+}
 function fix(node) {
   if (node.nodeType === 3) {
     const p = node.parentElement; if (!p || p.closest(SKIP)) return;
     const v = node.data; if (wrote.get(node) === v || !/[A-Za-z]/.test(v)) return;
-    const out = tx(v); wrote.set(node, out); if (out !== v) node.data = out;
+    const out = tx(v); wrote.set(node, out); if (out !== v) { src.set(node, v); node.data = out; } else src.delete(node);
   } else if (node.nodeType === 1) {
     if (node.closest(SKIP)) return;
-    for (const a of ['title', 'aria-label', 'placeholder']) { const v = node.getAttribute(a); if (v && /[A-Za-z]/.test(v)) { const out = tx(v); if (out !== v) node.setAttribute(a, out); } }
+    ATTRS.forEach((a) => fixAttr(node, a));
     const it = document.createTreeWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-    for (let n = it.nextNode(); n; n = it.nextNode()) { if (n.nodeType === 3) fix(n); else if (!n.matches(SKIP)) { for (const a of ['title', 'aria-label', 'placeholder']) { const v = n.getAttribute(a); if (v && /[A-Za-z]/.test(v)) { const out = tx(v); if (out !== v) n.setAttribute(a, out); } } } }
+    for (let n = it.nextNode(); n; n = it.nextNode()) { if (n.nodeType === 3) fix(n); else if (!n.matches(SKIP)) ATTRS.forEach((a) => fixAttr(n, a)); }
+  }
+}
+// a change of language: everything translated goes back to its English (where the page has not changed it since),
+// then, unless the choice is English, into the new language
+function refresh(root = document.body) {
+  const en = lang() === 'en', it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = it.nextNode(); n; n = it.nextNode()) {
+    if (n.nodeType === 3) {
+      const eng = src.get(n); if (eng != null && wrote.get(n) === n.data) n.data = eng;
+      src.delete(n); wrote.delete(n); if (!en) fix(n);
+    } else {
+      const s = aSrc.get(n), w = aWrote.get(n); aSrc.delete(n); aWrote.delete(n);
+      if (s) for (const a in s) if (w?.[a] === n.getAttribute(a)) n.setAttribute(a, s[a]);
+      if (!en && !n.closest(SKIP)) ATTRS.forEach((a) => fixAttr(n, a));
+    }
   }
 }
 let watcher = null;
@@ -95,17 +118,19 @@ export function watchText(root = document.body) {
     if (lang() === 'en') return;
     for (const m of list) {
       if (m.type === 'characterData') fix(m.target);
-      else if (m.type === 'attributes') { const v = m.target.getAttribute(m.attributeName); if (v && !m.target.closest(SKIP)) { const out = tx(v); if (out !== v) m.target.setAttribute(m.attributeName, out); } }
+      else if (m.type === 'attributes') { if (!m.target.closest(SKIP)) fixAttr(m.target, m.attributeName); }
       else m.addedNodes.forEach(fix);
     }
   });
-  watcher.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder'] });
+  watcher.root = root;
+  watcher.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   if (lang() !== 'en') fix(root);
 }
 
 export function setLang(l) {
   try { localStorage.setItem(KEY, l); } catch { /* lasts this visit */ }
   applyLang();
+  if (watcher) refresh(watcher.root);
 }
 export const nextLang = () => LANGS[(LANGS.findIndex(([k]) => k === lang()) + 1) % LANGS.length][0];
 export const langName = (l = lang()) => LANGS.find(([k]) => k === l)[1];

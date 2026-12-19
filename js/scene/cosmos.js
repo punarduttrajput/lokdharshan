@@ -58,7 +58,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   renderer.setClearColor(0x02040c);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  container.appendChild(renderer.domElement);
+  renderer.domElement.setAttribute('aria-hidden', 'true'); container.appendChild(renderer.domElement); // (the labels are the way in for a screen reader)
   const labels = new CSS2DRenderer();
   labels.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none';
   container.appendChild(labels.domElement);
@@ -83,7 +83,11 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   const glow = (color, size, opacity = 1) => { const m = new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }); const s = new THREE.Sprite(m); s.scale.setScalar(size); return s; };
   const label = (text, sa, cls = '', id) => {
     const el = document.createElement('div'); el.className = 'cosmos-label ' + cls; el.innerHTML = text + (sa ? `<small>${sa}</small>` : '');
-    if (id) { el.dataset.id = id; el.addEventListener('click', (e) => { e.stopPropagation(); focus(id); }); el.addEventListener('pointerenter', () => hover(id)); el.addEventListener('pointerleave', () => hover(null)); }
+    if (id) { el.dataset.id = id; el.addEventListener('click', (e) => { e.stopPropagation(); focus(id); }); el.addEventListener('pointerenter', () => hover(id)); el.addEventListener('pointerleave', () => hover(null));
+      // a world's name is a button for the keyboard too: Tab to it, Enter or Space to fly there
+      el.tabIndex = 0; el.setAttribute('role', 'button');
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focus(id); } });
+      el.addEventListener('focus', () => hover(id)); el.addEventListener('blur', () => hover(null)); }
     return new CSS2DObject(el);
   };
 

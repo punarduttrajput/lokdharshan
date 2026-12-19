@@ -207,7 +207,8 @@ export async function mountParticleDevata(container, { src, emblemSvg, color = '
   window.addEventListener('deviceorientation', onOrient);
 
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3(), ndc = new THREE.Vector2();
-  const onMove = (e) => { const r = renderer.domElement.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); if (ray.ray.intersectPlane(plane, hit)) U.uMouse.value.copy(points.worldToLocal(hit.clone())); };
+  let stirred = -1e9; // when the pointer last moved over the figure
+  const onMove = (e) => { stirred = performance.now(); const r = renderer.domElement.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); if (ray.ray.intersectPlane(plane, hit)) U.uMouse.value.copy(points.worldToLocal(hit.clone())); };
   const onLeave = () => U.uMouse.value.set(9, 9, 0);
   renderer.domElement.addEventListener('pointermove', onMove); renderer.domElement.addEventListener('pointerleave', onLeave);
 
@@ -217,12 +218,18 @@ export async function mountParticleDevata(container, { src, emblemSvg, color = '
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let tx = 0, ty = 0;
   const gate = frameGate(); // at most 60 frames a second on a phone (gfx.js)
+  // once the figure has settled only a slow shimmer is left: drawn at about 15 frames a second while nothing is
+  // leaning or being stirred, and not at all while the page is hidden
+  let drawn = -1e9;
   renderer.setAnimationLoop((now) => {
-    if (!gate(now)) return;
+    if (document.hidden || !gate(now)) return;
     const t = clock.getElapsedTime(), k = t - formStart;
     const form = reduce ? 1 : Math.min(1, k / FORM);
     // with no statue to reveal (an emblem), the particles simply stay
     const reveal = !art ? 0 : reduce ? 1 : Math.min(1, Math.max(0, (k - FORM - HOLD) / REVEAL));
+    const leaning = art && (Math.abs(tiltX * reveal - tx) > 0.02 || Math.abs(tiltY * reveal - ty) > 0.02);
+    if (form >= 1 && (!art || reveal >= 1) && !leaning && now - stirred > 1000 && now - drawn < 66) return;
+    drawn = now;
     U.uTime.value = reduce ? 0 : t;
     U.uForm.value = form; U.uReveal.value = reveal;
     // sway while gathering, settling square to the viewer by the time the figure is whole

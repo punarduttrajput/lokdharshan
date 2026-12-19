@@ -155,6 +155,8 @@ function ensureCosmos() {
   if (cosmos) return Promise.resolve(cosmos);
   cosmosLoading ??= import('./scene/cosmos.js').then(({ mountCosmos }) => {
     cosmos = mountCosmos(cosmosEl, { onFocus: (id) => { const c = document.getElementById('focusCard'); if (!c) return; c.innerHTML = focusCard(id); yatra.decorate(c); c.classList.toggle('show', !!id); document.body.classList.toggle('cosmos-focused', !!id); } });
+    // the player may have left home while it loaded: then it waits, still, until they come back
+    if (!atHome()) cosmos.setActive(false);
     return cosmos;
   }).catch((err) => {
     console.error(err);
@@ -169,6 +171,7 @@ function parse() {
   const [path, qs] = raw.split('?');
   return { parts: path.split('/').filter(Boolean), q: new URLSearchParams(qs || '') };
 }
+const atHome = () => !parse().parts[0];
 let cosmic = null;
 function render() {
   const { parts, q } = parse();
@@ -181,8 +184,17 @@ function render() {
   view.classList.toggle('over-cosmos', isHome);
   cosmosEl.classList.toggle('off', !isHome);
   cosmos?.setActive(isHome);
+  // the last view is let go before the next is built, so a page that fails to build cannot leave a world running
+  timers.forEach(clearTimeout); timers = []; clearTimeout(darshanT);
+  closeLila(true); closeLife();
+  // the hum of the Brahmanda plays on the title screen and the free egg, and fades as soon as you leave them
+  if (isHome) cosmic ??= createCosmicSound(); else { cosmic?.dispose(); cosmic = null; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  particles?.dispose(); particles = null;
+  coach?.dispose(); coach = null;
+  world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk', 'ripu-on');
   let html;
-  switch (a) {
+  try { switch (a) {
     case undefined: html = (titled ? titleView() : '') + cosmosOverlay(); break;
     case 'lokas': html = lokasView(); break;
     case 'loka': html = lokaView(b); break;
@@ -202,15 +214,7 @@ function render() {
     case 'janma': html = janmaView(); break;
     case 'life': html = lifeView(b); break;
     default: html = notFound();
-  }
-  timers.forEach(clearTimeout); timers = []; clearTimeout(darshanT);
-  closeLila(true); closeLife();
-  // the hum of the Brahmanda plays on the title screen and the free egg, and fades as soon as you leave them
-  if (isHome) cosmic ??= createCosmicSound(); else { cosmic?.dispose(); cosmic = null; }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-  particles?.dispose(); particles = null;
-  coach?.dispose(); coach = null;
-  world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk', 'ripu-on');
+  } } catch (err) { console.error(err); html = notFound(); } // a bad address (an unknown id in it) shows Not found
   const inWorld = (a === 'explore' && !!worldFor(b) && yatra.isOpen(b)) || (a === 'life' && (b === 'live' || b === 'beyond'));
   view.classList.toggle('over-world', inWorld); document.body.classList.toggle('in-world', inWorld);
   view.innerHTML = html;
@@ -239,7 +243,8 @@ function render() {
   document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', janma: 'yatra', life: 'life', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
   document.title = (a && b && a !== 'life' ? view.querySelector('h1')?.firstChild?.textContent.trim() : t(titleFor(a, b))) + ' — Lokdharshan';
   if (isHome) {
-    ensureCosmos().then((c) => { if (!c) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
+    // (the route may have changed while the Brahmanda loaded: it starts turning only if home is still the page)
+    ensureCosmos().then((c) => { if (!c || !atHome()) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
   } else {
     scrollTo(0, 0);
     view.focus({ preventScroll: true });
