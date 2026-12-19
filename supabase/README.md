@@ -69,6 +69,8 @@ The project `ngjdmsynsgthmlfbjgtx` was set up on 2026-12-10 through the Supabase
   unchanged): version 4 of both.
   The play-test fixes (2026-12-13: three new childhood situations, `nachiketa`, `aruni` and `upamanyu`, and more
   birthplaces in `birthOf`, with a soul that carries nothing born in any of the three leanings): version 5 of both.
+  The 2026-12-19 fixes (`lives.fresh`, the ages bounded by the server's clocks, and arpana closing Svarga to a death
+  defending others): the migration applied as `soul_fresh`, then version 7 of both, through the MCP server.
 
 ## Things to know
 
