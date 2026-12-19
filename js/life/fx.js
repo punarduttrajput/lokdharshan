@@ -83,6 +83,7 @@ export function createFx(ui) {
     merit(n, x, y) { if (n > 0) pop(`+${n} merit`, x == null ? { cls: 'merit' } : { x, y: y - 50, cls: 'merit' }); },
     rank(r) { banner('A new rank on the road', `${r.name} · ${r.sa}`, r.perk || '', 'rank'); play('shankh', 0.5, { dur: 4 }); drawPanel(); },
     siddhi(s) { banner('A siddhi comes', `${s.name} · ${s.sa}`, `Press ${s.key.toUpperCase()}`, 'siddhi'); play('shankh', 0.45, { dur: 4 }); },
+    season(R) { banner('The season turns', `${R.name} · ${R.sa}`, R.line, 'season'); play('ghanta', 0.25, { dur: 4 }); },
     mission(title) { banner('Mission complete', title, `+${MISSION_MERIT} merit`, 'mission'); play('ghanta', 0.45, { dur: 5 }); },
     goal(text, all) { banner(all ? 'The day’s sankalpa is kept' : 'Sankalpa kept', text, `+${all ? merit.GOAL_MERIT + merit.ALL_MERIT : merit.GOAL_MERIT} merit`, 'goal'); play('found', 0.4, { dur: 4 }); drawPanel(); },
     dispose() { timers.forEach(clearTimeout); timers.clear(); queue.length = 0; panel?.remove(); comboEl?.remove(); panel = comboEl = null; },

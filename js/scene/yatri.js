@@ -62,6 +62,25 @@ function groundSpeed(scene, clip, feet) {
   return { v: speeds.length ? speeds.reduce((x, y) => x + y, 0) / speeds.length : NaN, contact };
 }
 
+// ---- a rudraksha mala, as every sadhu on the road wears: dark seeds on a cord round the neck, a larger guru bead at
+// its foot. Built in the world's units at the figure's chest, then hung on its neck bone (attach keeps where it is,
+// whatever scale the rig's bones carry), so it moves with the body. One instanced draw. ----
+const BEAD = new THREE.SphereGeometry(1, 8, 6);
+function wearMala(scene, mine) {
+  const neck = []; scene.traverse((o) => { if (o.isBone && /neck/i.test(o.name)) neck.push(o); }); const nb = neck[0]; if (!nb) return null;
+  let top = scene; while (top.parent) top = top.parent; top.updateMatrixWorld(true); // (from the yatri's root down)
+  const at = nb.getWorldPosition(new THREE.Vector3()), q = scene.getWorldQuaternion(new THREE.Quaternion()), N = 21;
+  const mat = new THREE.MeshStandardMaterial({ color: '#5a2e16', roughness: 0.55 }); mine.push(mat);
+  const beads = new THREE.InstancedMesh(BEAD, mat, N), m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), r = new THREE.Quaternion();
+  for (let k = 0; k < N; k++) {
+    const a = (k / (N - 1)) * 2 - 1, guru = k === (N >> 1); // across the chest, from one collarbone down to the sternum and up to the other
+    p.set(a * 0.17, -0.06 - 0.34 * (1 - a * a), 0.09 + 0.05 * (1 - a * a)).applyQuaternion(q).add(at);
+    s.setScalar(guru ? 0.034 : 0.022); m.compose(p, r, s); beads.setMatrixAt(k, m);
+  }
+  beads.castShadow = false; beads.frustumCulled = false; nb.attach(beads);
+  return beads;
+}
+
 // bones the clips leave alone are set to the pose the mesh was bound in (the file's rest pose for them is the
 // template's, not the sculpt's), worked out from the skin's inverse bind matrices
 function holdBindPose(scene, re) {
@@ -175,6 +194,7 @@ export function createYatri(own) {
       letGo(fig);
       fig = { holder, mixer, act, mine, gait, phase: 0, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, once: F.once || [], w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
       root.add(holder); body.visible = false; root.add(lampHolder); lampHolder.scale.setScalar(SIMPLE);
+      fig.mala = wearMala(scene, mine);
       // the sage's lamp is the chakra in his hand: its glow rides at the disc's middle, and no diya is shown
       lampHolder.children[0].visible = !F.chakra;
       if (F.chakra && fig.hand) { holder.updateMatrixWorld(true); fig.lampAt = fig.hand.worldToLocal(scene.localToWorld(new THREE.Vector3(...F.chakra))); }

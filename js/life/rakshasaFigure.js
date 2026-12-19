@@ -75,6 +75,15 @@ export function loadRakshasa() {
   return shared;
 }
 
+// a soft ember glow, drawn once and shared by every rakshasa's eyes and the glow at its feet
+let EMBER = null;
+function emberTexture() {
+  if (EMBER) return EMBER;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  EMBER = new THREE.CanvasTexture(c); return EMBER;
+}
+
 // one rakshasa: its own skeleton and material over the shared geometry
 export function makeRakshasa(S, tint) {
   const bone = (name, at, parent, from) => { const b = new THREE.Bone(); b.name = name; b.position.set(at[0] - (from?.[0] || 0), at[1] - (from?.[1] || 0), at[2] - (from?.[2] || 0)); parent?.add(b); return b; };
@@ -91,6 +100,14 @@ export function makeRakshasa(S, tint) {
   mesh.castShadow = true; mesh.frustumCulled = false;
   const s = HEIGHT / S.size, holder = new THREE.Group(); holder.scale.setScalar(s); holder.position.y = -S.minY * s; holder.add(mesh);
   const b = { hips, chest, head, armL, foreL, armR, foreR, thighL, shinL, thighR, shinR }, rest = hips.position.clone();
+  // Its look, from the texts (Valmiki Ramayana; the Puranas): eyes that burn like embers, strength that grows with
+  // the night. The eyes ride on the head bone (they flare as it winds up a blow), and a smouldering red glow lies on
+  // the ground beneath it, so it reads at a distance and at night. Two sprites and a plane: three draws
+  const glowT = emberTexture(), U = S.size;
+  const eyeMat = new THREE.SpriteMaterial({ map: glowT, color: tint ? new THREE.Color(tint).lerp(new THREE.Color('#ffd27a'), 0.5) : new THREE.Color('#ffb03a'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const eyes = [-1, 1].map((sx) => { const e = new THREE.Sprite(eyeMat); e.position.set(sx * 0.03 * U, 0.062 * U, 0.095 * U); /* (on the face, just before it, so the head never hides them) */ e.scale.setScalar(0.07 * U); head.add(e); return e; });
+  const auraMat = new THREE.MeshBasicMaterial({ map: glowT, color: '#ff3b1a', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+  const auraGeo = new THREE.PlaneGeometry(0.9 * U, 0.9 * U), aura = new THREE.Mesh(auraGeo, auraMat); aura.rotation.x = -Math.PI / 2; aura.position.y = S.minY + 0.01 * U; root.add(aura);
   const st = { phase: Math.random() * 6, amt: 0, last: null };
   const FLASH = new THREE.Color('#ff6a3a');
   return {
@@ -135,7 +152,12 @@ export function makeRakshasa(S, tint) {
       mat.emissive.copy(FLASH).multiplyScalar(flash * 0.8);
       const fading = alpha < 0.999; if (mat.transparent !== fading) { mat.transparent = fading; mat.needsUpdate = true; }
       mat.opacity = alpha; mesh.visible = alpha > 0.01;
+      // the eyes burn steadily, flare as it winds up, and go out as it is overcome; the glow beneath breathes
+      const flare = state === 'wind' ? 1.6 : state === 'open' ? 0.4 : 1, out = state === 'dying' ? Math.max(0, 1 - k * 2) : 1;
+      eyeMat.opacity = Math.min(1, (0.75 + 0.25 * Math.sin(t * 7)) * flare) * out * alpha;
+      eyes.forEach((e) => e.scale.setScalar(0.07 * U * (state === 'wind' ? 1.3 : 1)));
+      auraMat.opacity = (0.28 + 0.1 * Math.sin(t * 2.2)) * out * alpha * (state === 'wind' ? 1.5 : 1);
     },
-    dispose() { mat.dispose(); },
+    dispose() { mat.dispose(); eyeMat.dispose(); auraMat.dispose(); auraGeo.dispose(); },
   };
 }

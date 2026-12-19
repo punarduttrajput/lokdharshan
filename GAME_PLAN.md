@@ -164,6 +164,24 @@ existing game.
 - **web-game-playtest.** Play with real keys at 1024×600, phone portrait and phone landscape. It found that a strike
   missed a monster standing on the yatri, which is now fixed.
 
+**Birth, seasons and the beings (2026-12-19).**
+- **A birth.** A new life is first seen being born (`js/scene/birth.js`): a seed of light spirals down from above,
+  a lotus of light opens, a pillar of light stands, petals scatter, the conch and the bell sound, and the yatri rises
+  out of the light. The camera moves from overhead to behind the yatri on the birth's own clock, so the slow first
+  frames of a world cannot put it out of step. A tap or key skips it; with reduced motion it is not shown.
+- **The six ritus.** Each day of a life is one season (`js/scene/weather.js`): Vasanta's petals, Grishma's heat
+  motes, Varsha's rain and soft lightning, Sharad's falling leaves, Hemanta's mist, and Shishira's snow. A life is
+  born in Vasanta. The seasons use one GPU particle draw (300, 1500 or 4000 particles by device), thicken the fog,
+  set the rain and wind sounds, and are announced by a banner.
+- **The forest and the waterfall.** The wood where a life begins is denser and greener, with flowers and ferns
+  along the first stretch of the path (`realWorlds.js`). The Ganga's descent has a visible waterfall, with a pool
+  and mist (`js/scene/waterfall.js`).
+- **The beings.**
+  - The rakshasa has ember eyes that flare as it winds up a blow, and a smouldering glow at its feet
+    (Valmiki Ramayana).
+  - The bhuta is the pale ash-blue of Shiva's ganas.
+  - The yatri wears a rudraksha mala.
+
 ## 1. The idea in one paragraph
 
 You are a soul. Every play begins with a **janma**, a birth, on the landing page. You are born into **Bhurloka**,

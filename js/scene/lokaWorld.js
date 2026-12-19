@@ -12,10 +12,13 @@ import { NARAKAS } from '../data/worlds.js';
 import { emblem as emblemSvg } from '../art/emblems.js';
 import { createReal } from './realWorlds.js';
 import { createYatri } from './yatri.js';
+import { createBirth } from './birth.js';
+import { createWeather } from './weather.js';
+import { createWaterfall } from './waterfall.js';
 import { createRipus, ripuPlaces } from './ripu.js';
 import { RIPU_WORLDS } from '../data/ripus.js';
 import { createSound } from './sound.js';
-import { gfxChoice, gfxLow, gfxPR, frameGate } from './gfx.js';
+import { gfxChoice, gfxLow, gfxLite, gfxPR, frameGate } from './gfx.js';
 import { t } from '../i18n/index.js';
 import { ICON } from './icons.js';
 
@@ -35,7 +38,8 @@ const GLSL_NOISE = `float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)
   float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 3.1; a *= .5; } return s; }`;
 const canvasTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, life, startAt = 0, nextPlace } = {}) {
+// weather: a life in Bhurloka has seasons (weather.js); reduceFlash() tells whether the player asked for less flashing
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, life, startAt = 0, nextPlace, weather: wantWeather = false, reduceFlash = () => false } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(gfxPR()); // Graphics: Low draws no extra pixels, a phone at most 1.5 a pixel (gfx.js)
@@ -89,6 +93,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const ST = world.stations, centre = new THREE.Vector2(0, (ST[0].pos[1] + ST[ST.length - 1].pos[1]) / 2);
   const span = Math.abs(ST[0].pos[1] - ST[ST.length - 1].pos[1]) / 2 + 34;
   const real = T.real ? createReal({ renderer, scene, time, own, centre, span, T, world, camera }) : null;
+  const tickers = new Set(); // things that play over the world each frame (a birth, a waterfall): the loop below calls them
   const heightAt = real ? real.height : (x, z) => {
     const d = Math.hypot(x - centre.x, (z - centre.y) * 0.75);
     const ridge = 1 - Math.abs(fbm(x * 0.018, z * 0.018) * 2 - 1);
@@ -500,10 +505,23 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // only the loops this world's ambience can raise are fetched and decoded (each is minutes of sound once decoded);
   // the single sounds (bells, the conch, a coin) come when first played (sound.js)
   const loops = Y && real ? ['wind', MIX.birds && 'birds', MIX.river && 'river', (isBhur || kind === 'ocean' || ear.some((e) => e.sea)) && 'waves',
-    ear.some((e) => e.fall) && 'waterfall', (MIX.fire || kind === 'naraka' || ear.some((e) => e.fire)) && 'fire', (MIX.drone || ripus) && 'drone'].filter(Boolean) : [];
+    (ear.some((e) => e.fall) || wantWeather) && 'waterfall', (MIX.fire || kind === 'naraka' || ear.some((e) => e.fire)) && 'fire', (MIX.drone || ripus) && 'drone'].filter(Boolean) : [];
   const sound = Y && real ? createSound(loops) : null;
   sound?.soon('shankh', 0.55); // the conch sounds as the yatri enters
-  if (Y && life) lifeSys = life({ scene, own, time, renderer, camera, controls, glowTex, Y, real, container, ripus, sfx: (n, v, o) => sound?.play(n, v, o),
+  // the seasons (weather.js): asked for by a life in Bhurloka. Lightning is a soft white wash over the world
+  const flashEl = wantWeather ? Object.assign(document.createElement('div'), { className: 'wx-flash' }) : null; if (flashEl) container.appendChild(flashEl);
+  const weather = Y && real && wantWeather ? createWeather({ scene, renderer, camera, own, reduceFlash,
+    quality: gfxLite() ? 'low' : matchMedia('(pointer: coarse)').matches ? 'medium' : 'high',
+    flash: (k) => { flashEl?.animate([{ opacity: 0 }, { opacity: k }, { opacity: k * 0.3 }, { opacity: k * 0.6 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); setTimeout(() => sound?.play('drone', 0.5 * k, { rate: 0.5, dur: 3 }), 600 + Math.random() * 900); } }) : null;
+  // the Ganga's descent (the story station whose sound is a waterfall): her falling water seen, beyond the station
+  // from the path, facing the way the yatri comes (waterfall.js)
+  if (Y && real && isBhur) ear.forEach((e, i) => {
+    if (!e.fall) return; const sp = Y.spots[i], [tx, tz] = Y.trail[sp.at], dx = e.x - tx, dz = e.z - tz, d = Math.hypot(dx, dz) || 1;
+    const fx = e.x + (dx / d) * 13, fz = e.z + (dz / d) * 13, fall = createWaterfall({ scene, own, glowTex, quality: gfxLite() ? 'low' : 'high',
+      at: new THREE.Vector3(fx, heightAt(fx, fz), fz), facing: Math.atan2(tx - fx, tz - fz), height: 16, width: 7 });
+    tickers.add((dt, t) => fall.update(t));
+  });
+  if (Y && life) lifeSys = life({ scene, own, time, renderer, camera, controls, glowTex, Y, real, container, ripus, weather, sfx: (n, v, o) => sound?.play(n, v, o),
     ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
     stations: stations.map((st, i) => ({ i, s: st.s, x: st.g.position.x, z: st.g.position.z, r: Y.spots[i].r, at: Y.spots[i].at })), trail: Y.trail });
   let earT = -1;
@@ -522,11 +540,14 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const lava = kind === 'naraka' ? wet : 0, water = kind === 'naraka' ? 0 : wet;
     sound.level('river', water * (1 - coast) * MIX.river);
     sound.level('waves', Math.max(clamp(sea) * 0.75, coast * (isBhur ? wet * 0.6 : (MIX.sea || 0) + wet * 0.35)));
-    sound.level('waterfall', clamp(fall) * 0.85);
+    // (the season's sound: the rain is the falling water's rush, heard everywhere; the wind rises in winter; the
+    // birds sing loudest in spring and fall quiet in the rain)
+    const wx = weather?.state.sound || {}, wk = weather ? weather.state.fade : 0;
+    sound.level('waterfall', Math.max(clamp(fall) * 0.85, (wx.rain || 0) * wk));
     sound.level('fire', Math.max(clamp(fire) * 0.7, (MIX.fire || 0) + lava * 0.45));
     sound.level('drone', Math.max(MIX.drone, near * 0.45, met * 0.75));
-    sound.level('birds', MIX.birds * (1 - met * 0.8) * (1 - clamp(fall) * 0.5) * (1 - (isBhur ? coast : 0) * 0.6));
-    sound.level('wind', MIX.wind + (isBhur ? clamp((p.y - 4) / 30) * 0.45 + coast * 0.1 : 0));
+    sound.level('birds', MIX.birds * (1 - met * 0.8) * (1 - clamp(fall) * 0.5) * (1 - (isBhur ? coast : 0) * 0.6) * (wx.rain ? 1 - 0.8 * wk : 1) + (wx.birds || 0) * wk * 0.3);
+    sound.level('wind', MIX.wind + (isBhur ? clamp((p.y - 4) / 30) * 0.45 + coast * 0.1 : 0) + (wx.wind || 0) * wk);
   }
   const WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', shift: 'run' };
   const onWalkKey = (e) => {
@@ -741,7 +762,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // the yatri set down at a point at once (prapti; coming back from another world), the camera with them
   function place(x, z, heading) {
     if (!Y) return;
-    Y.pos.set(x, real.standHeight(x, z), z); Y.auto = Y.held = null; Y.speed = 0; if (heading != null) Y.heading = heading;
+    Y.pos.set(x, real.standHeight(x, z), z); Y.vy = Y.pos.y; Y.auto = Y.held = null; Y.speed = 0; if (heading != null) Y.heading = heading;
     // the camera comes too: behind the way the yatri faces, at its usual distance and height
     const h = Y.heading; camera.position.set(x - Math.sin(h) * 15, Y.pos.y + 7, z - Math.cos(h) * 15); controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z);
   }
@@ -843,6 +864,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       if (k >= 1) { const f = flight; flight = null; f.then?.(); }
     }
     if (Y) { walk(Math.min(0.05, t - lastT), t); guide(t); lifeSys?.update(Math.min(0.05, t - lastT), t); }
+    for (const f of tickers) f(Math.min(0.05, t - lastT), t); // (a birth being shown, the weather: things that play over the world)
+    if (weather && Y) weather.update(Math.min(0.05, t - lastT), Y.pos);
     lastT = t;
     controls.update();
     for (const st of statues) {
@@ -906,7 +929,16 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
     free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null, get moved() { return Y?.moved || 0; },
-    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); },
+    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather,
+    // a new life's birth, shown where the yatri stands (birth.js); resolves when it is over or skipped
+    birth() {
+      if (!Y) return Promise.resolve();
+      return new Promise((res) => {
+        const b = createBirth({ scene, camera, glowTex, Y, flyTo, sound, reduce, quality: gfxLow() ? 'low' : 'high' }, () => { tickers.delete(tick); removeEventListener('keydown', skipKey); renderer.domElement.removeEventListener('pointerdown', skip); res(); });
+        const tick = (dt) => { b.update(dt); touched(); }, skip = () => b.skip(), skipKey = (e) => { if (!e.repeat) b.skip(); };
+        tickers.add(tick); addEventListener('keydown', skipKey); renderer.domElement.addEventListener('pointerdown', skip);
+      });
+    },
     go, walkTo, place, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {

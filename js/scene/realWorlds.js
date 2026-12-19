@@ -563,6 +563,9 @@ export function createReal(ctx) {
       const wild = (x, z, h) => land(x, z) && pathD(x, z) > 9 && stationD(x, z) > 24 && riverD(x, z) > 10;
       const byPath = (lo, hi) => (x, z, h) => pathD(x, z) > lo && pathD(x, z) < hi && stationD(x, z) > 10 && riverD(x, z) > 7 && h > WL + 0.5 && steep(x, z) < 0.4;
       const leafTint = () => C('#ffffff').lerp(C(R() < 0.5 ? '#d8e6a0' : '#a6c28a'), R() * 0.4);
+      // the wood where a life begins is a deeper, wetter green
+      const lushTint = () => C('#ffffff').lerp(C(R() < 0.5 ? '#9fd27a' : '#6fae5a'), 0.25 + R() * 0.35);
+      const s0 = curve.getPointAt(0), nearStart = (x, z, r) => Math.hypot(x - s0.x, z - s0.z) < r;
       const rockOk = (x, z, h) => h > WL - 0.3 && land(x, z) && pathD(x, z) > 4 && stationD(x, z) > 13;
       const farMat = windMat({ vertexColors: true, roughness: 0.85 });
       modelBeds([
@@ -576,6 +579,12 @@ export function createReal(ctx) {
         { names: ['flowers', 'plant_big'], pts: scatter(low ? 100 : 240, 8000, byPath(3, 18)), size: () => 0.42 + R() * 0.3 },
         { names: ['fern'], pts: scatter(low ? 50 : 120, 8000, (x, z, h) => riverD(x, z) > 8 && riverD(x, z) < 35 && h > WL + 0.5 && steep(x, z) < 0.45 && pathD(x, z) > 3.5 && stationD(x, z) > 10 && land(x, z)), size: () => 0.28 + R() * 0.12 },
         { names: ['grass_wispy', 'grass_tall'], pts: scatter(low ? 250 : 700, 8000, byPath(2.6, 40)), size: () => 0.6 + R() * 0.4 },
+        // a life opens in a deep green wood: round where the way begins, the trees stand close, with flowers and
+        // ferns thick along the first stretch of the path (the path, the stations and the rivers kept clear)
+        { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 110 : 260, 9000, (x, z, h) => nearStart(x, z, 115) && h > WL + 0.8 && h < 24 && steep(x, z) < 0.55 && land(x, z) && pathD(x, z) > 6.5 && stationD(x, z) > 15 && riverD(x, z) > 8), size: () => 0.8 + R() * 0.6, cast: true, tint: lushTint },
+        { names: ['bush', 'plant_big'], pts: scatter(low ? 70 : 170, 7000, (x, z, h) => nearStart(x, z, 90) && byPath(3.2, 22)(x, z, h)), size: () => 0.7 + R() * 0.6, tint: lushTint },
+        { names: ['flowers'], pts: scatter(low ? 90 : 230, 7000, (x, z, h) => nearStart(x, z, 80) && byPath(2.6, 12)(x, z, h)), size: () => 0.45 + R() * 0.35 },
+        { names: ['fern'], pts: scatter(low ? 60 : 160, 7000, (x, z, h) => nearStart(x, z, 100) && byPath(4, 26)(x, z, h)), size: () => 0.3 + R() * 0.16, tint: lushTint },
       ], () => { // if the models cannot be fetched, the simple trees and boulders stand in
         forest(low ? 420 : 1000, (x, z, h) => h > WL + 0.8 && h < 32 && steep(x, z) < 0.55 && wild(x, z, h));
         boulders(low ? 160 : 340, rockOk);

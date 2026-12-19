@@ -20,6 +20,7 @@ import { ASTRAS, astraById } from './astra.js';
 import { festivalOn, tithiName } from './tithi.js';
 import * as merit from './merit.js';
 import { createFx, MISSION_MERIT, feel, setFeel } from './fx.js';
+import { titleCard } from '../views/titleCard.js';
 
 const art = (id) => `img/devatas/art/${id}.webp`;
 const sky = (id) => `url("${new URL(`img/sky/${id}.webp`, document.baseURI)}")`;
@@ -87,7 +88,7 @@ const REALMS = {
 const RISE_AT = siddhiById('prapti').need; // laghima "at a high level" (GAME_PLAN 3.6): as much practice as prapti needs
 
 let open = null; // the life being lived: its world, timers and listeners
-export function closeLife() { if (!open) return; open.world?.dispose(); open.timers.forEach(clearTimeout); open.off?.(); document.body.classList.remove('free-walk', 'ripu-on', 'life-on'); open = null; }
+export function closeLife() { if (!open) return; open.world?.dispose(); open.timers.forEach(clearTimeout); open.off?.(); document.body.classList.remove('free-walk', 'ripu-on', 'life-on', 'birth-on', 'life-dying') /* (a page left at the death card would grey every life after it) */; document.querySelector('.birth-skip')?.remove(); open = null; }
 
 // ======================================================================================================
 export function lifeView(b) {
@@ -558,8 +559,16 @@ function live(q) {
   // ---- the festivals: each day in Bhurloka is a tithi; on Ekadashi, Shivaratri and Purnima a vow can be kept ----
   const today = () => festivalOn(sys?.tithi ?? L.tithi0 ?? 0);
   function vow(name) { if (L.seen['v:' + name]) return; L.seen['v:' + name] = 1; soul.record('vrata', { name }); toast(`You kept the vow of ${name}`, '+5 punya · bhakti grows'); hud(); }
+  // ---- the seasons: each day of a life in Bhurloka is one of the six ritus, from Vasanta at its birth (weather.js) ----
+  let ritu = -1;
+  function seasons() {
+    const Wx = w?.weather; if (!Wx || !sys) return;
+    const i = sys.hours.day % 6; if (i === ritu) return;
+    const first = ritu < 0; ritu = i; Wx.set(i);
+    if (!first) fx.season(Wx.RITUS[i]); // (the first is the life's own spring, met at its birth)
+  }
   function festivals() {
-    if (!sys) return;
+    if (!sys) return; seasons();
     const day = sys.hours.day, V = L.vrata;
     if (!V || V.day !== day) {
       // the day that ended: Ekadashi is kept by a day without a meal, with darshan of Vishnu
@@ -647,9 +656,20 @@ function live(q) {
     if (!stage.isConnected) return;
     // until the veil lifts the life waits (its clock, and anything that would hunt the yatri)
     // (what is said on arriving waits for the veil to lift, so it is said over the world and not over the loading)
-    loading = true; const lifeVeil = veil($('worldLoading'), { onLift: () => { loading = false; sync(); onOpen.splice(0).forEach((f) => open?.timers.push(setTimeout(f, 900))); } });
+    // a new life is first seen being born (birth.js): the HUD waits, the life's clock waits, then its title is shown
+    const begin = () => { loading = false; sync(); onOpen.splice(0).forEach((f) => open?.timers.push(setTimeout(f, 900))); };
+    loading = true; const lifeVeil = veil($('worldLoading'), { onLift: () => {
+      if (!(home && L.played === 0 && !seen(L, 'h:born') && w?.birth)) { begin(); return; }
+      L.seen['h:born'] = 1; soul.save(); document.body.classList.add('birth-on');
+      const hint = document.createElement('p'); hint.className = 'birth-skip'; hint.textContent = 'Tap or press a key to go on'; document.body.appendChild(hint);
+      w.birth().then(() => {
+        hint.remove(); document.body.classList.remove('birth-on');
+        if (!open?.world) return; begin();
+        titleCard(document.body, { kicker: `Life ${L.n} · janma`, title: L.place, sa: 'जन्म', line: L.line || '', hold: 2600 });
+      });
+    } });
     w = mountLokaWorld(stage, W, {
-      startAt: 0,
+      startAt: 0, weather: home, reduceFlash: () => !feel().flash, // (the seasons of Bhurloka: weather.js)
       nextPlace: () => { if (home && (L.hunger || 0) > 70) return W.stations.findIndex((s) => s.id === 'dwellers'); // hungry: home to eat
         const m = MISSIONS.find((x) => !x.done(L) && x.station && (x.realm || 'bhur') === realm && shownMission(x, L)) || (!home && { station: 'arrive' }); return m ? W.stations.findIndex((s) => s.id === m.station) : -1; },
       onStation, onReady: () => lifeVeil.ready(),

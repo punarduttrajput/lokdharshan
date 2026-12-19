@@ -1568,3 +1568,11 @@ body.ripu-on .fx-panel, body.life-dying .fx-panel, body.ripu-on .fx-combo { disp
 }
 /* the rank waits for the world to open, not drawn over the veil */ .life-ui .world-loading:not(.done) ~ .fx-panel { display: none; }
 @media (pointer: coarse), (orientation: landscape) and (max-height: 520px) { .life-ui .lh-keys { display: none; } }
+
+/* a birth being shown (birth.js): the world alone, with a quiet word that a tap goes on */
+body.birth-on .life-ui > *:not(.world-loading) { opacity: 0 !important; pointer-events: none !important; transition: opacity .4s; }
+body.birth-on .yatri-joy, body.birth-on .yatri-run, body.birth-on .life-pad, body.birth-on .life-siddhis { opacity: 0 !important; pointer-events: none !important; }
+.birth-skip { position: fixed; right: 16px; bottom: 14px; z-index: 50; font: 500 13px var(--sans); color: rgba(255,255,255,.7); letter-spacing: .06em; pointer-events: none; text-shadow: 0 1px 4px #000; animation: fxRise 1s ease-out reverse; }
+body.birth-on .yatri-guide, body.birth-on .world-strip { opacity: 0 !important; pointer-events: none !important; }
+/* lightning in the monsoon (weather.js): a soft white wash, never a strobe */ .wx-flash { position: absolute; inset: 0; z-index: 2; background: #eef3ff; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+.fx-banner.season { border-color: #9fd8a8; box-shadow: 0 0 40px rgba(120,210,150,.3); background: linear-gradient(180deg, rgba(14,40,26,.92), rgba(12,18,30,.92)); } .fx-banner.season small, .fx-banner.season b { color: #d8f5dc; }

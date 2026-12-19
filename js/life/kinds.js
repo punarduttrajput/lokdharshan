@@ -8,7 +8,8 @@
 export const KINDS = {
   // (a rakshasa, and Baka, walk as the sculpted figure once it has loaded: rakshasaFigure.js; figure: its tint)
   rakshasa: { name: 'Rakshasa', sa: 'राक्षस', color: '#ff3b2a', hp: 3, dmg: 15, speed: 7, lunge: 26, aggro: 30, scale: 1.35, wind: 0.8, figure: true, role: 'normal' },
-  bhuta: { name: 'Bhuta', sa: 'भूत', color: '#7fd0ff', hp: 2, dmg: 9, speed: 9, lunge: 30, aggro: 24, scale: 1.05, wind: 0.6, role: 'weak' },
+  // (a bhuta, of Shiva's ganas and the restless dead, is pale as the ash of the burning ground, with a cold blue light)
+  bhuta: { name: 'Bhuta', sa: 'भूत', color: '#a9bcd8', hp: 2, dmg: 9, speed: 9, lunge: 30, aggro: 24, scale: 1.05, wind: 0.6, role: 'weak' },
   // Phase D: the vetala that wakes on the darkest nights (slow, and its blow is heavy), and the yaksha who keeps the
   // lake: no monster at all, he never hunts and cannot be struck
   vetala: { name: 'Vetala', sa: 'वेताल', color: '#b8ff9a', hp: 4, dmg: 20, speed: 5.5, lunge: 22, aggro: 26, scale: 1.2, wind: 1.0, role: 'heavy' },
