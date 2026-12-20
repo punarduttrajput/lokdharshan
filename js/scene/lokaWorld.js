@@ -7,6 +7,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { post, SHADER_OUT } from './post.js';
 import { createAir } from './air.js';
+import { createWater } from './water.js';
 import { sample, loadImage, emblemImage } from './particles.js';
 import { devataById } from '../data/devatas.js';
 import { NARAKAS } from '../data/worlds.js';
@@ -821,6 +822,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   container.classList.toggle('graded', !!Y && !bloom.enabled);
   // a sunlit world's air (air.js): the mist in its valleys and the sun's glare and shafts, at no cost of a pass
   const airFx = real?.air ? createAir({ scene, own, glowTex }, real.air, { lite: gfxLite() }) : null;
+  // its water (water.js): clear shallows, the sun's glitter, and on a computer the world mirrored in it
+  const waterFx = real?.water ? createWater({ renderer, scene, camera, own }, real.water, { lite: gfxLite() }) : null;
 
   function resize() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
     const narrow = w < 700; camera.fov = narrow ? 64 : 52; camera.updateProjectionMatrix(); statues.forEach((st) => st.U && (st.U.uScale.value = h / 420)); scaleNow = h / 420; }
@@ -986,6 +989,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     stations.forEach((st, i) => { const far = i === current || camera.position.distanceTo(st.g.position) > 52; if (st.far !== far) { st.far = far; st.label.element.classList.toggle('far', far); } });
     pits.forEach((p, i) => { p.disk.rotation.z = t * (0.4 + (i % 3) * 0.15); p.glow.material.opacity = 0.55 + 0.25 * Math.sin(t * 1.7 + i); });
     const shook = shaken(now);
+    waterFx?.update(t);
     composer.render(); labels.render(scene, camera);
     if (shook) camera.position.sub(shakeOff);
     if (first) { first = false; onReady?.(); }
@@ -1009,10 +1013,12 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (t - probe.from < 2) return;
     const s = probe.ft.sort((a, b) => a - b), fps = 1 / Math.max(1e-4, s[s.length >> 1]), pr = renderer.getPixelRatio();
     probe = { from: t + 1, ft: [] }; // measured again, a second after any change
-    if (fps < 45 && pr > 1) { ceil = pr; setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25))); }
+    // (Graphics: Auto: the water's mirror goes first, as it costs the same at any size: water.js)
+    if (fps < 45 && waterFx?.mirror && gfxChoice() === 'auto') waterFx.off = true;
+    else if (fps < 45 && pr > 1) { ceil = pr; setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25))); }
     else if (fps < 30 && gfxChoice() === 'auto' && !lite) {
       // Graphics: Auto, and still too slow at the screen's own size: the shadows and the bloom go
-      lite = true; renderer.shadowMap.enabled = false; bloom.enabled = false; container.classList.toggle('graded', !!Y);
+      lite = true; renderer.shadowMap.enabled = false; bloom.enabled = false; if (waterFx) waterFx.off = true; container.classList.toggle('graded', !!Y);
       scene.traverse((o) => [].concat(o.material || []).forEach((m) => { m.needsUpdate = true; }));
     } else if (fps > 57 && pr < PR_MAX && pr + 0.25 < ceil) setPR(Math.min(PR_MAX, pr + 0.25));
     else probe.from = t + 5; // steady: look again in a while
@@ -1027,7 +1033,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
     free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null, get moved() { return Y?.moved || 0; },
-    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather, ruins: real?.ruins || [], jump: () => jump(), air: airFx,
+    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather, ruins: real?.ruins || [], jump: () => jump(), air: airFx, water: waterFx,
     // a new life's birth, shown where the yatri stands (birth.js); resolves when it is over or skipped
     birth() {
       if (!Y) return Promise.resolve();

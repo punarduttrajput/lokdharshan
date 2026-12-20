@@ -510,6 +510,7 @@ export function createReal(ctx) {
 
   let lake = null, shape = () => 0, walkable = () => true, update = () => {}, bloom = null, waterLevel = -99, stone, build = () => {}, station = () => null, shadowsPending = false, stand = null;
   let air = null; // the sunlit air of a world that has one (post.js): its sun, and its mist
+  let waterFx = null; // its water's shallows, mirror and glitter (water.js; Bhurloka)
   const anims = []; // per-frame animations of station scenes (waterfalls, fire, the Earth rising)
   const staticShadows = () => { if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; shadowsPending = true; } };
   scene.background = null;
@@ -529,6 +530,8 @@ export function createReal(ctx) {
     const sunL = lights({ sunDir, sun: '#ffbc72', sunI: 3.3, sky: '#a3b9e2', hemiI: 0.5, extent: 400, map: low ? 2048 : 4096 });
     const WL = -0.9; waterLevel = WL;
     air = { dir: sunDir, light: sunL, i0: sunL.intensity, mist: { y: WL + 0.9, h: 7, k: 0.002 } };
+    // (the sea's sheet and the ground's heights are filled in by build: water.js reads them once the world is made)
+    waterFx = { mat: null, mesh: null, level: WL, grid: () => grid, dir: sunDir, light: sunL, i0: sunL.intensity };
     const coast = (x, z) => { const a = Math.atan2(z, x); return 352 + Math.sin(a * 3 + 0.7) * 16 + Math.sin(a * 7) * 7 + (fbm(Math.cos(a) * 3 + 9, Math.sin(a) * 3) - 0.5) * 26; };
     // the Alakananda south, the Sita east, the Chakshu west and the Bhadra north (SB 5.17.5–9)
     const RIVERS = [
@@ -576,7 +579,7 @@ export function createReal(ctx) {
         const sd = Math.max(smooth(co - 40, co - 14, r), smooth(22, 7, riverD(x, z))) * smooth(3, 0.2, y); c.lerp(SAND, sd); lay(w, 2, sd);
         const bd = smooth(-1, -6, y); c.lerp(BED, bd); lay(w, -1, bd);
         if (pathD(x, z) < 7) { const pd = smooth(4.2, 1.3, pathD(x, z)) * 0.85; c.lerp(DIRT, pd); lay(w, 1, pd); } }, {}, 1400, low ? 260 : 380, terrainTextures());
-      sheet(WL, sea, 22, 4000);
+      waterFx.mesh = sheet(WL, sea, 22, 4000); waterFx.mat = sea;
       // ivy's picture, drawn once: strands hanging from the top edge, of every length, thick with small dark leaves of
       // three and five lobes, a few pale flowers (transparent between)
       let ivyM = null;
@@ -1137,7 +1140,7 @@ export function createReal(ctx) {
 
   const baseUpdate = update;
   return {
-    kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air,
+    kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air, get water() { return waterFx?.mesh ? waterFx : null; },
     // where the yatri's feet are: the ground, or a bridge deck over a river
     // (or a ruin's platform the yatri stands over: its top, an oriented box; lokaWorld's walk asks a jump or a climb
     // for one higher than a step)
