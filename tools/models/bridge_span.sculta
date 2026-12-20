@@ -1,7 +1,20 @@
-# One span of a stone bridge, Z up, metres, 7 long (along y) and 4.6 wide; its deck's top at z = 0 (the game lays it
-# at the deck's height, and repeats the span along each river crossing, scaled a little to fit). Under the deck an
-# arched spandrel; along each side a low parapet with a post at each end.
-deck = box(4.6, 7.0, 0.6, z0=-0.6) | bevel(top_rim, 0.06)
-spandrel = box(4.2, 7.0, 2.8, z0=-3.4) | cut(cyl(2.9, 5.0, segs=28, axis=x, at=(0, 0, -3.7)))
-def parapet(x=0) = [box(0.35, 7.0, 0.6, z0=0, at=(x, 0, 0)) | bevel(top_rim, 0.05), box(0.5, 0.5, 1.05, z0=0, at=(x, -3.25, 0)), box(0.5, 0.5, 1.05, z0=0, at=(x, 3.25, 0))]
-span = [deck, spandrel] + parapet(-2.1) + parapet(2.1) | mat("stone", color=(0.74, 0.68, 0.58), roughness=0.9) | smooth(30)
+# One span of a stone bridge, Z up, metres, 7 long (along y) and 4.6 wide; its deck's top at z = 0, the river's surface
+# at z = -1.5 (the game lays it at the deck's height, repeats the span along each crossing, scaled a little to fit,
+# and puts a pillar at the far end: bridge_props.sculta). With the deck so near the water the arch is a low segmental
+# one: it springs at the waterline and rises 0.75 to its crown.
+#   a deck slab with a moulded string course below its edges
+#   the spandrel walls, cut by the arch, with a ring of arch stones standing proud of each face and a keystone
+#   at the span's end (+y) a pier with a pointed cutwater on each face to part the current
+#   coped parapets, and at the span's end a pillar with a cap (a ball finial or a lamp is set on each, and flower pots
+#   along the coping: bridge_props.sculta, placed by the game)
+deck = box(4.6, 7.0, 0.35, z0=-0.35) | bevel(top_rim, 0.04)
+string = box(4.9, 7.0, 0.2, z0=-0.55) | bevel(all, 0.05)
+spandrel = box(4.3, 7.0, 2.6, z0=-3.15) | cut(cyl(5.98, 5.0, segs=64, axis=x, at=(0, 0, -6.73)))
+ring = cyl(6.4, 4.5, segs=64, axis=x, at=(0, 0, -6.73)) | cut(cyl(5.98, 5.0, segs=64, axis=x, at=(0, 0, -6.73))) | intersect(box(4.5, 6.4, 1.2, z0=-1.75))
+keystone = box(4.5, 0.5, 0.5, z0=-1.05) | bevel(all, 0.04)
+pier = box(4.3, 1.0, 2.6, z0=-3.15, at=(0, 3.5, 0))
+def cutwater(s=1) = extrude2d([(s * 2.15, 3.0), (s * 2.95, 3.5), (s * 2.15, 4.0)], -3.15, -0.9)
+caps = [cone(0.55, 0.04, 0.5, segs=4, rot=(0, 0, 45), z0=-0.9, at=(s * 2.42, 3.5, 0)) for s in [-1, 1]]
+def wall(x=0) = [box(0.4, 7.0, 0.75, z0=0, at=(x, 0, 0)), box(0.55, 7.0, 0.12, z0=0.75, at=(x, 0, 0)) | bevel(top_rim, 0.04)]
+def newel(x=0) = [box(0.66, 0.66, 1.1, z0=0, at=(x, 3.5, 0)) | bevel(vertical, 0.04), box(0.84, 0.84, 0.14, z0=1.1, at=(x, 3.5, 0)) | bevel(top_rim, 0.05)]
+span = [deck, string, spandrel, ring, keystone, pier, cutwater(-1), cutwater(1)] + caps + wall(-2.1) + wall(2.1) + newel(-2.1) + newel(2.1) | mat("stone", color=(0.8, 0.72, 0.6), roughness=0.9) | smooth(30)

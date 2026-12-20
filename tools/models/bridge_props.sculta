@@ -1,0 +1,36 @@
+# What stands on a bridge (Z up, metres; each its own part, exported with --scene and picked by name), each with its
+# foot at z = 0. The game sets them on the spans of bridge_span.sculta.
+#   newel      the pillar at a bridge's far end (each span carries the one at its own end), 1.24 high with its cap
+#   finial     a stone ball to sit on a newel's cap
+#   lamppost   an iron lamp 2.6 high for a newel's cap: a turned foot, a slender post, a lantern of glass with a
+#              pyramid roof (the glass glows; the game adds the flame's light)
+#   flowerpot  a terracotta pot of green with pink flowers, for the coping between the pillars
+
+newel = [box(0.66, 0.66, 1.1, z0=0) | bevel(vertical, 0.04), box(0.84, 0.84, 0.14, z0=1.1) | bevel(top_rim, 0.05)] | mat("stone", color=(0.8, 0.72, 0.6), roughness=0.9) | smooth(30)
+finial = [cyl(0.14, 0.06, segs=12, at=(0, 0, 0.03)), sphere(0.2, segs=12, rings=8, at=(0, 0, 0.24))] | mat("stone", color=(0.8, 0.72, 0.6), roughness=0.9) | smooth(40)
+
+_foot = revolve([(0, 0), (0.17, 0), (0.17, 0.06), (0.11, 0.12), (0.08, 0.3), (0.05, 0.34), (0, 0.34)], segs=12)
+_post = cyl(0.045, 1.5, segs=8, at=(0, 0, 1.08))
+_collar = cyl(0.08, 0.07, segs=8, at=(0, 0, 1.0))
+_plate = box(0.38, 0.38, 0.05, z0=1.82)
+_c1 = box(0.04, 0.04, 0.46, z0=1.86, at=(-0.16, -0.16, 0))
+_c2 = box(0.04, 0.04, 0.46, z0=1.86, at=(0.16, -0.16, 0))
+_c3 = box(0.04, 0.04, 0.46, z0=1.86, at=(-0.16, 0.16, 0))
+_c4 = box(0.04, 0.04, 0.46, z0=1.86, at=(0.16, 0.16, 0))
+_roof = cone(0.3, 0.02, 0.22, segs=4, rot=(0, 0, 45), z0=2.32)
+_knob = sphere(0.045, segs=8, rings=5, at=(0, 0, 2.58))
+_iron = [_foot, _post, _collar, _plate, _c1, _c2, _c3, _c4, _roof, _knob] | mat("iron", color=(0.13, 0.12, 0.11), metallic=1, roughness=0.5)
+_glass = box(0.28, 0.28, 0.42, z0=1.87) | mat("lantern", color=(1.0, 0.85, 0.6), emissive=(1.0, 0.62, 0.26), roughness=0.3)
+lamppost = [_iron, _glass] | smooth(40)
+
+_pot = revolve([(0, 0), (0.13, 0), (0.19, 0.28), (0.23, 0.31), (0.23, 0.36), (0, 0.36)], segs=12) | mat("terracotta", color=(0.72, 0.36, 0.2), roughness=0.9)
+_green = sphere(0.27, segs=10, rings=6) | scale(1, 1, 0.7) | move(0, 0, 0.44) | mat("foliage", color=(0.2, 0.42, 0.14), roughness=0.8)
+_f1 = sphere(0.065, segs=6, rings=4, at=(0.16, 0.08, 0.58))
+_f2 = sphere(0.065, segs=6, rings=4, at=(-0.12, 0.15, 0.6))
+_f3 = sphere(0.065, segs=6, rings=4, at=(0.02, -0.18, 0.58))
+_f4 = sphere(0.065, segs=6, rings=4, at=(-0.17, -0.08, 0.55))
+_f5 = sphere(0.065, segs=6, rings=4, at=(0.05, 0.04, 0.64))
+_f6 = sphere(0.06, segs=6, rings=4, at=(0.22, -0.12, 0.47))
+_f7 = sphere(0.06, segs=6, rings=4, at=(-0.22, 0.05, 0.45))
+_bloom = [_f1, _f2, _f3, _f4, _f5, _f6, _f7] | mat("bloom", color=(0.93, 0.33, 0.55), roughness=0.7)
+flowerpot = [_pot, _green, _bloom] | smooth(40)

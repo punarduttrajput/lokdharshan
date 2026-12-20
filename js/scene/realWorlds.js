@@ -577,6 +577,46 @@ export function createReal(ctx) {
         const bd = smooth(-1, -6, y); c.lerp(BED, bd); lay(w, -1, bd);
         if (pathD(x, z) < 7) { const pd = smooth(4.2, 1.3, pathD(x, z)) * 0.85; c.lerp(DIRT, pd); lay(w, 1, pd); } }, {}, 1400, low ? 260 : 380, terrainTextures());
       sheet(WL, sea, 22, 4000);
+      // ivy's picture, drawn once: strands hanging from the top edge, of every length, thick with small dark leaves of
+      // three and five lobes, a few pale flowers (transparent between)
+      let ivyM = null;
+      const ivyMat = () => ivyM ??= (() => {
+        const W = 256, H = 384, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), q = rng(777);
+        const leaf = (x, y, s, a) => { c.save(); c.translate(x, y); c.rotate(a); for (const [lx, ly, lr] of [[0, -s * 0.5, s * 0.55], [-s * 0.45, -s * 0.1, s * 0.45], [s * 0.45, -s * 0.1, s * 0.45]]) { c.beginPath(); c.arc(lx, ly, lr, 0, 6.283); c.fill(); } c.restore(); };
+        for (let k = 0; k < 26; k++) {
+          const x0 = 6 + q() * (W - 12), L = H * (0.35 + q() * 0.62), ph = q() * 6.283;
+          c.strokeStyle = '#2d3a18'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, 0);
+          for (let y = 0; y <= L; y += 6) c.lineTo(x0 + Math.sin(y * 0.03 + ph) * 8, y); c.stroke();
+          for (let y = 4; y <= L; y += 7 + q() * 6) {
+            const x = x0 + Math.sin(y * 0.03 + ph) * 8 + (q() - 0.5) * 10, s = 7 + q() * 5 * (1 - y / H * 0.5);
+            c.fillStyle = ['#1f4a1a', '#2a5c20', '#356b26', '#24521c', '#3f7a2c'][Math.floor(q() * 5)]; leaf(x, y, s, (q() - 0.5) * 1.2);
+            if (q() < 0.04) { c.fillStyle = '#f4f0dc'; c.beginPath(); c.arc(x + 4, y + 3, 3, 0, 6.283); c.fill(); }
+          }
+        }
+        const tex = own(new THREE.CanvasTexture(cv)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        return own(new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }));
+      })();
+      // what stands on a bridge (tools/models/bridge_props.sculta): each span carries the pillar at its own end, so the
+      // far end gets one more; on the pillars, lamps at both ends and on every other one between (their flames
+      // breathing), ball finials on the rest; a pot of flowers midway along each parapet; and ivy hanging from the
+      // coping down the outer faces to the water. Each bridge's own random sequence: nothing else in the world moves
+      const bridgeFurnish = (br, len, n, step) => {
+        const r = rng(Math.round(br.position.x * 7 + br.position.z * 13) + 999), top = 1.24, coping = 0.87;
+        const lamps = [], finials = [];
+        for (let j = 0; j <= n; j++) for (const x of [-2.1, 2.1]) (j === 0 || j === n || j % 2 === 0 ? lamps : finials).push({ x, y: top, z: -len / 2 + j * step });
+        arch(br, 'bridge_props', null, { part: 'newel', age: 'bridge', places: [{ x: -2.1, z: len / 2 }, { x: 2.1, z: len / 2 }] });
+        arch(br, 'bridge_props', null, { part: 'finial', age: 'bridge', places: finials });
+        arch(br, 'bridge_props', null, { part: 'lamppost', places: lamps });
+        arch(br, 'bridge_props', null, { part: 'flowerpot', places: Array.from({ length: n * 2 }, (_, k) => ({ x: k % 2 ? 2.1 : -2.1, y: coping, z: -len / 2 + (Math.floor(k / 2) + 0.5) * step + (r() - 0.5) * 1.2, ry: r() * 6.283 })) });
+        const glows = lamps.map((p) => { const h = halo('#ffb05a', 1.5, 0.75); h.position.set(p.x, p.y + 2.08, p.z); br.add(h); return { h, ph: r() * 6.283 }; });
+        anims.push((t) => { for (const q of glows) q.h.scale.setScalar(1.5 * (1 + 0.06 * Math.sin(t * 7 + q.ph) + 0.03 * Math.sin(t * 17 + q.ph))); });
+        const im = ivyMat();
+        for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
+          if (r() < 0.3) continue;
+          const w = 1.4 + r() * 1.8, h = 1.6 + r() * 0.8, iv = new THREE.Mesh(own(new THREE.PlaneGeometry(w, h)), im);
+          iv.position.set(s * 2.47, coping - h / 2 + 0.05, -len / 2 + (k + 0.2 + r() * 0.6) * step); iv.rotation.y = s * Math.PI / 2; br.add(iv);
+        }
+      };
       // bridges wherever the path crosses a river
       const pts = curve.getSpacedPoints(1800); let run = null;
       const flush = () => {
@@ -594,6 +634,7 @@ export function createReal(ctx) {
           for (let k = -len / 2 + 5; k <= len / 2 - 5; k += 7) { const pier = mesh(new THREE.BoxGeometry(3.6, 4, 1.4), stone); pier.position.set(0, -2.6, k); sb.add(pier); }
           const n = Math.max(1, Math.round(len / 7)), step = len / n;
           arch(br, 'bridge_span', sb, { places: Array.from({ length: n }, (_, k) => ({ z: -len / 2 + (k + 0.5) * step, sz: step / 7 })) });
+          bridgeFurnish(br, len, n, step);
         }
         run = null;
       };
