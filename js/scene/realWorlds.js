@@ -354,7 +354,7 @@ export function createReal(ctx) {
     // seated on the lowest ground under it, so no side stands off a slope in the air
     let low = field(x, z); for (let a = 0; a < 8; a++) for (const d of [3.5, 7]) low = Math.min(low, field(x + Math.sin(a * 0.785) * d, z + Math.cos(a * 0.785) * d));
     const g = new THREE.Group(), y = low - 0.15; g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
-    parts.forEach(([name, part, px, pz, pry, s]) => arch(g, name, null, { part, places: [{ x: px, z: pz, ry: pry, sx: s, sy: s, sz: s }], tint: C('#d7dcc4') }));
+    parts.forEach(([name, part, px, pz, pry, s]) => arch(g, name, null, { part, places: [{ x: px, z: pz, ry: pry, sx: s, sy: s, sz: s }] }));
     const c = Math.cos(ry), s = Math.sin(ry), to = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
     tops.forEach(([lx, lz, hw, hd, top]) => { const [wx, wz] = to(lx, lz); platforms.push({ x: wx, z: wz, c, s, hw, hd, top: y + top }); });
     const [rx, rz] = to(relic[0], relic[1]); ruins.push({ kind, x, z, relic: { x: rx, z: rz, y: y + relic[2] } });
