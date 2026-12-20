@@ -22,6 +22,19 @@ void main() {
   gl_FragColor = vec4(col, (0.55 + 0.4 * s) * edge * (0.85 + 0.15 * fall));
 }`;
 
+// the same falling water for any sheet (the streams pouring off the Earth Varaha raises: realWorlds.js). `streams`:
+// split it into that many streams around its width (gaps between them, closing toward the foot); uFlow: how much
+// is falling (0 to 1)
+export function waterSheetMaterial(own, { streams = 0 } = {}) {
+  const U = { uTime: { value: 0 }, uFlow: { value: 1 } };
+  const frag = FRAG.replace('uniform float uTime;', 'uniform float uTime, uFlow;').replace(
+    'gl_FragColor = vec4(col, (0.55 + 0.4 * s) * edge * (0.85 + 0.15 * fall));',
+    `float a = min(1.0, (0.6 + 0.5 * s) * (0.85 + 0.15 * fall)) * ${streams ? '1.0' : 'edge'} * uFlow;
+  ${streams ? `a *= smoothstep(.5, .72, n(vec2(vUv.x * ${streams.toFixed(1)}, 7.3)) + fall * .08) * (.75 + .25 * smoothstep(.4, .7, n(vec2(vUv.x * ${(streams * 3).toFixed(1)}, y * 2. + uTime * 3.))));` : ''}
+  gl_FragColor = vec4(col, a);`);
+  return { U, mat: own(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide })) };
+}
+
 // at: the foot of the fall (world point, on the ground); facing: the direction it faces (radians, like a heading)
 export function createWaterfall({ scene, own, glowTex, at, facing = 0, height = 18, width = 7, quality = 'high' }) {
   const g = new THREE.Group(); g.position.copy(at); g.rotation.y = facing; scene.add(g);

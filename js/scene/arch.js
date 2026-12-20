@@ -25,6 +25,8 @@ const AGE = {
   bridge: { base: -1.5, grime: 1.1, moss: 0.6, streak: 0.75, lichen: 0.5, top: 6, water: -1.5 },
   cave: { base: 0, grime: 2.6, moss: 0.7, streak: 0.85, lichen: 0.3, top: 8 },
   cliff: { base: 0, grime: 3, moss: 0.9, streak: 0.9, lichen: 0.2, top: 17 },
+  // steps down into the sea (heights from the sea's surface): slimed and dark where the waves reach, worn above
+  ghat: { base: -0.6, grime: 1.6, moss: 0.75, streak: 0.35, lichen: 0.45, top: 6, water: 0 },
 };
 const AGE_OF = { temple: 'temple', shrine: 'temple', torana: 'gate', temple_ruin: 'ruin', ruins_kit: 'ruin', bridge_span: 'bridge', cave_facade: 'cave', falls_cliff: 'cliff' };
 const f = (n) => n.toFixed(3);
@@ -44,7 +46,7 @@ const STONE = {
 // what the picture is divided by: its mean, with `warm` of its hue left in (the brightness always divided out)
 for (const s of Object.values(STONE)) { const l = s.mean[0] * 0.2126 + s.mean[1] * 0.7152 + s.mean[2] * 0.0722; s.div = s.mean.map((c) => c + (l - c) * s.warm); }
 // for each kind: [the walls, the tops]
-const SURF = { temple: ['sandstone', 'flagstone'], gate: ['sandstone', 'sandstone'], ruin: ['ruinwall', 'flagstone'], bridge: ['sandstone', 'flagstone'], cave: ['cliff', 'cliff'], cliff: ['cliff', 'cliff'] };
+const SURF = { ghat: ['sandstone', 'flagstone'], temple: ['sandstone', 'flagstone'], gate: ['sandstone', 'sandstone'], ruin: ['ruinwall', 'flagstone'], bridge: ['sandstone', 'flagstone'], cave: ['cliff', 'cliff'], cliff: ['cliff', 'cliff'] };
 const TEX = {};
 let stoneP = null;
 // every picture, loaded once; resolves to false if any failed (the stone is then the model's colour, aged)
@@ -178,6 +180,12 @@ function aged(mat, kind, tint) {
   AGED.set(key, m); return m;
 }
 const tintOf = (mat, tint) => { const m = mat.clone(); m.color.multiply(tint); return m; };
+
+// the same photographed, weathered stone for shapes built in code (the ghat at Varaha's shore): resolves, once the
+// pictures are in, to the material aged as `kind` (its heights read in the mesh's own frame)
+export function stoneMaterial(mat, kind) {
+  return loadStone().then((ok) => { stoneOk = ok; return aged(mat, kind); });
+}
 
 // a copy of the model (or of one named part of a kit), its meshes casting and taking shadows, its stone aged (above)
 // and optionally tinted. The aged materials are shared by every copy alike, and kept for the next visit

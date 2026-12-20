@@ -15,7 +15,8 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gfxLite, gfxLow } from './gfx.js';
 import { SHADER_OUT, SKY_TEXEL } from './post.js';
-import { archIn } from './arch.js';
+import { archIn, stoneMaterial } from './arch.js';
+import { waterSheetMaterial } from './waterfall.js';
 
 const C = (h) => new THREE.Color(h);
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -968,36 +969,122 @@ export function createReal(ctx) {
         for (let d = 0; d < 200; d += 1) { const h = shape(g.position.x + seaDir.x * d, g.position.z + seaDir.z * d); if (!shoreD && h < WL + 0.2) shoreD = d; if (h < WL - 5) { deepD = d; break; } }
         if (!shoreD) shoreD = 10; if (!deepD) deepD = shoreD + 14;
         const baseY = shape(g.position.x, g.position.z) - g.position.y;
-        // a paved way from the station to the water's edge, then the ghat steps going down into the sea
-        box(g, 10, 0.4, Math.max(1, shoreD - 4), stone, 0, baseY + 0.2, -Math.max(1, shoreD - 4) / 2);
-        for (let k = 0; k < 9; k++) box(g, 12, 0.5, 2, stone, 0, WL - g.position.y + 0.9 - k * 0.45, -(shoreD - 4) - 1 - k * 2);
-        for (const x of [-6.6, 6.6]) { box(g, 1, 5, 1, stone, x, baseY + 2.5, -(shoreD - 4)); const l = halo('#ffd28a', 2.4); l.position.set(x, baseY + 5.6, -(shoreD - 4)); g.add(l); }
-        const EZ = -(deepD + 10);
-        // the Earth: lands and seas on a globe, rising from the deep again and again
-        const tex = canvasTexture(256, (d) => { for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) {
-          const lon = (x / 256) * 6.283, lat = (y / 128 - 0.5) * 3.1416, px = Math.cos(lat) * Math.cos(lon), py = Math.sin(lat), pz = Math.cos(lat) * Math.sin(lon);
-          const n = fbm(px * 2.2 + 5, pz * 2.2 + py * 1.7, 5), land = n > 0.52, ice = Math.abs(py) > 0.86, i = (y * 256 + x) * 4;
-          const c = ice ? [236, 242, 246] : land ? (n > 0.64 ? [128, 108, 78] : [70, 112, 58]) : [24, 62, 118];
-          d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
-          for (let y = 128; y < 256; y++) for (let x = 0; x < 256; x++) { const i = (y * 256 + x) * 4; d[i + 3] = 255; } }, true);
-        tex.repeat.set(1, 0.5); tex.offset.set(0, 0.5); own(tex); // the map fills the canvas's upper half
-        const earth = new THREE.Mesh(own(new THREE.SphereGeometry(7.5, 56, 36)), own(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: C('#1a3050'), emissiveIntensity: 0.25 })));
-        const seaY = WL - g.position.y;
-        earth.position.set(0, seaY - 9, EZ); earth.castShadow = true; g.add(earth);
-        const glowB = halo('#ffe2a0', 34, 0); glowB.position.set(0, seaY + 9, EZ - 6); g.add(glowB);
-        const ring = new THREE.Mesh(own(new THREE.RingGeometry(1, 1.4, 48)), own(new THREE.MeshBasicMaterial({ color: C('#e8f4ff'), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })));
-        ring.rotation.x = -Math.PI / 2; ring.position.set(0, seaY + 0.05, EZ); g.add(ring);
-        const drops = halo('#f2f8ff', 9, 0); drops.position.set(0, seaY + 1.5, EZ); g.add(drops);
-        anims.push((t) => {
-          const c = t % 18, rise = smooth(1, 7, c), sink = smooth(16.2, 17.8, c), up = rise * (1 - sink);
-          earth.position.y = seaY - 9 + up * 18 + Math.sin(t * 0.9) * 0.2 * up; earth.rotation.y = t * 0.12;
-          const wet = smooth(1, 3, c) * (1 - smooth(5.5, 8, c)); drops.material.opacity = wet * 0.8; drops.scale.setScalar(8 + wet * 4);
-          const rp = ((c - 1) / 7); ring.scale.setScalar(4 + Math.max(0, rp) * 22); ring.material.opacity = c > 1 && c < 8 ? (1 - rp) * 0.55 : 0;
-          glowB.material.opacity = up * 0.75;
+        // a paved way from the station to the water's edge, then the ghat steps going down into the sea, and a stone
+        // pillar either side at the top of the steps: one mesh, measured from the sea's surface, so that once the
+        // pictures are in it takes the photographed flagstone and sandstone, aged (arch.js: 'ghat'), worn above and
+        // dark and slimed where the waves reach
+        const PZ = -(shoreD - 4), sea0 = WL - g.position.y, ghatParts = [];
+        const slab = (w, h, d, x, y, z) => ghatParts.push(new THREE.BoxGeometry(w, h, d).translate(x, y - sea0, z));
+        slab(10, 0.4, Math.max(1, shoreD - 4), 0, baseY + 0.2, -Math.max(1, shoreD - 4) / 2);
+        for (let k = 0; k < 9; k++) slab(12, 0.5, 2, 0, sea0 + 0.9 - k * 0.45, PZ - 1 - k * 2);
+        for (const x of [-6.6, 6.6]) slab(1, 5, 1, x, baseY + 2.5, PZ);
+        const ghat = new THREE.Mesh(own(mergeGeometries(ghatParts)), stone); ghatParts.forEach((p) => p.dispose());
+        ghat.position.y = sea0; ghat.castShadow = ghat.receiveShadow = true; g.add(ghat);
+        stoneMaterial(stone, 'ghat').then((m) => { if (!gone) ghat.material = m; });
+        // a lantern on each pillar (tools/models/bridge_props.sculta), its flame breathing: a hot core in a wider glow
+        arch(g, 'bridge_props', null, { part: 'lamppost', places: [-6.6, 6.6].map((x) => ({ x, y: baseY + 5, z: PZ, sx: 1.3, sy: 1.3, sz: 1.3 })) });
+        const lampGlows = [-6.6, 6.6].map((x, k) => { const outer = halo('#ffa040', 3.4, 0.85), core = halo('#fff0c8', 1.1, 0.95);
+          for (const h of [outer, core]) { h.position.set(x, baseY + 5 + 2.08 * 1.3, PZ); g.add(h); } return { outer, core, ph: k * 2.1 }; });
+        anims.push((t) => { for (const q of lampGlows) { const k = 1 + 0.1 * Math.sin(t * 7.3 + q.ph) + 0.05 * Math.sin(t * 17.1 + q.ph * 2); q.outer.scale.setScalar(3.4 * k); q.core.scale.setScalar(1.1 * (2 - k)); q.outer.material.opacity = 0.75 + 0.12 * Math.sin(t * 11 + q.ph); } });
+
+        // Varaha, a colossus standing in the sea: the golden image (img/devatas/art/varaha.webp) as tall as a temple,
+        // turned always toward the one who looks (about the upright), cut off at the water's surface so that he
+        // stands in it to his lotus. Unlit, and drawn as the image was made: he is his own light, by day or by night
+        const EZ = -(deepD + 4), seaY = WL - g.position.y;
+        const V = new THREE.Group(); V.position.set(0, seaY, EZ); g.add(V);
+        const VH = 30, PXH = VH / 768, VW = 464 * PXH, SEA_ROW = 640; // the image is 464 × 768; the sea meets him at row 640
+        const vTex = own(new THREE.TextureLoader().load('img/devatas/art/varaha.webp')); vTex.colorSpace = THREE.SRGBColorSpace; vTex.anisotropy = 8;
+        const vMat = own(new THREE.MeshBasicMaterial({ map: vTex, alphaTest: 0.4, toneMapped: false, side: THREE.DoubleSide }));
+        vMat.onBeforeCompile = (sh) => {
+          sh.uniforms.uSea = { value: WL + 0.03 };
+          sh.vertexShader = 'varying float vWy;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWy = (modelMatrix * vec4(transformed, 1.)).y;');
+          sh.fragmentShader = 'uniform float uSea; varying float vWy;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vWy < uSea) discard;');
+        };
+        vMat.customProgramCacheKey = () => 'varaha-sea';
+        const vGeo = own(new THREE.PlaneGeometry(VW, VH)); vGeo.translate(0, VH / 2 - (768 - SEA_ROW) * PXH, 0);
+        const fig = new THREE.Mesh(vGeo, vMat); V.add(fig);
+        const aura = halo('#ffcf7a', VH * 1.4, 0.3); aura.position.set(0, VH * 0.42, -1.5); V.add(aura);
+
+        // the Earth, on his raised hand (where the image holds a small one: column 388, row 165) and a little before it,
+        // larger: lands and seas, a layer of cloud, and the blue of her air at the rim
+        const ER = VH * 0.115, EX = (388 - 232) * PXH, EY = (SEA_ROW - 165) * PXH, EZf = 1.6;
+        const sphereTex = (fill) => { const t = canvasTexture(512, (d) => { for (let y = 0; y < 256; y++) for (let x = 0; x < 512; x++) {
+            const lon = (x / 512) * 6.283, lat = (y / 256 - 0.5) * 3.1416, cl = Math.cos(lat); fill(d, (y * 512 + x) * 4, cl * Math.cos(lon), Math.sin(lat), cl * Math.sin(lon)); }
+          for (let i = 512 * 256 * 4; i < d.length; i += 4) d[i + 3] = 255; }, true);
+          t.repeat.set(1, 0.5); t.offset.set(0, 0.5); return own(t); }; // the map fills the canvas's upper half
+        const mixc = (a, b, k) => a.map((v, j) => v + (b[j] - v) * k);
+        const landTex = sphereTex((d, i, px, py, pz) => {
+          const n = fbm(px * 2.2 + 5, pz * 2.2 + py * 1.7, 5), al = Math.abs(py); let c;
+          if (al > 0.9 + (n - 0.5) * 0.14) c = [236, 242, 248];
+          else if (n > 0.52) {
+            const dry = smooth(0.12, 0.4, al) * (1 - smooth(0.5, 0.68, al)) * smooth(0.48, 0.6, fbm(px * 4 + 1, pz * 4 + py * 3, 3));
+            c = mixc(mixc([58, 102, 46], [184, 152, 98], dry), [118, 100, 80], smooth(0.62, 0.74, n));
+          } else c = mixc([12, 38, 92], [36, 104, 156], smooth(0.44, 0.52, n));
+          d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; });
+        const cloudTex = sphereTex((d, i, px, py, pz) => { const a = smooth(0.6, 0.78, fbm(px * 3.4 + 11, pz * 3.4 + py * 3.4, 5)); d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(a * 235); });
+        const E = new THREE.Group(); V.add(E);
+        // (lit by her own light, like Varaha, day or night: only darkening a little toward her rim, so she is round)
+        const selfLit = (opts) => { const m = own(new THREE.MeshBasicMaterial({ toneMapped: false, ...opts }));
+          m.onBeforeCompile = (sh) => {
+            sh.vertexShader = 'varying float vLimb;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLimb = max(0., dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));');
+            sh.fragmentShader = 'varying float vLimb;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= .42 + .58 * pow(vLimb, .55);');
+          };
+          m.customProgramCacheKey = () => 'self-lit'; return m; };
+        const earth = new THREE.Mesh(own(new THREE.SphereGeometry(ER, 56, 36)), selfLit({ map: landTex, color: C('#f2f2f2') }));
+        const clouds = new THREE.Mesh(own(new THREE.SphereGeometry(ER * 1.025, 48, 32)), selfLit({ map: cloudTex, transparent: true, depthWrite: false, opacity: 0.55 }));
+        const air = new THREE.Mesh(own(new THREE.SphereGeometry(ER * 1.12, 48, 32)), own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          vertexShader: 'varying vec3 vN, vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+          fragmentShader: 'varying vec3 vN, vV; void main(){ float r = 1. - abs(dot(vN, vV)); gl_FragColor = vec4(vec3(.36, .64, 1.) * pow(r, 3.5) * .6, 1.); }' })));
+        E.add(earth, clouds, air);
+        // the photographed Earth (NASA's Blue Marble, img/earth) in place of the drawn one once it has come
+        new THREE.TextureLoader().load('img/earth/blue_marble.webp', (bm) => {
+          if (gone) { bm.dispose(); return; }
+          own(bm); bm.colorSpace = THREE.SRGBColorSpace; bm.anisotropy = 8;
+          earth.material.map = bm; earth.material.color.set('#ffffff'); earth.material.needsUpdate = true;
         });
-        // Varaha himself, beside the way down to the water (shown once img/devatas/art/varaha.webp exists)
-        if (kit?.statue) { const ped = box(g, 3, 1, 3, stone, -8.5, baseY + 0.5, -Math.max(1, shoreD - 4) * 0.45); const holder = new THREE.Group(); holder.position.set(ped.position.x, baseY + 1, ped.position.z); holder.rotation.y = 0.35; g.add(holder);
-          kit.statue({ ...s, image: 'img/devatas/art/varaha.webp', optional: true, color: '#e8c070' }, holder, { H: 8.5 }); }
+
+        // the water still pouring off her as she comes up out of the sea: a curtain of streams from her lower half
+        // down to the surface, spray where it lands, and the sea breaking white around it and round Varaha's legs
+        const fall = waterSheetMaterial(own, { streams: 15 });
+        const fallGeo = own(new THREE.CylinderGeometry(ER * 0.86, ER * 1.08, 1, 40, 1, true)); fallGeo.translate(0, -0.5, 0);
+        const curtain = new THREE.Mesh(fallGeo, fall.mat); V.add(curtain);
+        const foamMat = (inner, outer, speed) => { const U = { uTime: { value: 0 }, uA: { value: 1 } };
+          return { U, mat: own(new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
+            vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+            fragmentShader: `uniform float uTime, uA; varying vec2 vP;
+              float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+              float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+              void main(){
+                float r = length(vP), a = atan(vP.y, vP.x);
+                float rings = smoothstep(.55, .95, fract(r * .32 - uTime * ${speed.toFixed(2)}));
+                float br = n(vec2(a * 7., r * .9 - uTime * .7)) * .6 + n(vec2(a * 19., r * 2.3 + uTime * .4)) * .4;
+                float f = clamp(rings * smoothstep(.35, .75, br) * 1.1 + smoothstep(.62, .9, br) * .5, 0., 1.) * smoothstep(${inner.toFixed(2)}, ${(inner + 1.2).toFixed(2)}, r) * (1. - smoothstep(${(outer * 0.55).toFixed(2)}, ${outer.toFixed(2)}, r));
+                gl_FragColor = vec4(vec3(.92, .96, 1.), f * .55 * uA);
+              }` })) }; };
+        const surf = (inner, outer, speed, x, z) => { const fm = foamMat(inner, outer, speed), m = new THREE.Mesh(own(new THREE.RingGeometry(inner, outer, 64, 4)), fm.mat);
+          m.rotation.x = -Math.PI / 2; m.position.set(x, 0.06, z); V.add(m); return fm; };
+        const legFoam = surf(2.2, 11, 0.22, 0, 0), fallFoam = surf(ER * 0.9, ER * 4, 0.45, EX, EZf);
+        const mistM = own(new THREE.SpriteMaterial({ map: glowTex, color: C('#eef6ff'), transparent: true, opacity: 0.25, depthWrite: false }));
+        const mist = Array.from({ length: low ? 8 : 16 }, () => { const sp = new THREE.Sprite(mistM); sp.userData = { a: Math.random() * 6.283, r: ER * (0.9 + Math.random() * 1.1), sp: 0.4 + Math.random() * 0.6, s: 2.5 + Math.random() * 3 }; V.add(sp); return sp; });
+
+        // she rises when the yatri comes near (and is under the sea again once they are far): up out of the water to
+        // his hand over eight seconds, pouring; then held there, turning, the water thinning to a few streams
+        const wp = new THREE.Vector3(); let t0 = -1;
+        anims.push((t) => {
+          V.getWorldPosition(wp);
+          const cam = camera.position, dist = Math.hypot(cam.x - wp.x, cam.z - wp.z);
+          V.rotation.y = Math.atan2(cam.x - wp.x, cam.z - wp.z) - g.rotation.y;
+          if (t0 < 0 && dist < 120) t0 = t; else if (t0 >= 0 && dist > 220) t0 = -1;
+          const k = t0 < 0 ? 0 : smooth(0, 8, t - t0), held = t0 < 0 ? 0 : smooth(8, 11, t - t0);
+          const ey = -ER * 2.6 + (EY + ER * 2.6) * k + Math.sin(t * 0.8) * 0.12 * held;
+          E.position.set(EX, ey, EZf); earth.rotation.y = t * 0.08; clouds.rotation.y = t * 0.11;
+          const top = ey - ER * 0.45, len = Math.max(0, top), flow = len > 0.3 ? 1 - held * 0.2 : 0;
+          curtain.visible = len > 0.3; curtain.position.set(EX, top, EZf); curtain.scale.y = Math.max(0.01, len);
+          fall.U.uTime.value = t; fall.U.uFlow.value = flow;
+          legFoam.U.uTime.value = fallFoam.U.uTime.value = t; fallFoam.U.uA.value = curtain.visible ? 0.6 + flow * 0.4 : 0;
+          mistM.opacity = 0.22 * (curtain.visible ? flow : 0);
+          for (const m of mist) { const d = m.userData, q = (t * d.sp * 0.25 + d.a) % 1; m.position.set(EX + Math.cos(d.a) * d.r, 0.4 + q * 3.5, EZf + Math.sin(d.a) * d.r); m.scale.setScalar(d.s * (0.6 + q)); }
+        });
         // the yatri stands at the station and looks out to where the Earth rises
         const look = g.position.clone().addScaledVector(seaDir, -EZ);
         return { look: 3, dist: 22, height: 3, r: 4, toward: [look.x, look.z], face: [look.x, look.z] };
