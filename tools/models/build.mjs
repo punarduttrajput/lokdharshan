@@ -13,7 +13,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url)), HERE = fileURLTo
 mkdirSync(OUT, { recursive: true }); mkdirSync(PREVIEW, { recursive: true });
 const only = process.argv[2], MAX_FACES = 20000, MAX_BYTES = 300 * 1024;
 // (the kit is several parts in one file: exported together, as named nodes)
-const SCENE = new Set(['ruins_kit']);
+const SCENE = new Set(['ruins_kit', 'shrine_props']);
 let fails = 0;
 for (const f of readdirSync(HERE).filter((x) => x.endsWith('.sculta')).sort()) {
   const name = basename(f, '.sculta'); if (only && name !== only) continue;

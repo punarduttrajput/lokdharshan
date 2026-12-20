@@ -174,11 +174,14 @@ export function archIn(g, name, simple, { places = [{}], tint = null, part = nul
   // (the model waits for the stone's pictures too, so it never shows a moment in its bare colour)
   return Promise.all([loadArch(name), age && SURF[age] ? loadStone().then((ok) => { stoneOk = ok; }) : null]).then(([gl]) => {
     if (gone()) return;
+    let n = 0;
     for (const p of places) {
       const m = archCopy(gl, { part, tint, age }); if (!m) continue;
       m.position.set(p.x || 0, p.y || 0, p.z || 0); m.rotation.y = p.ry || 0; m.scale.set(p.sx ?? 1, p.sy ?? 1, p.sz ?? 1);
-      g.add(m);
+      g.add(m); n++;
     }
+    // (a part the file does not hold leaves the simple shapes standing)
+    if (!n) { console.warn(`The ${name} model has no part ${part}; the simple one stays.`); return; }
     if (simple) { g.remove(simple); simple.traverse((o) => { if (o.isMesh) o.visible = false; }); }
   }).catch((err) => console.warn(`The ${name} model did not load; the simple one stays.`, err)).finally(() => done?.());
 }

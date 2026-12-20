@@ -671,11 +671,75 @@ export function createReal(ctx) {
       box(sm, 8.8, 0.6, 8.8, stone, 0, 6.6, 0);
       [7.6, 6.2, 4.8, 3.4].forEach((w, k) => box(sm, w, 0.75, w, stone, 0, 7.3 + k * 0.75, 0));
       kalasha(sm, 10.3, 0.9);
-      if (accent === 'stambha') { cyl(g, 0.22, 0.3, 9, gold, 0, 4.5, 9); cyl(g, 0.7, 0.4, 0.5, gold, 0, 9.2, 9); }
-      if (accent === 'trishula') { cyl(g, 0.12, 0.12, 6, gold, 0, 3, 8.6); for (const x of [-0.7, 0, 0.7]) { const p = mesh(new THREE.ConeGeometry(0.16, 1.4, 8), gold); p.position.set(x, 6.6 + (x ? -0.2 : 0.1), 8.6); g.add(p); } box(g, 1.6, 0.2, 0.2, gold, 0, 5.9, 8.6); }
+      if (accent === 'stambha') { cyl(g, 0.22, 0.3, 9, gold, 0, 4.5, 9.4); cyl(g, 0.7, 0.4, 0.5, gold, 0, 9.2, 9.4); }
+      if (accent === 'trishula') {
+        // Shiva's trident before the steps (tools/models/shrine_props.sculta), drawn simply until it comes
+        const tg = new THREE.Group(); g.add(tg); arch(g, 'shrine_props', tg, { part: 'trishul', places: [{ z: 9.4 }] });
+        cyl(tg, 0.12, 0.12, 6, gold, 0, 3, 9.4); for (const x of [-0.7, 0, 0.7]) { const p = mesh(new THREE.ConeGeometry(0.16, 1.4, 8), gold); p.position.set(x, 6.6 + (x ? -0.2 : 0.1), 9.4); tg.add(p); } box(tg, 1.6, 0.2, 0.2, gold, 0, 5.9, 9.4);
+      }
+      shrineFurnish(g, s);
       const holder = new THREE.Group(); holder.position.y = 1.05; g.add(holder); kit.statue(s, holder, { H: 4.6 });
-      return { look: 4.2, dist: 16, height: 1.2, r: 6.4 };
+      // (the plinth's corners and the steps reach 7.3 from the middle: the yatri walks round outside them)
+      return { look: 4.6, dist: 18, height: 1.2, r: 7.4 };
     };
+    // what is kept at a shrine: brass lamp stands on the blocks beside the steps and clay diyas on the top step and
+    // beside the deity, their flames flickering; two kalash set out as offerings; petals strewn on the steps; and
+    // creepers in flower climbing three of the pillars. Each shrine's own random sequence (its id), not the world's,
+    // so nothing else in the world moves
+    const shrineFurnish = (g, s) => {
+      const r = rng([...s.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 11));
+      const lamps = [[-3.35, 1.25, 6.15, 1.36, 0.95], [3.35, 1.25, 6.15, 1.36, 0.95]];
+      const diyas = [[-2.4, 1.0, 5.5], [-1.2, 1.0, 5.5], [1.2, 1.0, 5.5], [2.4, 1.0, 5.5], [-1.15, 1.0, 1.4], [1.15, 1.0, 1.4]];
+      arch(g, 'shrine_props', null, { part: 'lampstand', places: lamps.map(([x, y, z]) => ({ x, y, z })) });
+      arch(g, 'shrine_props', null, { part: 'diya', places: diyas.map(([x, y, z]) => ({ x, y, z, ry: r() * 6.283 })) });
+      arch(g, 'shrine_props', null, { part: 'kalash', places: [{ x: -2.0, y: 1.0, z: 2.2, ry: r() * 6.283 }, { x: 2.0, y: 1.0, z: 2.2, ry: r() * 6.283 }] });
+      // the flames: a hot core in a wider glow, each breathing at its own pace
+      const flames = [...lamps.map(([x, y, z, h, s0]) => [x, y + h + 0.12, z, s0]), ...diyas.map(([x, y, z]) => [x, y + 0.14, z, 0.5])].map(([x, y, z, s0], k) => {
+        const outer = halo('#ff9a3a', s0, 0.85), core = halo('#fff0c0', s0 * 0.4, 0.95); outer.position.set(x, y, z); core.position.set(x, y + 0.02, z); g.add(outer, core);
+        return { outer, core, s0, ph: r() * 6.283, f: 9 + r() * 6 };
+      });
+      anims.push((t) => { for (const q of flames) { const k = 1 + 0.12 * Math.sin(t * q.f + q.ph) + 0.06 * Math.sin(t * q.f * 2.3 + q.ph * 2); q.outer.scale.setScalar(q.s0 * k); q.core.scale.setScalar(q.s0 * 0.4 * (2 - k)); } });
+      // petals: rose, marigold and jasmine, on the three steps and along the plinth's front
+      const N = low ? 40 : 90, petal = new THREE.InstancedMesh(own(new THREE.CircleGeometry(0.055, 6).rotateX(-Math.PI / 2)), own(new THREE.MeshStandardMaterial({ roughness: 0.75, side: THREE.DoubleSide })), N); own(petal);
+      const PC = ['#e0457a', '#f07aa8', '#f5a623', '#ffb83d', '#fff4e2'].map((c) => C(c)), o = new THREE.Object3D();
+      for (let k = 0; k < N; k++) {
+        const step = Math.floor(r() * 4), x = (r() - 0.5) * (step < 3 ? 5.6 : 8.6), z = step < 3 ? 6.95 - step * 0.8 + (r() - 0.5) * 0.6 : 4.4 + r() * 0.5;
+        o.position.set(x, (step < 3 ? 0.33 * (step + 1) : 1.0) + 0.012, z); o.rotation.set(0, r() * 6.283, 0); o.scale.setScalar(0.7 + r() * 0.7); o.updateMatrix();
+        petal.setMatrixAt(k, o.matrix); petal.setColorAt(k, PC[Math.floor(r() * PC.length)]);
+      }
+      petal.receiveShadow = true; g.add(petal);
+      // creepers: a flowering vine wrapped part-way round a pillar's shaft (its outward side), from the foot to the capital
+      const vm = vineMat();
+      for (const [x, z] of [[-3.95, 3.95], [3.95, 3.95], [-3.95, 0]]) {
+        const a = Math.atan2(x, z), v = new THREE.Mesh(own(new THREE.CylinderGeometry(0.4, 0.42, 4.3, 12, 1, true, a - 1.2 + (r() - 0.5) * 0.6, 2.4)), vm);
+        v.position.set(x, 1.5 + 2.15, z); v.rotation.y = 0; g.add(v);
+      }
+    };
+    // the creeper's picture, drawn once: two stems winding up, leaves along them, and pink flowers in clusters,
+    // thicker toward the top (transparent between)
+    let vineM = null;
+    const vineMat = () => vineM ??= (() => {
+      const W = 256, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+      const q = rng(4242), stems = [0, 1].map((k) => { const ph = q() * 6.283, pts = []; for (let y = H; y >= 0; y -= 8) pts.push([W / 2 + Math.sin(y * 0.011 + ph + k * 2.4) * 70 + Math.sin(y * 0.037 + ph) * 18, y]); return pts; });
+      c.lineCap = 'round';
+      for (const pts of stems) { c.strokeStyle = '#3a4a1c'; c.lineWidth = 5; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+      for (const pts of stems) for (let i = 2; i < pts.length; i += 3) {
+        const [x, y] = pts[i], side = i % 2 ? 1 : -1, a = side * (0.6 + q() * 0.5), L = 16 + q() * 10;
+        c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = ['#2f6b25', '#3f7d2a', '#4f8f30', '#2a5a22'][Math.floor(q() * 4)];
+        c.beginPath(); c.ellipse(side * L * 0.6, 0, L, L * 0.42, 0, 0, 6.283); c.fill(); c.restore();
+      }
+      for (const pts of stems) for (let i = 4; i < pts.length; i += 2) {
+        const [x, y] = pts[i]; if (q() > 0.25 + 0.5 * (1 - y / H)) continue;
+        for (let j = 0; j < 3; j++) {
+          const fx = x + (q() - 0.5) * 40, fy = y + (q() - 0.5) * 30, rr = 5 + q() * 4;
+          c.fillStyle = ['#e0457a', '#f06aa4', '#d63384', '#f28ec0'][Math.floor(q() * 4)];
+          for (let p = 0; p < 5; p++) { const pa = (p / 5) * 6.283 + q(); c.beginPath(); c.arc(fx + Math.cos(pa) * rr * 0.7, fy + Math.sin(pa) * rr * 0.7, rr * 0.62, 0, 6.283); c.fill(); }
+          c.fillStyle = '#ffe07a'; c.beginPath(); c.arc(fx, fy, rr * 0.3, 0, 6.283); c.fill();
+        }
+      }
+      const tex = own(new THREE.CanvasTexture(cv)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      return own(new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 }));
+    })();
     station = (s, g, kit) => {
       // arrival: a stone torana (Sanchi style) at the landing ghat on the southern shore
       if (s.id === 'arrive') {

@@ -1,0 +1,25 @@
+# What stands at a shrine (Z up, metres), each its own part (exported with --scene and picked by name). Polished
+# metal: the game leaves metal unaged (js/scene/arch.js).
+#   trishul     Shiva's trident, gilded, about 6.8 high on a stepped stone foot, a damaru tied below the prongs
+#   lampstand   a brass deepastambha 1.35 high: a domed foot, a ringed stem and a wide bowl for the flame
+#   diya        a little clay lamp, 0.26 across, its lip drawn out to a spout for the wick
+#   kalash      a copper pot of water with mango leaves and a coconut, set out as an offering
+
+_foot = [box(0.9, 0.9, 0.3, z0=0) | bevel(top_rim, 0.06), box(0.6, 0.6, 0.25, z0=0.3) | bevel(top_rim, 0.05)] | mat("stone", color=(0.82, 0.74, 0.6), roughness=0.85)
+_shaft = cyl(0.065, 5.0, segs=10, at=(0, 0, 3.05))
+_damaru = [cone(0.17, 0.04, 0.2, segs=12, at=(0, 0, 4.15)), cone(0.04, 0.17, 0.2, segs=12, at=(0, 0, 4.35))]
+_bar = tube([(-0.58, 0, 5.62), (-0.3, 0, 5.47), (0, 0, 5.42), (0.3, 0, 5.47), (0.58, 0, 5.62)], r=0.07)
+_left = tube([(-0.58, 0, 5.62), (-0.66, 0, 5.98), (-0.6, 0, 6.32), (-0.48, 0, 6.55)], r=0.06)
+_right = tube([(0.58, 0, 5.62), (0.66, 0, 5.98), (0.6, 0, 6.32), (0.48, 0, 6.55)], r=0.06)
+_tips = [cone(0.1, 0.0, 0.32, segs=8, at=(-0.47, 0, 6.66)), cone(0.1, 0.0, 0.32, segs=8, at=(0.47, 0, 6.66)), cone(0.13, 0.0, 0.5, segs=8, at=(0, 0, 6.6))]
+_mid = cyl(0.075, 1.0, segs=8, at=(0, 0, 5.85))
+trishul = [_foot, [_shaft, _bar, _left, _right, _mid] + _damaru + _tips | mat("gold", color=(1.0, 0.77, 0.32), metallic=1, roughness=0.28)] | smooth(40)
+
+lampstand = revolve([(0, 0), (0.3, 0), (0.3, 0.06), (0.22, 0.12), (0.1, 0.2), (0.06, 0.3), (0.09, 0.36), (0.05, 0.42), (0.05, 0.86), (0.09, 0.9), (0.05, 0.95), (0.05, 1.22), (0.26, 1.27), (0.3, 1.33), (0.26, 1.35), (0.05, 1.3), (0, 1.3)], segs=16) | mat("brass", color=(0.86, 0.62, 0.27), metallic=1, roughness=0.34)
+
+diya = [revolve([(0, 0), (0.08, 0), (0.12, 0.035), (0.13, 0.06), (0.11, 0.06), (0.08, 0.035), (0, 0.035)], segs=12), box(0.1, 0.06, 0.03, z0=0.03, at=(0.13, 0, 0))] | mat("clay", color=(0.6, 0.33, 0.18), roughness=0.9)
+
+_pot = revolve([(0, 0), (0.12, 0), (0.2, 0.08), (0.23, 0.2), (0.19, 0.32), (0.1, 0.38), (0.12, 0.42), (0.13, 0.44), (0, 0.44)], segs=16) | mat("copper", color=(0.82, 0.45, 0.24), metallic=1, roughness=0.34)
+_nut = sphere(0.13, segs=10, rings=6) | scale(1, 1, 1.2) | move(0, 0, 0.56) | mat("husk", color=(0.42, 0.27, 0.14), roughness=0.95)
+_leaves = sphere(0.09, segs=6, rings=4) | scale(1.8, 0.6, 0.18) | rot(0, -25, 0) | move(0.11, 0, 0.47) | radial(6, r=0) | mat("leaf", color=(0.22, 0.45, 0.14), roughness=0.7)
+kalash = [_pot, _nut, _leaves] | smooth(40)

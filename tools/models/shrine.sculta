@@ -1,17 +1,52 @@
-# An open shrine (mandapa) for a devata, Z up, metres; its front (the steps) toward -y (the game's +z). Sized to the one
-# it replaces (realWorlds.js shrine()): a moulded plinth 9 square and 1 high (the statue stands on it), steps in
-# front, six octagonal pillars with bracket capitals, a roof slab at 6.3, and over it a curved Nagara spire (lofted
-# squares bulging then drawing in), a ribbed amalaka and a kalasha.
-base = box(9.6, 9.6, 0.3, z0=0) | bevel(top_rim, 0.08)
-plinth = box(9.0, 9.0, 0.7, z0=0.3) | bevel(top_rim, 0.1)
-band = box(9.2, 9.2, 0.12, z0=0.62)
-steps = [box(4.4, 0.8, 0.33 * (k + 1), z0=0, at=(0, -(5.4 + (2 - k) * 0.8) + 0.8, 0)) for k in range(3)]
-def pillar(x=0, y=0) = [box(0.8, 0.8, 0.35, z0=1.0, at=(x, y, 0)), cyl(0.3, 4.4, segs=8, at=(x, y, 1.35 + 2.2)), cyl(0.42, 0.3, segs=16, at=(x, y, 5.9)), box(0.95, 0.95, 0.35, z0=5.95, at=(x, y, 0))]
-pillars = pillar(-3.6, 3.6) + pillar(3.6, 3.6) + pillar(-3.6, -3.6) + pillar(3.6, -3.6) + pillar(-1.7, -3.6) + pillar(1.7, -3.6)
-roof = box(8.8, 8.8, 0.55, z0=6.3) | bevel(all, 0.1)
-cornice = box(9.3, 9.3, 0.18, z0=6.85)
-def sq(h=1.0) = [(-h, -h), (h, -h), (h, h), (-h, h)]
-spire = loft([(7.0, sq(3.7)), (7.8, sq(3.55)), (8.6, sq(3.2)), (9.4, sq(2.7)), (10.1, sq(2.05)), (10.6, sq(1.4))])
-amalaka = cyl(1.2, 0.5, segs=20, at=(0, 0, 10.85)) | bevel(all, 0.15)
-kalasha = revolve([(0, 11.1), (0.5, 11.15), (0.62, 11.45), (0.48, 11.75), (0.2, 11.9), (0.26, 12.15), (0.04, 12.5), (0, 12.55)], segs=20)
-shrine = [base, plinth, band, roof, cornice, spire, amalaka, kalasha] + steps + pillars | mat("stone", color=(0.82, 0.74, 0.62), roughness=0.85) | smooth(30)
+# An open shrine (mandapa) for a devata, Z up, metres; its front (the steps) toward -y (the game's +z). The deity
+# stands at the centre on the plinth's top (1.0 high; realWorlds.js puts the statue there), in the footprint of the
+# one before it (about 10 square: the yatri walks round it).
+#   a moulded plinth: a footing, a roll moulding, a recessed band and a top band; three wide steps in front between
+#     two flanking blocks
+#   eight pillars: a square foot, an octagonal shaft with two pot-bands (kumbha), a cushion capital and cross
+#     brackets
+#   over them a ceiling slab, a frieze with a row of carved blocks on every side, a cornice and a low parapet with
+#     an urn at each corner
+#   a ribbed dome on a drum ringed with lotus petals, a lotus at its crown, a ribbed amalaka and a stacked kalasha
+#   behind the deity, a wall with an arched niche, so the figure stands against stone and not the open field
+
+# ---- the plinth and the steps ----
+footing = box(10.4, 10.4, 0.25, z0=0) | bevel(top_rim, 0.06)
+roll = box(10.0, 10.0, 0.16, z0=0.25) | bevel(all, 0.07)
+dado = box(9.5, 9.5, 0.45, z0=0.41)
+topband = box(9.9, 9.9, 0.14, z0=0.86) | bevel(top_rim, 0.05)
+steps = [box(6.0, 0.8, 0.33 * (k + 1), z0=0, at=(0, -(5.35 + (2 - k) * 0.8), 0)) | bevel(top_rim, 0.04) for k in range(3)]
+flank = [box(0.7, 2.5, 1.25, z0=0, at=(sx * 3.35, -6.15, 0)) | bevel(top_rim, 0.08) for sx in [-1, 1]]
+
+# ---- the pillars (1.0 to 6.0) ----
+def pillar(x=0, y=0) = [box(0.9, 0.9, 0.5, z0=1.0, at=(x, y, 0)) | bevel(top_rim, 0.05), box(0.72, 0.72, 0.12, z0=1.5, at=(x, y, 0)), cyl(0.3, 1.3, segs=8, at=(x, y, 2.27)), cyl(0.37, 0.24, segs=8, at=(x, y, 3.04)), cyl(0.27, 1.32, segs=8, at=(x, y, 3.82)), cyl(0.35, 0.2, segs=8, at=(x, y, 4.56)), cyl(0.27, 0.78, segs=8, at=(x, y, 5.05)), cyl(0.42, 0.2, segs=8, at=(x, y, 5.54)), box(0.92, 0.92, 0.2, z0=5.6, at=(x, y, 0)), box(1.5, 0.3, 0.2, z0=5.8, at=(x, y, 0)), box(0.3, 1.5, 0.2, z0=5.8, at=(x, y, 0))]
+pillars = pillar(-3.95, -3.95) + pillar(-1.35, -3.95) + pillar(1.35, -3.95) + pillar(3.95, -3.95) + pillar(-3.95, 0) + pillar(3.95, 0) + pillar(-3.95, 3.95) + pillar(3.95, 3.95)
+
+# ---- the frieze, cornice and parapet (6.0 to 7.35) ----
+ceiling = box(9.0, 9.0, 0.35, z0=6.0)
+frieze = box(9.2, 9.2, 0.5, z0=6.35)
+dentils = [box(0.34, 0.2, 0.26, z0=6.47, at=(-4.0 + i * 0.8, -4.65, 0)) for i in range(11)] + [box(0.34, 0.2, 0.26, z0=6.47, at=(-4.0 + i * 0.8, 4.65, 0)) for i in range(11)] + [box(0.2, 0.34, 0.26, z0=6.47, at=(-4.65, -4.0 + i * 0.8, 0)) for i in range(11)] + [box(0.2, 0.34, 0.26, z0=6.47, at=(4.65, -4.0 + i * 0.8, 0)) for i in range(11)]
+cornice = box(9.8, 9.8, 0.2, z0=6.85) | bevel(all, 0.06)
+parapet = box(8.8, 8.8, 0.3, z0=7.05) | bevel(top_rim, 0.05)
+def urn(x=0, y=0) = revolve([(0, 7.35), (0.28, 7.35), (0.3, 7.45), (0.18, 7.55), (0.3, 7.75), (0.22, 7.95), (0.08, 8.05), (0.1, 8.2), (0, 8.25)], segs=8) | move(x, y, 0)
+urns = [urn(-4.2, -4.2), urn(4.2, -4.2), urn(-4.2, 4.2), urn(4.2, 4.2)]
+
+# ---- the dome (7.35 to 12.8) ----
+drum = cyl(3.05, 0.6, segs=24, at=(0, 0, 7.65)) | bevel(top_rim, 0.06)
+petals = sphere(0.4, segs=6, rings=4) | scale(1, 1, 0.55) | radial(16, r=3.0) | move(0, 0, 8.0)
+dome = revolve([(0, 7.95), (2.8, 7.95), (3.0, 8.45), (2.95, 9.1), (2.62, 9.8), (2.02, 10.4), (1.25, 10.85), (0.5, 11.08), (0, 11.12)], segs=24)
+# (each rib a thin fin following the dome's curve a hand's breadth proud of it, drawn flat, stood up, and repeated
+# round: far fewer faces than a round tube)
+rib = extrude2d([(2.74, 8.0), (2.92, 8.0), (3.12, 8.45), (3.07, 9.12), (2.74, 9.86), (2.12, 10.48), (1.31, 10.95), (0.5, 11.18), (0.42, 11.02), (1.2, 10.78), (1.95, 10.33), (2.55, 9.75), (2.88, 9.08), (2.93, 8.45)], -0.09, 0.09) | rot(90, 0, 0)
+ribs = rib | radial(12, r=0)
+crown = cyl(0.62, 0.14, segs=16, at=(0, 0, 11.12)) | bevel(outer_rim, 0.05)
+amalaka = cyl(0.78, 0.32, segs=16, at=(0, 0, 11.3)) | bevel(outer_rim, 0.12)
+kalasha = revolve([(0, 11.46), (0.42, 11.46), (0.55, 11.7), (0.42, 11.95), (0.2, 12.02), (0.3, 12.2), (0.22, 12.38), (0.1, 12.45), (0.14, 12.6), (0.03, 12.85), (0, 12.88)], segs=16)
+
+# ---- the niche wall behind the deity ----
+niche = box(6.6, 0.5, 4.95, z0=1.0, at=(0, 4.0, 0)) | cut(box(2.6, 0.5, 2.7, z0=1.5, at=(0, 3.75, 0))) | cut(cyl(1.3, 0.5, segs=24, axis=y, at=(0, 3.75, 4.2)))
+nicheframe = [box(0.3, 0.2, 3.2, z0=1.4, at=(sx * 1.5, 3.68, 0)) for sx in [-1, 1]]
+
+stone = [footing, roll, dado, topband, ceiling, frieze, cornice, parapet, niche] + steps + flank + pillars + dentils + urns + nicheframe | mat("stone", color=(0.84, 0.76, 0.62), roughness=0.85)
+domework = [drum, petals, dome, crown, amalaka, kalasha, ribs] | mat("stone", color=(0.88, 0.8, 0.66), roughness=0.82)
+shrine = [stone, domework] | smooth(30)
