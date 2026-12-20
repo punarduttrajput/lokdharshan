@@ -28,6 +28,77 @@ const AGE = {
 };
 const AGE_OF = { temple: 'temple', shrine: 'temple', torana: 'gate', temple_ruin: 'ruin', ruins_kit: 'ruin', bridge_span: 'bridge', cave_facade: 'cave', falls_cliff: 'cliff' };
 const f = (n) => n.toFixed(3);
+
+// ---- the stone itself: photographed surfaces (Poly Haven, CC0; img/stone/), laid on from the world's position
+// along the three axes (Sculta's own UVs differ in scale from part to part; this way a block is the same size
+// everywhere). The walls take one, the tops of plinths, steps and decks another. Each is divided by its own mean
+// colour, so the model's colour for that part (the darker plinth, the paler dome) still shows through ----
+// size: the metres one copy of the picture covers; mean: its mean colour (linear), measured from the file; warm: how
+// much of the picture's own hue is kept (the sandstone's warmth, little of the cliff's red Namaqualand rock)
+const STONE = {
+  sandstone: { size: 3, mean: [0.1021, 0.0933, 0.0773], warm: 0.9 },
+  flagstone: { size: 2, mean: [0.1992, 0.1946, 0.1732], warm: 0.75 },
+  ruinwall: { size: 2, mean: [0.0635, 0.046, 0.0331], warm: 0.4 },
+  cliff: { size: 4, mean: [0.2135, 0.0899, 0.0343], warm: 0.12 },
+};
+// what the picture is divided by: its mean, with `warm` of its hue left in (the brightness always divided out)
+for (const s of Object.values(STONE)) { const l = s.mean[0] * 0.2126 + s.mean[1] * 0.7152 + s.mean[2] * 0.0722; s.div = s.mean.map((c) => c + (l - c) * s.warm); }
+// for each kind: [the walls, the tops]
+const SURF = { temple: ['sandstone', 'flagstone'], gate: ['sandstone', 'sandstone'], ruin: ['ruinwall', 'flagstone'], bridge: ['sandstone', 'flagstone'], cave: ['cliff', 'cliff'], cliff: ['cliff', 'cliff'] };
+const TEX = {};
+let stoneP = null;
+// every picture, loaded once; resolves to false if any failed (the stone is then the model's colour, aged)
+function loadStone() {
+  return (stoneP ??= new Promise((res) => {
+    const L = new THREE.TextureLoader(), names = Object.keys(STONE); let left = names.length * 2, bad = false;
+    const one = (url, srgb) => L.load(url, (t) => { if (--left === 0) res(!bad); }, undefined, () => { bad = true; if (--left === 0) res(false); });
+    for (const n of names) for (const nm of [false, true]) {
+      const t = one(`img/stone/${n}${nm ? '_n' : ''}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+      t.colorSpace = nm ? THREE.NoColorSpace : THREE.SRGBColorSpace; TEX[n + (nm ? '_n' : '')] = t;
+    }
+  }));
+}
+let stoneOk = false;
+const v3 = (a) => `vec3(${a.map(f).join(', ')})`;
+// a picture read with its gradients given (they are taken before any branch, so skipping a read never blurs or
+// seams the next one's mipmaps)
+const STONE_FN = `
+  vec3 stT(sampler2D t, vec2 uv, vec2 dx, vec2 dy) {
+  #if __VERSION__ >= 300
+    return textureGrad(t, uv, dx, dy).rgb;
+  #else
+    return texture2D(t, uv).rgb;
+  #endif
+  }`;
+// the colour. Each of the three directions is read only where it counts: a flat face (most of these models) reads
+// one, only a curve or an edge two or three. On a phone, only the direction the surface faces, and no relief.
+// (s-names are left in main's scope: the relief below uses them again)
+function stoneColour(kind, lite) {
+  const [w, t] = SURF[kind], W = STONE[w], T = STONE[t];
+  return `
+    vec3 sN = normalize(vAgeN), sW = pow(abs(sN), vec3(6.)); sW = max(sW / (sW.x + sW.y + sW.z) - .03, 0.); sW /= sW.x + sW.y + sW.z;
+    ${lite ? 'sW = abs(sN.y) > .7 ? vec3(0., 1., 0.) : abs(sN.x) > abs(sN.z) ? vec3(1., 0., 0.) : vec3(0., 0., 1.);' : ''}
+    vec2 sUx = vAgeW.zy / uWallS, sUy = vAgeW.xz / uTopS, sUz = vAgeW.xy / uWallS;
+    vec2 sX1 = dFdx(sUx), sY1 = dFdy(sUx), sX2 = dFdx(sUy), sY2 = dFdy(sUy), sX3 = dFdx(sUz), sY3 = dFdy(sUz);
+    {
+      vec3 st = vec3(0.);
+      if (sW.x > 0.) st += stT(tWall, sUx, sX1, sY1) / ${v3(W.div)} * sW.x;
+      if (sW.y > 0.) st += stT(tTop, sUy, sX2, sY2) / ${v3(T.div)} * sW.y;
+      if (sW.z > 0.) st += stT(tWall, sUz, sX3, sY3) / ${v3(W.div)} * sW.z;
+      diffuseColor.rgb *= mix(vec3(1.), st, .9);
+    }`;
+}
+// the relief: each direction's normal picture turned onto the surface (Golus's "whiteout" blend, in world space)
+const STONE_NORMAL = `{
+    vec3 sg = sign(sN), tx = vec3(0., 0., 1.), ty = tx, tz = tx;
+    if (sW.x > 0.) tx = stT(nWall, sUx, sX1, sY1) * 2. - 1.;
+    if (sW.y > 0.) ty = stT(nTop, sUy, sX2, sY2) * 2. - 1.;
+    if (sW.z > 0.) tz = stT(nWall, sUz, sX3, sY3) * 2. - 1.;
+    tx.xy *= .85; ty.xy *= .85; tz.xy *= .85; tx.x *= sg.x; ty.x *= sg.y; tz.x *= -sg.z;
+    vec3 nx = vec3(tx.xy + sN.zy, abs(tx.z) * sN.x), ny = vec3(ty.xy + sN.xz, abs(ty.z) * sN.y), nz = vec3(tz.xy + sN.xy, abs(tz.z) * sN.z);
+    vec3 nw = normalize(nx.zyx * sW.x + ny.xzy * sW.y + nz.xyz * sW.z);
+    normal = normalize((viewMatrix * vec4(nw, 0.)).xyz) * (gl_FrontFacing ? 1. : -1.);
+  }`;
 const NOISE = `
   float aH(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float aN(vec3 x){ vec3 i = floor(x), u = fract(x); u = u * u * (3. - 2. * u);
@@ -61,13 +132,23 @@ function ageShader(p, lite) {
 const AGED = new Map();
 function aged(mat, kind, tint) {
   const p = AGE[kind]; if (!p || mat.metalness > 0.5) return tint ? tintOf(mat, tint) : mat;
-  const lite = gfxLite(), key = `${mat.uuid}|${kind}|${tint ? tint.getHexString() : ''}|${lite}`;
+  const lite = gfxLite(), stone = stoneOk && SURF[kind], key = `${mat.uuid}|${kind}|${tint ? tint.getHexString() : ''}|${lite}|${!!stone}`;
   if (AGED.has(key)) return AGED.get(key);
   const m = mat.clone(); if (tint) m.color.multiply(tint);
+  // (the model's own maps, if Sculta ever gives any, give way to the stone's)
+  if (stone) { m.map = null; m.normalMap = null; }
   m.onBeforeCompile = (sh) => {
+    let head = 'varying vec3 vAgeL, vAgeW, vAgeN;\n';
+    if (stone) {
+      const [w, t] = SURF[kind];
+      Object.assign(sh.uniforms, { tWall: { value: TEX[w] }, tTop: { value: TEX[t] }, nWall: { value: TEX[w + '_n'] }, nTop: { value: TEX[t + '_n'] }, uWallS: { value: STONE[w].size }, uTopS: { value: STONE[t].size } });
+      head += 'uniform sampler2D tWall, tTop, nWall, nTop; uniform float uWallS, uTopS;\n' + STONE_FN + '\n';
+    }
     sh.vertexShader = 'varying vec3 vAgeL, vAgeW, vAgeN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vAgeL = transformed; vAgeW = (modelMatrix * vec4(transformed, 1.)).xyz; vAgeN = normalize(mat3(modelMatrix) * objectNormal);`);
-    sh.fragmentShader = 'varying vec3 vAgeL, vAgeW, vAgeN;\n' + NOISE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + ageShader(p, lite));
+    let fs = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (stone ? stoneColour(kind, lite) : '') + ageShader(p, lite));
+    if (stone && !lite) fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + STONE_NORMAL);
+    sh.fragmentShader = head + NOISE + '\n' + fs;
   };
   m.customProgramCacheKey = () => key.slice(key.indexOf('|'));
   AGED.set(key, m); return m;
@@ -90,7 +171,8 @@ export function archCopy(gltf, { part = null, tint = null, age = null } = {}) {
 // put the model into group g in place of `simple` (the shapes drawn meanwhile): places is a list of
 // { x, y, z, ry, sx, sy, sz } in g's frame (one copy each); done() is told when it stands, or when it never will
 export function archIn(g, name, simple, { places = [{}], tint = null, part = null, age = AGE_OF[name], gone = () => false, done } = {}) {
-  return loadArch(name).then((gl) => {
+  // (the model waits for the stone's pictures too, so it never shows a moment in its bare colour)
+  return Promise.all([loadArch(name), age && SURF[age] ? loadStone().then((ok) => { stoneOk = ok; }) : null]).then(([gl]) => {
     if (gone()) return;
     for (const p of places) {
       const m = archCopy(gl, { part, tint, age }); if (!m) continue;
