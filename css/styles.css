@@ -1576,3 +1576,7 @@ body.birth-on .yatri-joy, body.birth-on .yatri-run, body.birth-on .life-pad, bod
 body.birth-on .yatri-guide, body.birth-on .world-strip { opacity: 0 !important; pointer-events: none !important; }
 /* lightning in the monsoon (weather.js): a soft white wash, never a strobe */ .wx-flash { position: absolute; inset: 0; z-index: 2; background: #eef3ff; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
 .fx-banner.season { border-color: #9fd8a8; box-shadow: 0 0 40px rgba(120,210,150,.3); background: linear-gradient(180deg, rgba(14,40,26,.92), rgba(12,18,30,.92)); } .fx-banner.season small, .fx-banner.season b { color: #d8f5dc; }
+
+/* the film grade without the composer (a phone, or Low): a CSS filter on the canvas and a vignette over it (post.js) */
+.world-stage.graded > canvas { filter: contrast(1.06) saturate(0.93); }
+.world-stage.graded::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.32) 100%); z-index: 1; }

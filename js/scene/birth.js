@@ -41,7 +41,7 @@ export function createBirth(ctx, onDone) {
   // (driven by this sequence's own clock, not the world's flight: the first seconds of a world are slow frames while
   // its shaders compile, and a flight on the wall clock would be over before the seed had landed)
   const look = new THREE.Vector3(at.x, at.y + 2.4, at.z), h = Y.heading, T_CAM = 5.6;
-  const behind = new THREE.Vector3(at.x - Math.sin(h) * 15, at.y + 7, at.z - Math.cos(h) * 15);
+  const behind = new THREE.Vector3(at.x - Math.sin(h) * 9, at.y + 4.2, at.z - Math.cos(h) * 9); // (lokaWorld.js CAM)
   const above = new THREE.Vector3(at.x - Math.sin(h) * 9, at.y + 33, at.z - Math.cos(h) * 9), camAt = new THREE.Vector3();
   const placeCamera = () => { const k = clamp01(t / T_CAM), e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; camAt.lerpVectors(above, behind, e); camAt.y += Math.sin(Math.PI * e) * 4; ctx.camera.position.copy(camAt); };
   ctx.camera.position.copy(above);

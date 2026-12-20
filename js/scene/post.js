@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { gfxPhone } from './gfx.js';
 
 // the end of a custom shader's main(): tone mapped and encoded like the built-in materials when drawn straight to the
@@ -29,14 +30,34 @@ export const SKY_TEXEL = `vec4 skyTexel(sampler2D map, vec3 d){
 }
 `;
 
-export function post(renderer, scene, camera, bloom) {
+// ---- the film grade of the walking worlds: after the tone mapping, in the colours the screen shows. A split tone
+// (cool in the shadows, warm in the light), a little more contrast and a little less saturation, a vignette and a
+// fine moving grain; tint: the season's cast (weather.js). One full-screen pass, only where the bloom's composer
+// already draws (without it, the same look comes from a CSS filter and a vignette overlay: lokaWorld.js) ----
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uVig: { value: 0.55 }, uGrain: { value: 0.035 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain; uniform vec3 uTint; varying vec2 vUv;
+  void main() {
+    vec4 s = texture2D(tDiffuse, vUv); vec3 c = s.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c *= mix(vec3(0.93, 1.0, 1.05), vec3(1.06, 1.0, 0.91), smoothstep(0.15, 0.85, l));
+    c = (c - 0.5) * 1.08 + 0.5; c = mix(vec3(l), c, 0.92); c *= uTint;
+    vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.5;
+    float n = fract(sin(dot(vUv * 1000.0 + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453); c += (n - 0.5) * uGrain;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), s.a);
+  }`,
+};
+
+// grade: the film grade above (the walking worlds ask for it; the cosmos and the Lila scenes do not)
+export function post(renderer, scene, camera, bloom, { grade = false } = {}) {
   // (a phone smooths edges with 2 samples, not 4: half the memory traffic, and on its dense screen hardly seen)
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? (gfxPhone() ? 2 : 4) : 0 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+  const gp = grade ? new ShaderPass(GRADE) : null; if (gp) composer.addPass(gp);
   return {
-    composer,
-    render() { if (bloom.enabled) composer.render(); else renderer.render(scene, camera); },
+    composer, grade: gp?.uniforms || null,
+    render() { if (gp) gp.uniforms.uTime.value = performance.now() / 1000; if (bloom.enabled) composer.render(); else renderer.render(scene, camera); },
     setSize(w, h) { composer.setSize(w, h); },
     setPixelRatio(pr) { composer.setPixelRatio(pr); },
     dispose() { composer.dispose(); bloom.dispose?.(); },

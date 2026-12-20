@@ -38,6 +38,9 @@ const GLSL_NOISE = `float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)
   float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 3.1; a *= .5; } return s; }`;
 const canvasTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
+// the walking camera: back and up from the yatri, the height it looks at, how far to the right of them it aims, and
+// how far it stands off in a fight (an adventurer's framing, close over the shoulder)
+export const CAM = { back: 9, up: 4.2, up0: 2.7, shoulder: 1.1, fight: 11.5 };
 // weather: a life in Bhurloka has seasons (weather.js); reduceFlash() tells whether the player asked for less flashing
 export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, life, startAt = 0, nextPlace, weather: wantWeather = false, reduceFlash = () => false } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -460,7 +463,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   if (Y) {
     // camera starts behind the yatri, looking up the valley
     controls.minDistance = 5; controls.maxDistance = 42; controls.maxPolarAngle = 1.42; controls.enablePan = false;
-    controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z); camera.position.set(Y.pos.x - Math.sin(Y.heading) * 15, Y.pos.y + 7, Y.pos.z - Math.cos(Y.heading) * 15);
+    // (an adventurer's camera: close over the shoulder, CAM below; the wider lens of the old walk narrowed to 55°)
+    camera.fov = 55; camera.updateProjectionMatrix();
+    controls.target.set(Y.pos.x, Y.pos.y + CAM.up0, Y.pos.z); camera.position.set(Y.pos.x - Math.sin(Y.heading) * CAM.back, Y.pos.y + CAM.up, Y.pos.z - Math.cos(Y.heading) * CAM.back);
     // a thumb-stick for touch screens
     if (matchMedia('(pointer: coarse)').matches) {
       const joy = document.createElement('div'); joy.className = 'yatri-joy'; joy.setAttribute('aria-hidden', 'true'); joy.innerHTML = '<span></span>'; container.appendChild(joy);
@@ -633,7 +638,16 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // the camera travels with the yatri; while walking (and not being dragged) it swings gently back behind them
     const dx = Y.pos.x - px, dz = Y.pos.z - pz, dy = Y.vy + 2.4 - controls.target.y;
     Y.moved += Math.hypot(dx, dz); // how far the yatri has walked in all (the first-walk guide waits for a few steps)
-    camera.position.x += dx; camera.position.z += dz; camera.position.y += dy; controls.target.set(Y.pos.x, Y.vy + 2.4, Y.pos.z);
+    camera.position.x += dx; camera.position.z += dz; camera.position.y += dy;
+    // over the shoulder (the camera-systems skill: the framing eased by 1 − e^(−rate·dt)): the view is aimed a little to
+    // the yatri's right, so they stand left of centre with the way ahead open; in a fight it centres and pulls back,
+    // so the monsters are seen. The camera moves with any change of the offset, so the orbit itself never drifts
+    const fight = !!Y.busy?.(), shWant = fight || Y.sit ? 0 : CAM.shoulder;
+    Y.sh = (Y.sh ?? shWant) + (shWant - (Y.sh ?? shWant)) * (1 - Math.exp(-3 * dt));
+    const ox = right.x * Y.sh, oz = right.z * Y.sh, ddx = ox - (Y.shx || 0), ddz = oz - (Y.shz || 0); Y.shx = ox; Y.shz = oz;
+    camera.position.x += ddx; camera.position.z += ddz;
+    controls.target.set(Y.pos.x + ox, Y.vy + CAM.up0, Y.pos.z + oz);
+    if (fight) { const off = camOff.subVectors(camera.position, controls.target), d = off.length(); if (d < CAM.fight) camera.position.copy(controls.target).addScaledVector(off.normalize(), d + (CAM.fight - d) * (1 - Math.exp(-2 * dt))); }
     // only when heading forward (or walking to a station): swinging behind a sidestep would turn it into a circle
     if (Y.speed > 0.5 && !Y.dragging && (iy > 0.3 || (Y.auto && amount > 0.05 && Math.abs(ix) + Math.abs(iy) < 0.05))) {
       const off = camOff.subVectors(camera.position, controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z), behind = Y.heading + Math.PI;
@@ -725,7 +739,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // worlds lit by jewels, lava or stars keep a bloom of their own
   if (real?.bloom) [bloom.strength, bloom.radius, bloom.threshold] = real.bloom;
   // with the bloom off (a daylit world, Graphics: Low, or given up as it runs) the frame is drawn straight (post.js)
-  const composer = post(renderer, scene, camera, bloom);
+  // (the film grade for a free walk: post.js. Without the composer, on a phone or Low, the stage gets a CSS grade)
+  const composer = post(renderer, scene, camera, bloom, { grade: !!Y });
+  container.classList.toggle('graded', !!Y && !bloom.enabled);
 
   function resize() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
     const narrow = w < 700; camera.fov = narrow ? 64 : 52; camera.updateProjectionMatrix(); statues.forEach((st) => st.U && (st.U.uScale.value = h / 420)); scaleNow = h / 420; }
@@ -764,7 +780,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (!Y) return;
     Y.pos.set(x, real.standHeight(x, z), z); Y.vy = Y.pos.y; Y.auto = Y.held = null; Y.speed = 0; if (heading != null) Y.heading = heading;
     // the camera comes too: behind the way the yatri faces, at its usual distance and height
-    const h = Y.heading; camera.position.set(x - Math.sin(h) * 15, Y.pos.y + 7, z - Math.cos(h) * 15); controls.target.set(Y.pos.x, Y.pos.y + 2.4, Y.pos.z);
+    const h = Y.heading; camera.position.set(x - Math.sin(h) * CAM.back, Y.pos.y + CAM.up, z - Math.cos(h) * CAM.back); controls.target.set(Y.pos.x, Y.pos.y + CAM.up0, Y.pos.z); Y.shx = Y.shz = 0; Y.sh = 0;
   }
   function walkTo(x, z) {
     if (!Y || ripus?.active) return;
@@ -866,6 +882,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (Y) { walk(Math.min(0.05, t - lastT), t); guide(t); lifeSys?.update(Math.min(0.05, t - lastT), t); }
     for (const f of tickers) f(Math.min(0.05, t - lastT), t); // (a birth being shown, the weather: things that play over the world)
     if (weather && Y) weather.update(Math.min(0.05, t - lastT), Y.pos);
+    // the season casts the grade: the monsoon and winter cooler, summer warmer, autumn golden
+    if (composer.grade && weather) { const TINT = { varsha: [0.93, 0.98, 1.06], shishira: [0.95, 0.99, 1.06], hemanta: [0.97, 0.99, 1.02], grishma: [1.06, 1.01, 0.92], sharad: [1.05, 1.0, 0.93] }, w = TINT[weather.state.season] || [1, 1, 1], u = composer.grade.uTint.value, k = 1 - Math.exp(-0.6 * Math.min(0.05, t - lastT)); u.r += (w[0] - u.r) * k; u.g += (w[1] - u.g) * k; u.b += (w[2] - u.b) * k; }
     lastT = t;
     controls.update();
     for (const st of statues) {
@@ -914,7 +932,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (fps < 45 && pr > 1) { ceil = pr; setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25))); }
     else if (fps < 30 && gfxChoice() === 'auto' && !lite) {
       // Graphics: Auto, and still too slow at the screen's own size: the shadows and the bloom go
-      lite = true; renderer.shadowMap.enabled = false; bloom.enabled = false;
+      lite = true; renderer.shadowMap.enabled = false; bloom.enabled = false; container.classList.toggle('graded', !!Y);
       scene.traverse((o) => [].concat(o.material || []).forEach((m) => { m.needsUpdate = true; }));
     } else if (fps > 57 && pr < PR_MAX && pr + 0.25 < ceil) setPR(Math.min(PR_MAX, pr + 0.25));
     else probe.from = t + 5; // steady: look again in a while
