@@ -28,7 +28,6 @@ const HOUR_TOAST = {
   night: ['Night falls', 'Bhutas roam in the dark, and see further. Keep your flame close'],
   dawn: ['Brahma muhurta', 'The bhutas fade. Darshan in this hour bears more fruit'],
 };
-const STAGE_SIT ={ balya: 'child', yauvana: 'youth', grihastha: 'house', vanaprastha: 'elder' };
 // whom the monsters of each errand were sent against (a monster slain while they are protected is punya)
 const PROTECT = { village: 'the village', cart: 'Ekachakra’s cart', yajna: 'the rishi’s fire', siddha: 'the siddha' };
 
@@ -243,8 +242,7 @@ function live(q) {
   ev.hidden = true; strip.classList.remove('show'); card.classList.remove('show'); $('worldLoading')?.classList.remove('done');
   $('lifeRealm').innerHTML = `${esc(R.name)} <span class="sa">${R.sa}</span>`; $('lifeLoadText').textContent = home ? 'Opening your eyes in Bhurloka…' : `${R.arrive}`;
   const rise = $('lifeRise'); rise.hidden = true;
-  // (the first story of a life waits until the yatri has had a minute or so to look about: lastEvent)
-  let at = -1, raid = [], lastEvent = L.played > 0 ? L.played - 40 : 45, yields = 0, darshanT = 0, sys = null, w = null, hours = 0;
+  let at = -1, raid = [], lastEvent = 0, yields = 0, darshanT = 0, sys = null, w = null, hours = 0;
   // ?fast is for testing on a local preview only: years pass 25× faster, and the life is reachable from the console
   const fast = q?.has('fast') && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 25 : 1;
 
@@ -353,14 +351,8 @@ function live(q) {
   // the world waits while a choice is open, a card is being read (the missions, a place's story), or it is paused
   const sync = () => setFrozen(loading || paused || !ev.hidden || card.classList.contains('show'));
   const cardWatch = new MutationObserver(sync); cardWatch.observe(card, { attributes: true, attributeFilter: ['class'] });
-  function maybeEvent(s) {
-    if (L.played - lastEvent < 40) return;
-    const stg = STAGE_SIT[soul.stageOf(L.age).id], met = soul.soul().met || {};
-    const pool = SITUATIONS.filter((x) => x.stage === stg && !L.seen['s:' + x.id] && x.id !== 'guest');
-    // the stories met least often in the soul's lives come first, so a new life does not begin with the last one's
-    const least = Math.min(...pool.map((x) => met[x.id] || 0)), fresh = pool.filter((x) => (met[x.id] || 0) === least);
-    if (fresh.length) event(fresh[Math.floor(Math.random() * fresh.length)]);
-  }
+  // (the moral-choice cards that came unbidden, on a timer and at places, are gone: a play-test found they broke the
+  // play. A story card comes only at a mission's own place, when the player goes there: the missions below)
 
   // ---- the story missions (Phase D): the rishi's fire, the yaksha's lake, Gajendra, Ekachakra's cart ----
   const sit = (id) => SITUATIONS.find((x) => x.id === id);
@@ -607,7 +599,7 @@ function live(q) {
       else if (L.missions.village === 'done' && !seen(L, 's:guest')) event(SITUATIONS.find((x) => x.id === 'guest'));
       else if (L.age >= 12 && !L.missions.ekachakra) event(sit('ekachakra'), { after: (k) => { if (k === 0) startCart(); else { L.missions.ekachakra = 'declined'; soul.save(); } } });
       else if (L.missions.ekachakra === 'declined') say({ kicker: 'Ekachakra', title: 'Another week, another cart', text: 'The cart for Baka stands loaded again, and another family is weeping.', buttons: [['Go with the cart', startCart], ['Not this week', null]] });
-    } else if (s.kind !== 'devata') maybeEvent(s);
+    }
     hud();
   }
 
@@ -679,8 +671,7 @@ function live(q) {
       onYield: (r) => { if (yields++ >= 2) return; soul.record('give_way', { ripu: r, name: ripuById(r).name }); hud(); },
       life: (api) => { open.Y = api.Y; open.ground = api.ground; open.walkable = api.walkable; sys = lifeSystem(L, { fast, realm,
         // life comes to you as well: a situation every minute or so, when nothing is attacking and no enemy is near
-        onHUD: ({ near }) => { hud(); foe(); if (sys?.siddhis.state.sitting && (sitAcc += 0.2) >= 1) { sitAcc -= 1; goal('tapas'); } if (home && open?.Y) L.pos = { x: open.Y.pos.x, z: open.Y.pos.z }; saveSoon(); sites(); festivals(); riseShown(); visions();
-          if (home && !near && L.played - lastEvent > 75 && ev.hidden && !document.body.classList.contains('ripu-on') && !sys?.siddhis.state.sitting) maybeEvent(); },
+        onHUD: ({ near }) => { hud(); foe(); if (sys?.siddhis.state.sitting && (sitAcc += 0.2) >= 1) { sitAcc -= 1; goal('tapas'); } if (home && open?.Y) L.pos = { x: open.Y.pos.x, z: open.Y.pos.z }; saveSoon(); sites(); festivals(); riseShown(); visions(); },
         // (a monster slain in self-defence says so with the numbers that rise; one slain protecting others is told)
         onSlay: (m) => { const whom = PROTECT[m.tag]; soul.record('slay', { what: m.K.name.toLowerCase(), protecting: !!whom, whom }); if (whom) toast(`The ${m.K.name.toLowerCase()} dissolves into light`, `+8 punya: you protect ${whom}`);
           // merit for the slaying, more for a long combo, rising from where it fell

@@ -5,6 +5,8 @@
 // Used to protect, they cost only tejas. Used for show, they feed pride (11.15.33): papa, and Mada grows in you.
 import * as THREE from 'three';
 import { ICON } from '../scene/icons.js';
+import { createTapasFx } from '../scene/tapasFx.js';
+import { gfxLite } from '../scene/gfx.js';
 
 // the table itself lives in karma.js, which the server reads as well
 import { SIDDHIS, siddhiById, TEJAS_MAX } from './karma.js';
@@ -12,7 +14,10 @@ export { SIDDHIS, siddhiById, TEJAS_MAX };
 // each siddhi's colour: its glow round the yatri while it holds, and its button
 const COL = { laghima: '#bfe8ff', garima: '#c9b48a', anima: '#d9c4ff', mahima: '#ffd27a', prapti: '#ffe9a8', prakamya: '#8fe8d0', ishitva: '#ff9a3a', vashitva: '#f2c6ff' };
 
-export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, L, M, { onGain, onUse, onShow, onBroken, onBlast, onWater, onReach, onCalm, onBurn } = {}) {
+export function createSiddhis(api, L, M, { onGain, onUse, onShow, onBroken, onBlast, onWater, onReach, onCalm, onBurn } = {}) {
+  const { Y, real, container, scene, own, glowTex, sfx } = api;
+  // tapas, seen (tapasFx.js): the mandala, the chakras, the rising, and the camera's slow orbit
+  const tfx = createTapasFx(api, { quality: gfxLite() ? 'low' : 'high', sfx });
   L.tapas ??= 0; L.tejas ??= 40; L.pride ??= 0;
   // (laid down at the Lord's feet, Phase F, they are gone for the rest of the life, though tapas still deepens)
   const has = (s) => !L.tags?.renounced && L.tapas >= s.need;
@@ -82,8 +87,8 @@ export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, 
   }
 
   // ---- tapas ----
-  function sit() { if (Y.dead || Y.frozen || sitting) return; sitting = true; sitT = 0; Y.sit = 1; Y.keys.clear(); Y.auto = null; }
-  function stopSitting(broken) { if (!sitting) return; sitting = false; Y.sit = 0; if (broken) onBroken?.(); }
+  function sit() { if (Y.dead || Y.frozen || sitting) return; sitting = true; sitT = 0; Y.sit = 1; Y.keys.clear(); Y.auto = null; tfx.start(); }
+  function stopSitting(broken) { if (!sitting) return; sitting = false; Y.sit = 0; tfx.stop(broken); if (broken) onBroken?.(); }
 
   function update(dt, t, nearShrine) {
     cool -= dt;
@@ -96,14 +101,17 @@ export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, 
         const before = SIDDHIS.filter(has).length;
         L.tapas += dt * (L.pride >= 3 ? 0.5 : 1); L.tejas = Math.min(TEJAS_MAX, L.tejas + dt * 6);
         const after = SIDDHIS.filter(has);
-        if (after.length > before) onGain?.(after[after.length - 1]);
+        if (after.length > before) { tfx.burst(); onGain?.(after[after.length - 1]); }
       }
     } else L.tejas = Math.min(TEJAS_MAX, L.tejas + dt * (L.pride >= 3 ? 0.35 : 0.8));
     // the siddhis that hold
     for (const id in active) { active[id] -= dt; if (active[id] <= 0) delete active[id]; }
     const lag = active.laghima > 0, gar = active.garima > 0, ani = active.anima > 0, mah = active.mahima > 0, pra = active.prakamya > 0, ish = active.ishitva > 0;
     Y.light = lag; Y.ghost = pra; Y.speedMul = lag ? 1.9 : gar ? 0.4 : ani ? 0.85 : 1;
-    Y.lift = lag ? 0.35 + Math.sin(t * 3) * 0.12 : 0;
+    // (sitting in tapas, the yatri rises a little as it deepens: tapasFx.js)
+    const nx = SIDDHIS.find((s) => L.tapas < s.need), from = SIDDHIS[SIDDHIS.indexOf(nx) - 1]?.need || 0;
+    tfx.update(dt, t, nx ? Math.max(0, Math.min(1, (L.tapas - from) / (nx.need - from))) : 1, L.tags?.renounced ? 0 : SIDDHIS.filter(has).length);
+    Y.lift = lag ? 0.35 + Math.sin(t * 3) * 0.12 : tfx.lift;
     M.setHidden(ani);
     // the yatri's size: tiny, vast, or as born
     const want = ani ? 0.22 : mah ? 3.4 : 1, sc = Y.y.root.scale.x;
@@ -133,6 +141,6 @@ export function createSiddhis({ Y, real, container, scene, own, glowTex, sfx }, 
 
   return {
     state, update, sit, stopSitting, use,
-    dispose() { removeEventListener('keydown', onKey); bars.forEach((b) => b.remove()); scene.remove(aura, wave, fireRing, calmGlow); Y.light = false; Y.ghost = false; Y.speedMul = 1; Y.lift = 0; Y.sit = 0; Y.y.root.scale.setScalar(1); },
+    dispose() { removeEventListener('keydown', onKey); bars.forEach((b) => b.remove()); scene.remove(aura, wave, fireRing, calmGlow); tfx.dispose(); Y.light = false; Y.ghost = false; Y.speedMul = 1; Y.lift = 0; Y.sit = 0; Y.y.root.scale.setScalar(1); },
   };
 }
