@@ -657,13 +657,30 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         nxt.x = Y.pos.x + sx; nxt.z = Y.pos.z + sz;
         const d2 = Math.hypot(nxt.x - s.x, nxt.z - s.z); if (d2 < s.r) { nxt.x = s.x + ((nxt.x - s.x) / (d2 || 1)) * s.r; nxt.z = s.z + ((nxt.z - s.z) / (d2 || 1)) * s.r; }
       }
-      const h = real.standHeight(nxt.x, nxt.z);
-      // (a ledge higher than a step, a ruin's plinth or wall, is not walked up: it is jumped or climbed, below)
-      const lt = real.ledgeAt ? real.ledgeAt(nxt.x, nxt.z) : -Infinity, wall = lt - (Y.foot ?? h) > STEP && !(Y.air && Y.foot > lt - 0.3);
-      // weightless (laghima), the yatri walks on water too, as far as the shallows off the coast; with prakamya,
-      // through rock and water alike, as far as the land goes
-      if (!wall && (real.walkable(nxt.x, nxt.z, h) || (Y.light && h < 7 && Math.hypot(nxt.x, nxt.z) < 380) || (Y.ghost && Math.hypot(nxt.x, nxt.z) < 380))) { Y.pos.x = nxt.x; Y.pos.z = nxt.z; }
-      else { Y.speed *= 0.3; if (Y.auto) Y.auto = null; }
+      const ok = (x, z) => {
+        const h = real.standHeight(x, z);
+        // (a ledge higher than a step, a ruin's plinth or wall, is not walked up: it is jumped or climbed, below)
+        const lt = real.ledgeAt ? real.ledgeAt(x, z) : -Infinity; if (lt - (Y.foot ?? h) > STEP && !(Y.air && Y.foot > lt - 0.3)) return false;
+        // weightless (laghima), the yatri walks on water too, as far as the shallows off the coast; with prakamya,
+        // through rock and water alike, as far as the land goes
+        return real.walkable(x, z, h) || (Y.light && h < 7 && Math.hypot(x, z) < 380) || (Y.ghost && Math.hypot(x, z) < 380);
+      };
+      let go = ok(nxt.x, nxt.z);
+      // a step refused (the river beside a bridge's narrow deck, a ruin's wall) slides along the edge instead: the way
+      // wanted first, then a little to either side, shorter the more it turns. The body turns while it runs, so a
+      // fast walk round a bend onto a bridge would otherwise put its next step over the water and stop it dead
+      if (!go) {
+        const want = amount > 0.05 ? Math.atan2(mv.x, mv.z) : Y.heading, len = Y.speed * dt;
+        for (const a of [0, 0.45, -0.45, 0.9, -0.9, 1.3, -1.3]) {
+          const x = Y.pos.x + Math.sin(want + a) * len * Math.cos(a), z = Y.pos.z + Math.cos(want + a) * len * Math.cos(a);
+          if (ok(x, z) && !Y.spots.some((s) => s.r && Math.hypot(x - s.x, z - s.z) < s.r)) { nxt.x = x; nxt.z = z; go = true; break; }
+        }
+      }
+      if (go) { Y.pos.x = nxt.x; Y.pos.z = nxt.z; Y.blocked = 0; }
+      else {
+        // truly blocked: the walk gives up only after half a second of it (it may turn free meanwhile)
+        Y.speed *= 0.3; Y.blocked = (Y.blocked || 0) + dt; if (Y.auto && Y.blocked > 0.5) { Y.auto = null; Y.blocked = 0; }
+      }
     }
     ripus?.update(dt, amount > 0.05 && !(Y.auto && Math.abs(ix) + Math.abs(iy) < 0.05)); // pulls, push-backs and the solid bodies of the enemies
     ambience(t);
