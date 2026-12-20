@@ -24,6 +24,29 @@ function vnoise(x, z) { const X = Math.floor(x), Z = Math.floor(z), u = x - X, v
 const fbm = (x, z, o = 5) => { let s = 0, amp = 0.5, f = 1; for (let i = 0; i < o; i++) { s += amp * vnoise(x * f + i * 7.3, z * f - i * 3.1); amp *= 0.5; f *= 2.07; } return s; };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
+// a simpler copy of a mesh, by vertex clustering: every vertex in a cube of `cell` merged into their mean (its normal,
+// uv and colour too), and the triangles that collapse dropped. (three.js's SimplifyModifier, r160, does not run as a
+// module: it reaches for a global THREE)
+function cluster(geo, cell) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv, col = geo.attributes.color, idx = geo.index?.array;
+  const map = new Map(), rep = new Int32Array(pos.count), acc = [];
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) / cell)},${Math.round(pos.getY(i) / cell)},${Math.round(pos.getZ(i) / cell)}`;
+    let c = map.get(key); if (c === undefined) { c = acc.length; map.set(key, c); acc.push(new Float32Array(12)); }
+    const a = acc[c]; a[0]++; a[1] += pos.getX(i); a[2] += pos.getY(i); a[3] += pos.getZ(i);
+    if (nor) { a[4] += nor.getX(i); a[5] += nor.getY(i); a[6] += nor.getZ(i); }
+    if (uv) { a[7] += uv.getX(i); a[8] += uv.getY(i); }
+    if (col) { a[9] += col.getX(i); a[10] += col.getY(i); a[11] += col.getZ(i); }
+    rep[i] = c;
+  }
+  const tri = [], n = idx ? idx.length : pos.count;
+  for (let t = 0; t < n; t += 3) { const a = rep[idx ? idx[t] : t], b = rep[idx ? idx[t + 1] : t + 1], c = rep[idx ? idx[t + 2] : t + 2]; if (a !== b && b !== c && a !== c) tri.push(a, b, c); }
+  const N = acc.length, P = new Float32Array(N * 3), Nr = new Float32Array(N * 3), U = new Float32Array(N * 2), Co = new Float32Array(N * 3);
+  acc.forEach((a, i) => { const k = a[0], l = Math.hypot(a[4], a[5], a[6]) || 1; P.set([a[1] / k, a[2] / k, a[3] / k], i * 3); Nr.set([a[4] / l, a[5] / l, a[6] / l], i * 3); U.set([a[7] / k, a[8] / k], i * 2); Co.set([a[9] / k, a[10] / k, a[11] / k], i * 3); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  if (nor) g.setAttribute('normal', new THREE.BufferAttribute(Nr, 3)); if (uv) g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); if (col) g.setAttribute('color', new THREE.BufferAttribute(Co, 3));
+  g.setIndex(tri); g.computeBoundingSphere(); return g;
+}
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const ridged = (x, z, f0, oct = 5) => { const wx = x + (fbm(x * 0.005 + 3, z * 0.005) - 0.5) * 160, wz = z + (fbm(x * 0.005, z * 0.005 + 7) - 0.5) * 160;
   let r = 0, a = 1, f = f0; for (let i = 0; i < oct; i++) { const n = 1 - Math.abs(vnoise(wx * f + i * 13.7, wz * f - i * 7.1) * 2 - 1); r += n * n * a; a *= 0.5; f *= 2.05; } return r; };
@@ -256,31 +279,50 @@ export function createReal(ctx) {
         vSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);`);
       const S = `uniform sampler2D d_grass, d_ground, d_sand, d_rock, n_grass, n_ground, n_sand, n_rock; uniform float uTexOn, uMatch;
         varying vec4 vSplat; varying vec3 vWP, vWN;
-        // two scales of a surface, the larger turned, so its repeats do not line up
-        vec4 two(sampler2D t, vec2 p){ return mix(texture2D(t, p), texture2D(t, mat2(.8, -.6, .6, .8) * p * .29 + .37), .38); }
-        vec4 tri(sampler2D t, float s){ vec3 b = pow(abs(vWN), vec3(4.)); b /= b.x + b.y + b.z;
-          return two(t, vWP.zy / s) * b.x + two(t, vec2(vWP.x, -vWP.z) / s) * b.y + two(t, vWP.xy / s) * b.z; }
+        // two scales of a surface, the larger turned, so its repeats do not line up. Read with the gradients worked
+        // out beforehand, so each surface can be read only where it lies (a read inside a branch cannot find its own)
+        vec4 tg(sampler2D t, vec2 p, vec2 dx, vec2 dy){
+        #if __VERSION__ >= 300
+          return textureGrad(t, p, dx, dy);
+        #else
+          return texture2D(t, p);
+        #endif
+        }
+        vec4 two(sampler2D t, vec2 p, vec2 dx, vec2 dy){ mat2 r = mat2(.8, -.6, .6, .8); return mix(tg(t, p, dx, dy), tg(t, r * p * .29 + .37, r * dx * .29, r * dy * .29), .38); }
         float near(){ return (1. - smoothstep(60., 210., distance(vWP, cameraPosition))) * uTexOn; }
         `;
       sh.fragmentShader = S + sh.fragmentShader
         // the colour: the photographed surfaces where they lie, toned a little toward the painted colour (dry
-        // grass, wet banks), and the painted colour alone far off and where nothing is laid (snow, river beds)
+        // grass, wet banks), and the painted colour alone far off and where nothing is laid (snow, river beds).
+        // Only the surfaces present are read (most of the ground is one or two), and none beyond where they show;
+        // their relief is read alongside, for the normal below
         .replace('#include <map_fragment>', `
-          vec2 gp = vec2(vWP.x, -vWP.z);
-          float wsum = min(1., vSplat.x + vSplat.y + vSplat.z + vSplat.w);
-          vec3 tex = two(d_grass, gp / 4.5).rgb * vSplat.x + two(d_ground, gp / 4.).rgb * vSplat.y + two(d_sand, gp / 5.).rgb * vSplat.z + tri(d_rock, 9.).rgb * vSplat.w;
+          vec2 gp = vec2(vWP.x, -vWP.z), gx = dFdx(gp), gy = dFdy(gp);
+          vec2 pX = vWP.zy, pZ = vWP.xy, xX = dFdx(pX), yX = dFdy(pX), xZ = dFdx(pZ), yZ = dFdy(pZ);
+          float wsum = min(1., vSplat.x + vSplat.y + vSplat.z + vSplat.w), NR = near(), wn = 0.;
+          vec3 tex = vec3(0.), tnS = vec3(0.);
+          if (NR > 0.) {
+            if (vSplat.x > .01) { tex += two(d_grass, gp / 4.5, gx / 4.5, gy / 4.5).rgb * vSplat.x; tnS += two(n_grass, gp / 4.5, gx / 4.5, gy / 4.5).xyz * vSplat.x; wn += vSplat.x; }
+            if (vSplat.y > .01) { tex += two(d_ground, gp / 4., gx / 4., gy / 4.).rgb * vSplat.y; tnS += two(n_ground, gp / 4., gx / 4., gy / 4.).xyz * vSplat.y; wn += vSplat.y; }
+            if (vSplat.z > .01) { tex += two(d_sand, gp / 5., gx / 5., gy / 5.).rgb * vSplat.z; tnS += two(n_sand, gp / 5., gx / 5., gy / 5.).xyz * vSplat.z; wn += vSplat.z; }
+            if (vSplat.w > .01) {
+              // the rock projected from the three sides it faces most
+              vec3 b = pow(abs(vWN), vec3(4.)); b /= b.x + b.y + b.z; b *= vSplat.w;
+              if (b.x > .01) { tex += two(d_rock, pX / 9., xX / 9., yX / 9.).rgb * b.x; tnS += two(n_rock, pX / 9., xX / 9., yX / 9.).xyz * b.x; wn += b.x; }
+              if (b.y > .01) { tex += two(d_rock, gp / 9., gx / 9., gy / 9.).rgb * b.y; tnS += two(n_rock, gp / 9., gx / 9., gy / 9.).xyz * b.y; wn += b.y; }
+              if (b.z > .01) { tex += two(d_rock, pZ / 9., xZ / 9., yZ / 9.).rgb * b.z; tnS += two(n_rock, pZ / 9., xZ / 9., yZ / 9.).xyz * b.z; wn += b.z; }
+            }
+          }
           vec3 hue = vColor / max(.002, dot(vColor, vec3(.3, .59, .11)));
           tex = mix(tex, hue * dot(tex, vec3(.3, .59, .11)) * 1.08, .55);
           tex *= mix(1., dot(vColor, vec3(.3, .59, .11)) / .16, uMatch);
           tex += vColor * (1. - wsum);
-          diffuseColor.rgb *= mix(vColor, tex, near());`)
+          diffuseColor.rgb *= mix(vColor, tex, NR);`)
         .replace('#include <color_fragment>', '')
         // the surface relief: the same blend of the surfaces' normal maps (the painted grain far off)
         .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
           vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
-          vec3 tn = (two(n_grass, vec2(vWP.x, -vWP.z) / 4.5).xyz * vSplat.x + two(n_ground, vec2(vWP.x, -vWP.z) / 4.).xyz * vSplat.y
-            + two(n_sand, vec2(vWP.x, -vWP.z) / 5.).xyz * vSplat.z + tri(n_rock, 9.).xyz * vSplat.w) * 2. - (vSplat.x + vSplat.y + vSplat.z + vSplat.w);
-          mapN = normalize(mix(mapN, tn + vec3(0., 0., 1. - min(1., vSplat.x + vSplat.y + vSplat.z + vSplat.w)), near() * .9));`);
+          if (NR > 0.) mapN = normalize(mix(mapN, tnS * 2. - wn + vec3(0., 0., 1. - min(1., wn)), NR * .9));`);
     };
     m.customProgramCacheKey = () => 'splat';
   }
@@ -351,7 +393,7 @@ export function createReal(ctx) {
   // A bed with `far: { geo, mat, scale }` (the trees) is drawn in full only near the camera, and as that
   // simple stand-in further off: a full wood is millions of vertices.
   const WIND = { Bark_NormalTree: [0.045, 2.4], Leaves_NormalTree: [0.045, 2.4], Leaves_Pine: [0.03, 2.4], Bark_TwistedTree: [0.02, 4], Leaves_TwistedTree: [0.02, 4], Leaves: [0.1, 0.2], Flowers: [0.1, 0.2], Grass: [0.14, 0.1] };
-  const NEAR = low ? 110 : 170;
+  const NEAR = low ? 110 : 170, CLOSE = low ? 30 : 45;
   let gone = false, lod = null; own({ dispose: () => { gone = true; } });
   // the ruins' platforms (standHeight) and the ruins themselves, with their relics (ruinSite below)
   const platforms = [], ruins = [];
@@ -433,8 +475,9 @@ export function createReal(ctx) {
           parts.push({ geo: own(o.geometry.clone().applyMatrix4(o.matrixWorld)), mat: shared(o.material) }); });
         g.scene.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
         if (lodBeds.has(n)) {
-          near[n] = parts.map(({ geo, mat }) => { const im = own(new THREE.InstancedMesh(geo, mat, put[n].length));
-            im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; scene.add(im); return im; });
+          // (a tree's bark is most of its triangles: beyond a few dozen steps it is drawn from a simplified copy)
+          const inst = (geo, mat) => { const im = own(new THREE.InstancedMesh(geo, mat, put[n].length)); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; scene.add(im); return im; };
+          near[n] = parts.map(({ geo, mat }) => ({ im: inst(geo, mat), mid: /^Bark_/.test(mat.name) ? inst(own(cluster(geo, 0.25)), mat) : null }));
           continue;
         }
         const cells = {}; for (const p of put[n]) (cells[`${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`] ??= []).push(p);
@@ -453,15 +496,24 @@ export function createReal(ctx) {
         const cam = camera.position;
         if (!all && !full && Math.hypot(cam.x - last.x, cam.z - last.z) < 8) return;
         last.copy(cam); full = all;
-        const r2 = all ? Infinity : NEAR * NEAR, k = {};
+        // near: in full (the bark simplified past CLOSE); beyond: the stand-in
+        const r2 = all ? Infinity : NEAR * NEAR, c2 = all ? Infinity : CLOSE * CLOSE, k = {}, kc = {}, km = {};
+        const upd = (im, c) => { im.count = c; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; };
         for (const [b, far] of farOf) {
           let f = 0;
           for (const p of b.entries) {
-            if ((p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 < r2) { const i = (k[p.name] = (k[p.name] ?? -1) + 1); for (const im of near[p.name]) { im.setMatrixAt(i, p.m); if (p.c) im.setColorAt(i, p.c); } }
-            else { far.setMatrixAt(f, p.fm); far.setColorAt(f, p.c || white); f++; }
+            const d2 = (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2;
+            if (d2 < r2) {
+              const i = (k[p.name] = (k[p.name] ?? -1) + 1), close = d2 < c2;
+              const j = close ? (kc[p.name] = (kc[p.name] ?? -1) + 1) : (km[p.name] = (km[p.name] ?? -1) + 1);
+              for (const { im, mid } of near[p.name]) {
+                const [to, at] = mid ? (close ? [im, j] : [mid, j]) : [im, i];
+                to.setMatrixAt(at, p.m); if (p.c) to.setColorAt(at, p.c);
+              }
+            } else { far.setMatrixAt(f, p.fm); far.setColorAt(f, p.c || white); f++; }
           }
           far.count = f; far.instanceMatrix.needsUpdate = true; if (far.instanceColor) far.instanceColor.needsUpdate = true;
-          for (const n of b.names) for (const im of near[n]) { im.count = (k[n] ?? -1) + 1; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+          for (const n of b.names) for (const { im, mid } of near[n]) { if (mid) { upd(im, (kc[n] ?? -1) + 1); upd(mid, (km[n] ?? -1) + 1); } else upd(im, (k[n] ?? -1) + 1); }
         }
       };
       staticShadows(); // the trees and rocks now cast their shadows too (drawn with every tree in full)

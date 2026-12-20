@@ -99,12 +99,31 @@ const STONE_NORMAL = `{
     vec3 nw = normalize(nx.zyx * sW.x + ny.xzy * sW.y + nz.xyz * sW.z);
     normal = normalize((viewMatrix * vec4(nw, 0.)).xyz) * (gl_FrontFacing ? 1. : -1.);
   }`;
+// The weathering's noise. A dozen of these a pixel, three octaves each: worked out by hashing (eight hashes an
+// octave) it was the dearest thing in a view of a bridge. Read instead from a small tiling 3D texture of random
+// values, one read an octave, its fraction smoothed first so the filtering gives the same smooth value noise (the
+// hashed one remains for WebGL 1)
 const NOISE = `
+  #if __VERSION__ >= 300
+  uniform highp sampler3D aTex;
+  float aN(vec3 x){ vec3 i = floor(x), u = fract(x); u = u * u * (3. - 2. * u); return texture(aTex, (i + u + .5) / 32.).r; }
+  float aF(vec3 p){ return aN(p) * .5 + aN(p * 2.03 + 3.1) * .3 + aN(p * 4.07 + 7.7) * .2; }
+  #else
   float aH(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float aN(vec3 x){ vec3 i = floor(x), u = fract(x); u = u * u * (3. - 2. * u);
     return mix(mix(mix(aH(i), aH(i + vec3(1,0,0)), u.x), mix(aH(i + vec3(0,1,0)), aH(i + vec3(1,1,0)), u.x), u.y),
                mix(mix(aH(i + vec3(0,0,1)), aH(i + vec3(1,0,1)), u.x), mix(aH(i + vec3(0,1,1)), aH(i + vec3(1,1,1)), u.x), u.y), u.z); }
-  float aF(vec3 p){ return aN(p) * .5 + aN(p * 2.03 + 3.1) * .3 + aN(p * 4.07 + 7.7) * .2; }`;
+  float aF(vec3 p){ return aN(p) * .5 + aN(p * 2.03 + 3.1) * .3 + aN(p * 4.07 + 7.7) * .2; }
+  #endif`;
+let noiseTex = null;
+const noise3 = () => {
+  if (noiseTex) return noiseTex;
+  const S = 32, d = new Uint8Array(S * S * S); let s = 0x9e3779b9;
+  for (let i = 0; i < d.length; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; d[i] = (s >>> 0) & 255; }
+  noiseTex = new THREE.Data3DTexture(d, S, S, S); noiseTex.format = THREE.RedFormat; noiseTex.type = THREE.UnsignedByteType;
+  noiseTex.minFilter = noiseTex.magFilter = THREE.LinearFilter; noiseTex.wrapS = noiseTex.wrapT = noiseTex.wrapR = THREE.RepeatWrapping;
+  noiseTex.unpackAlignment = 1; noiseTex.needsUpdate = true; return noiseTex;
+};
 // (on a phone's lighter graphics: the tone, the grime, the moss and the waterline; no lichen or streaks)
 function ageShader(p, lite) {
   return `{
@@ -138,6 +157,7 @@ function aged(mat, kind, tint) {
   // (the model's own maps, if Sculta ever gives any, give way to the stone's)
   if (stone) { m.map = null; m.normalMap = null; }
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.aTex = { value: noise3() };
     let head = 'varying vec3 vAgeL, vAgeW, vAgeN;\n';
     if (stone) {
       const [w, t] = SURF[kind];
@@ -145,7 +165,11 @@ function aged(mat, kind, tint) {
       head += 'uniform sampler2D tWall, tTop, nWall, nTop; uniform float uWallS, uTopS;\n' + STONE_FN + '\n';
     }
     sh.vertexShader = 'varying vec3 vAgeL, vAgeW, vAgeN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-      vAgeL = transformed; vAgeW = (modelMatrix * vec4(transformed, 1.)).xyz; vAgeN = normalize(mat3(modelMatrix) * objectNormal);`);
+      #ifdef USE_INSTANCING
+        vAgeL = transformed; vAgeW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; vAgeN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
+      #else
+        vAgeL = transformed; vAgeW = (modelMatrix * vec4(transformed, 1.)).xyz; vAgeN = normalize(mat3(modelMatrix) * objectNormal);
+      #endif`);
     let fs = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (stone ? stoneColour(kind, lite) : '') + ageShader(p, lite));
     if (stone && !lite) fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + STONE_NORMAL);
     sh.fragmentShader = head + NOISE + '\n' + fs;
@@ -175,7 +199,21 @@ export function archIn(g, name, simple, { places = [{}], tint = null, part = nul
   return Promise.all([loadArch(name), age && SURF[age] ? loadStone().then((ok) => { stoneOk = ok; }) : null]).then(([gl]) => {
     if (gone()) return;
     let n = 0;
-    for (const p of places) {
+    // more than one copy: each of the model's meshes drawn once for them all (a bridge's lamps, pots and finials, a
+    // shrine's diyas: otherwise each its own draw, hundreds in a view)
+    if (places.length > 1) {
+      const src = part ? gl.scene.getObjectByName(part) : gl.scene;
+      if (src) {
+        src.updateMatrixWorld(true); const inv = src.matrixWorld.clone().invert(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
+        const at = places.map((p) => new THREE.Matrix4().compose(v.set(p.x || 0, p.y || 0, p.z || 0), q.setFromEuler(e.set(0, p.ry || 0, 0)), s.set(p.sx ?? 1, p.sy ?? 1, p.sz ?? 1)));
+        src.traverse((o) => {
+          if (!o.isMesh) return;
+          const rel = inv.clone().multiply(o.matrixWorld), im = new THREE.InstancedMesh(o.geometry, (age || tint) ? aged(o.material, age, tint) : o.material, places.length);
+          at.forEach((a, i) => im.setMatrixAt(i, M.multiplyMatrices(a, rel)));
+          im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.name = part || name; g.add(im); n++;
+        });
+      }
+    } else for (const p of places) {
       const m = archCopy(gl, { part, tint, age }); if (!m) continue;
       m.position.set(p.x || 0, p.y || 0, p.z || 0); m.rotation.y = p.ry || 0; m.scale.set(p.sx ?? 1, p.sy ?? 1, p.sz ?? 1);
       g.add(m); n++;
