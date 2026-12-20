@@ -484,8 +484,12 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       // and beside it, what Shift does on a keyboard: a toggle to run (it stays on until tapped again)
       const runBtn = document.createElement('button'); runBtn.type = 'button'; runBtn.className = 'yatri-run';
       runBtn.innerHTML = ICON.run; runBtn.setAttribute('aria-label', t('Run')); runBtn.title = t('Run'); runBtn.setAttribute('aria-pressed', 'false');
-      runBtn.addEventListener('click', () => { Y.runOn = !Y.runOn; runBtn.classList.toggle('on', Y.runOn); runBtn.setAttribute('aria-pressed', String(Y.runOn)); });
-      // jump, or climb the ledge in front (the keyboard's Space)
+      // (on the touch going down, not on `click`: the left thumb is on the stick, and a phone sends no click for a
+      // second finger's tap while the first is still down. A click with no pointer behind it is the keyboard's)
+      const toggleRun = () => { Y.runOn = !Y.runOn; runBtn.classList.toggle('on', Y.runOn); runBtn.setAttribute('aria-pressed', String(Y.runOn)); };
+      runBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleRun(); });
+      runBtn.addEventListener('click', (e) => { if (e.detail === 0) toggleRun(); });
+      // jump, or climb the ledge in front (the keyboard's Space): on the right, with the strike and the dodge
       const jumpBtn = document.createElement('button'); jumpBtn.type = 'button'; jumpBtn.className = 'yatri-run yatri-jump';
       jumpBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l6 7h-4v8h-4v-8H6z" fill="currentColor"/></svg>'; jumpBtn.setAttribute('aria-label', t('Jump or climb')); jumpBtn.title = t('Jump or climb');
       jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jump(); }); container.appendChild(jumpBtn);

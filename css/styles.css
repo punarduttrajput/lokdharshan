@@ -1525,7 +1525,7 @@ body.ripu-on .fx-panel, body.life-dying .fx-panel, body.ripu-on .fx-combo { disp
   /* the left thumb: the stick in the corner, run beside it */
   .yatri-joy { left: 12px; bottom: 12px; width: 104px; height: 104px; }
   .yatri-joy span { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
-  .yatri-run { left: 124px; bottom: 16px; width: 44px; height: 44px; } .yatri-run svg { width: 22px; height: 22px; }
+  .yatri-run { left: 124px; bottom: 16px; width: 44px; height: 44px; } .yatri-run svg { width: 22px; height: 22px; } .yatri-jump svg { width: 24px; height: 24px; }
   /* the right thumb: strike and dodge in the corner, the siddhis and astras in rows above them */
   .life-pad { right: 12px; bottom: 12px; gap: 8px; }
   .life-pad .lp-icon { width: 50px; height: 50px; } .life-pad .lp-icon svg { width: 24px; height: 24px; }
@@ -1581,10 +1581,21 @@ body.birth-on .yatri-guide, body.birth-on .world-strip { opacity: 0 !important; 
 .world-stage.graded > canvas { filter: contrast(1.06) saturate(0.95) sepia(0.08); }
 .world-stage.graded::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.32) 100%); z-index: 1; }
 
-/* jump, or climb a ledge (lokaWorld.js jump): beside run on a touch screen */
-.yatri-jump { left: 112px; bottom: 230px; }
-@media (max-width: 720px) { .yatri-jump { left: 106px; bottom: 216px; } }
-@media (orientation: landscape) and (max-height: 520px) { .yatri-jump { left: 124px; bottom: 68px; } }
+/* jump, or climb a ledge (lokaWorld.js jump): under the right thumb, in the row of the dodge and the strike, just
+   left of them (one button further when the cow's feed shows there too), and in their corner while they are hidden */
+.yatri-jump { left: auto; right: 146px; bottom: 92px; width: 54px; height: 54px; }
+body:has(.lp-feed:not([hidden])) .yatri-jump { right: 210px; }
+body.ripu-on .yatri-jump { right: 18px; }
+@media (max-width: 640px) {
+  .yatri-jump { right: 138px; bottom: 112px; }
+  body:has(.lp-feed:not([hidden])) .yatri-jump { right: 202px; }
+  body.ripu-on .yatri-jump { right: 10px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .yatri-jump { left: auto; right: 128px; bottom: 12px; width: 50px; height: 50px; }
+  body:has(.lp-feed:not([hidden])) .yatri-jump { right: 186px; }
+  body.ripu-on .yatri-jump { right: 12px; }
+}
 body.life-dying .yatri-jump, body.birth-on .yatri-jump { display: none; }
 
 /* the quiet HUD (live.js quiet): after a while unchanged, only the realm's name and the prana stay */
