@@ -1,0 +1,13 @@
+# The way down to the bila-svargas: a rock-cut cave front in the manner of Ajanta and Ellora (Z up, metres), facing -y
+# (the game's +z). A mass of rock with a carved verandah: two octagonal pillars before a dark doorway, and above it a
+# horseshoe (chaitya) window. The back of the rock sinks into the slope behind it.
+rock = box(12.0, 6.0, 9.0, z0=-0.5, at=(0, 2.0, 0)) | bevel(all, 0.6) | subsurf(1)
+lumps = [icosphere(2.6, subdiv=1, at=(-5.6, 2.5, 6.8)), icosphere(2.2, subdiv=1, at=(5.4, 2.8, 7.4)), icosphere(2.8, subdiv=1, at=(0, 3.4, 8.6))]
+# the verandah cut back into the rock, and the doorway deeper still, its top arched
+verandah = box(7.6, 2.2, 5.2, z0=0, at=(0, -0.7, 0))
+door = box(2.8, 3.0, 3.4, z0=0, at=(0, 0.9, 0))
+doorTop = cyl(1.4, 3.0, segs=24, axis=y, at=(0, 0.9, 3.4))
+window = cyl(1.5, 2.4, segs=28, axis=y, at=(0, -0.4, 6.4))
+front = [rock] + lumps | cut(verandah) | cut(door) | cut(doorTop) | cut(window)
+def pillar(x=0) = [box(0.8, 0.8, 0.4, z0=0, at=(x, -1.2, 0)), cyl(0.34, 4.4, segs=8, at=(x, -1.2, 0.4 + 2.2)), box(0.9, 0.9, 0.4, z0=4.8, at=(x, -1.2, 0))]
+cave = [front] + pillar(-1.9) + pillar(1.9) | mat("rock", color=(0.52, 0.47, 0.42), roughness=0.97) | smooth(25)

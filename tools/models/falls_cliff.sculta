@@ -1,0 +1,8 @@
+# The rock the Ganga falls over (waterfall.js), Z up, metres, facing -y (the game's +z): a stepped cliff 11 wide and 17
+# high, its face broken into ledges, with a notch at the top where the water pours over the lip.
+c0 = box(11.0, 4.0, 9.0, z0=-0.5, at=(0, 2.4, 0)) | bevel(all, 0.5)
+c1 = box(9.6, 3.6, 5.0, z0=8.5, at=(0, 2.8, 0)) | bevel(all, 0.5)
+c2 = box(8.0, 3.2, 4.4, z0=13.5, at=(0, 3.1, 0)) | bevel(all, 0.4)
+lumps = [icosphere(2.2, subdiv=1, at=(-4.6, 1.4, 4.0)), icosphere(2.0, subdiv=1, at=(4.8, 1.6, 6.0)), icosphere(1.8, subdiv=1, at=(-3.8, 2.4, 12.0)), icosphere(1.9, subdiv=1, at=(3.6, 2.6, 15.0))]
+notch = box(3.4, 3.0, 2.2, z0=16.6, at=(0, 1.6, 0))
+cliff = [c0, c1, c2] + lumps | cut(notch) | mat("wet rock", color=(0.40, 0.40, 0.38), roughness=0.8) | smooth(25)

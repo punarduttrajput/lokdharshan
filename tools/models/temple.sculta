@@ -1,0 +1,18 @@
+# A Nagara temple, Z up, metres, its door toward -y (the game's +z). Sized to the one it replaces (realWorlds.js
+# temple()): a plinth 11 by 14, a square sanctum 6.4 wide, and over it a curvilinear shikhara to about 18, with four
+# small shikharas clustered at its foot (urushringas), a ribbed amalaka and a kalasha; a pillared porch (mandapa) in
+# front, with its own stepped roof.
+plinth = box(11.0, 14.0, 1.2, z0=0, at=(0, -1.5, 0)) | bevel(top_rim, 0.12)
+moulding = box(11.4, 14.4, 0.25, z0=0, at=(0, -1.5, 0))
+sanctum = box(6.4, 6.4, 4.6, z0=1.2) | bevel(vertical, 0.12)
+door = box(1.7, 0.4, 2.9, z0=1.2, at=(0, -3.2, 0))
+def sq(h=1.0) = [(-h, -h), (h, -h), (h, h), (-h, h)]
+shikhara = loft([(5.8, sq(3.4)), (7.6, sq(3.35)), (9.6, sq(3.1)), (11.6, sq(2.65)), (13.6, sq(2.05)), (15.6, sq(1.4)), (17.4, sq(0.85))])
+def small(x=0, y=0) = loft([(5.8, [(x - 1.2, y - 1.2), (x + 1.2, y - 1.2), (x + 1.2, y + 1.2), (x - 1.2, y + 1.2)]), (8.2, [(x - 0.95, y - 0.95), (x + 0.95, y - 0.95), (x + 0.95, y + 0.95), (x - 0.95, y + 0.95)]), (10.0, [(x - 0.4, y - 0.4), (x + 0.4, y - 0.4), (x + 0.4, y + 0.4), (x - 0.4, y + 0.4)])])
+minis = [small(-2.4, -2.4), small(2.4, -2.4), small(-2.4, 2.4), small(2.4, 2.4)]
+amalaka = cyl(1.4, 0.7, segs=24, at=(0, 0, 17.75)) | bevel(all, 0.2)
+kalasha = revolve([(0, 18.1), (0.55, 18.15), (0.7, 18.5), (0.55, 18.85), (0.22, 19.0), (0.3, 19.3), (0.05, 19.8), (0, 19.85)], segs=20)
+def pillar(x=0, y=0) = [box(0.75, 0.75, 0.3, z0=1.2, at=(x, y, 0)), cyl(0.3, 2.9, segs=8, at=(x, y, 1.5 + 1.45)), box(0.85, 0.85, 0.3, z0=4.4, at=(x, y, 0))]
+porch = pillar(-2.2, -5.2) + pillar(2.2, -5.2) + pillar(-2.2, -7.6) + pillar(2.2, -7.6)
+proof = [box(5.6, 3.8, 0.5, z0=4.7, at=(0, -6.4, 0)) | bevel(all, 0.08), box(4.4, 2.8, 0.4, z0=5.2, at=(0, -6.4, 0)), box(3.0, 1.8, 0.4, z0=5.6, at=(0, -6.4, 0))]
+temple = [plinth, moulding, sanctum, door, shikhara, amalaka, kalasha] + minis + porch + proof | mat("stone", color=(0.78, 0.68, 0.56), roughness=0.88) | smooth(30)

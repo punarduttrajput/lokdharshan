@@ -1,0 +1,10 @@
+# The ruins kit (Z up, metres): pieces the game scatters at its ruined sites, each its own part (exported with --scene
+# and picked by name). Stone weathered grey-ochre.
+#   pillar_broken  an octagonal pillar snapped at about two thirds, on its base
+#   lintel_fallen  a carved lintel lying on the ground, one end raised on rubble
+#   stepwell       a corner of a stepwell: three terraces stepping down, each 1 high (a climbable stair)
+#   platform       a stepped plinth 6 square and 1.6 high, steps on one side (a ledge to climb onto)
+pillar_broken = [box(0.9, 0.9, 0.4, z0=0), cyl(0.34, 2.6, segs=8, at=(0, 0, 0.4 + 1.3))] | cut(box(2, 2, 2) | rot(22, 0, 0) | move(0, 0, 3.4)) | mat("ruin", color=(0.66, 0.62, 0.52), roughness=0.95)
+lintel_fallen = [box(4.2, 0.8, 0.7, z0=0) | bevel(all, 0.08) | rot(0, 10, 0) | move(0, 0, 0.25), box(0.9, 0.9, 0.6, z0=0, at=(1.9, 0, 0))] | mat("ruin", color=(0.66, 0.62, 0.52), roughness=0.95)
+stepwell = [box(8.0, 8.0, 1.0, z0=-1.0), box(6.0, 6.0, 1.0, z0=-2.0, at=(1.0, 1.0, 0)), box(4.0, 4.0, 1.0, z0=-3.0, at=(2.0, 2.0, 0))] | mat("ruin", color=(0.62, 0.58, 0.48), roughness=0.95)
+platform = [box(6.0, 6.0, 1.6, z0=0) | bevel(top_rim, 0.1), box(2.4, 0.8, 0.55, z0=0, at=(0, -3.4, 0)), box(2.4, 0.8, 1.1, z0=0, at=(0, -2.6 - 0.8 + 0.8, 0))] | mat("ruin", color=(0.68, 0.64, 0.54), roughness=0.95)

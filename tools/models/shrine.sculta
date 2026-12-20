@@ -1,0 +1,17 @@
+# An open shrine (mandapa) for a devata, Z up, metres; its front (the steps) toward -y (the game's +z). Sized to the one
+# it replaces (realWorlds.js shrine()): a moulded plinth 9 square and 1 high (the statue stands on it), steps in
+# front, six octagonal pillars with bracket capitals, a roof slab at 6.3, and over it a curved Nagara spire (lofted
+# squares bulging then drawing in), a ribbed amalaka and a kalasha.
+base = box(9.6, 9.6, 0.3, z0=0) | bevel(top_rim, 0.08)
+plinth = box(9.0, 9.0, 0.7, z0=0.3) | bevel(top_rim, 0.1)
+band = box(9.2, 9.2, 0.12, z0=0.62)
+steps = [box(4.4, 0.8, 0.33 * (k + 1), z0=0, at=(0, -(5.4 + (2 - k) * 0.8) + 0.8, 0)) for k in range(3)]
+def pillar(x=0, y=0) = [box(0.8, 0.8, 0.35, z0=1.0, at=(x, y, 0)), cyl(0.3, 4.4, segs=8, at=(x, y, 1.35 + 2.2)), cyl(0.42, 0.3, segs=16, at=(x, y, 5.9)), box(0.95, 0.95, 0.35, z0=5.95, at=(x, y, 0))]
+pillars = pillar(-3.6, 3.6) + pillar(3.6, 3.6) + pillar(-3.6, -3.6) + pillar(3.6, -3.6) + pillar(-1.7, -3.6) + pillar(1.7, -3.6)
+roof = box(8.8, 8.8, 0.55, z0=6.3) | bevel(all, 0.1)
+cornice = box(9.3, 9.3, 0.18, z0=6.85)
+def sq(h=1.0) = [(-h, -h), (h, -h), (h, h), (-h, h)]
+spire = loft([(7.0, sq(3.7)), (7.8, sq(3.55)), (8.6, sq(3.2)), (9.4, sq(2.7)), (10.1, sq(2.05)), (10.6, sq(1.4))])
+amalaka = cyl(1.2, 0.5, segs=20, at=(0, 0, 10.85)) | bevel(all, 0.15)
+kalasha = revolve([(0, 11.1), (0.5, 11.15), (0.62, 11.45), (0.48, 11.75), (0.2, 11.9), (0.26, 12.15), (0.04, 12.5), (0, 12.55)], segs=20)
+shrine = [base, plinth, band, roof, cornice, spire, amalaka, kalasha] + steps + pillars | mat("stone", color=(0.82, 0.74, 0.62), roughness=0.85) | smooth(30)

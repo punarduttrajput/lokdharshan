@@ -3,6 +3,7 @@
 // streaks scrolling down at different speeds, white where it breaks at the lip and at the foot), a pool at its base and
 // a cloud of mist, three draws in all, cheap enough for a phone.
 import * as THREE from 'three';
+import { archIn } from './arch.js';
 
 const VERT = `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const FRAG = `
@@ -27,9 +28,11 @@ export function createWaterfall({ scene, own, glowTex, at, facing = 0, height = 
   const U = { uTime: { value: 0 } };
   const sheet = new THREE.Mesh(own(new THREE.PlaneGeometry(width, height, 1, 1)), own(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide })));
   sheet.position.set(0, height / 2, -1.2); sheet.rotation.x = -0.08; g.add(sheet);
-  // the rock it falls over: a dark ledge, so the water has somewhere to come from
+  // the rock it falls over: a plain ledge first, then the stepped cliff modelled with Sculta in its place
+  // (tools/models/falls_cliff.sculta: 17 high, the water pouring from the notch in its lip)
   const rock = new THREE.Mesh(own(new THREE.BoxGeometry(width + 4, height + 2, 3)), own(new THREE.MeshStandardMaterial({ color: '#4a4640', roughness: 0.95 })));
   rock.position.set(0, (height + 2) / 2 - 1, -3.2); g.add(rock);
+  archIn(g, 'falls_cliff', rock, { own, places: [{ z: -1.6, sy: height / 17 }] });
   // the pool
   const pool = new THREE.Mesh(own(new THREE.CircleGeometry(width * 0.9, 32)), own(new THREE.MeshStandardMaterial({ color: '#4e7f8c', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 })));
   pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.12, 1.2); g.add(pool);

@@ -15,6 +15,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gfxLite, gfxLow } from './gfx.js';
 import { SHADER_OUT, SKY_TEXEL } from './post.js';
+import { archIn } from './arch.js';
 
 const C = (h) => new THREE.Color(h);
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -344,6 +345,9 @@ export function createReal(ctx) {
   const WIND = { Bark_NormalTree: [0.045, 2.4], Leaves_NormalTree: [0.045, 2.4], Leaves_Pine: [0.03, 2.4], Bark_TwistedTree: [0.02, 4], Leaves_TwistedTree: [0.02, 4], Leaves: [0.1, 0.2], Flowers: [0.1, 0.2], Grass: [0.14, 0.1] };
   const NEAR = low ? 110 : 170;
   let gone = false, lod = null; own({ dispose: () => { gone = true; } });
+  // a Sculta model (arch.js) in a group, in place of the simple shapes drawn into `simple`; the world counts it as
+  // still arriving until it stands, and draws its shadows again then
+  const arch = (g, name, simple, opts = {}) => { loading++; return archIn(g, name, simple, { own, gone: () => gone, ...opts, done: () => { loading--; if (!gone) staticShadows(); } }); };
   // `grey`: materials (by name) drawn in grey, so each instance's tint gives their colour outright: the golden
   // and jewel-coloured leaves of the heavens and caverns, not green leaves tinted. `skip`: parts left off
   // (Pitriloka's trees stand bare and burnt).
@@ -450,7 +454,9 @@ export function createReal(ctx) {
   const mesh = (geo, mat) => { const m = new THREE.Mesh(own(geo), mat); m.castShadow = m.receiveShadow = true; return m; };
   const kalasha = (g, y, s = 1, x = 0, z = 0) => { const pot = mesh(new THREE.SphereGeometry(0.55 * s, 20, 14), gold); pot.position.set(x, y, z); pot.scale.y = 0.85; g.add(pot);
     const tip = mesh(new THREE.ConeGeometry(0.22 * s, 0.9 * s, 14), gold); tip.position.set(x, y + 0.8 * s, z); g.add(tip); };
-  function temple(g, stone) {
+  function temple(g0, stone) {
+    // (drawn simply first, then the Nagara temple modelled with Sculta stands in its place: tools/models/temple.sculta)
+    const g = new THREE.Group(); g0.add(g); arch(g0, 'temple', g);
     const plinth = mesh(new THREE.BoxGeometry(11, 1.2, 14), stone); plinth.position.set(0, 0.6, 1.5); g.add(plinth);
     const cella = mesh(new THREE.BoxGeometry(6.4, 4.6, 6.4), stone); cella.position.y = 3.5; g.add(cella);
     const door = mesh(new THREE.BoxGeometry(1.6, 2.8, 0.2), gold); door.position.set(0, 2.6, 3.22); g.add(door);
@@ -549,10 +555,15 @@ export function createReal(ctx) {
           const a = a0.clone().addScaledVector(dir, -5), b = b0.clone().addScaledVector(dir, 5), y = WL + 1.5, len = a.distanceTo(b);
           bridges.push({ a, dx: b.x - a.x, dz: b.z - a.z, l2: (b.x - a.x) ** 2 + (b.z - a.z) ** 2, y });
           const br = new THREE.Group(); br.position.set((a.x + b.x) / 2, y, (a.z + b.z) / 2); br.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); scene.add(br);
-          const deck = mesh(new THREE.BoxGeometry(4.6, 0.6, len), stone); deck.position.y = -0.3; br.add(deck);
-          for (const sx of [-2.1, 2.1]) { const rail = mesh(new THREE.BoxGeometry(0.3, 0.6, len), stone); rail.position.set(sx, 0.3, 0); br.add(rail);
-            for (let k = -len / 2; k <= len / 2; k += 4) { const p = mesh(new THREE.BoxGeometry(0.42, 1.1, 0.42), stone); p.position.set(sx, 0.55, k); br.add(p); } }
-          for (let k = -len / 2 + 5; k <= len / 2 - 5; k += 7) { const pier = mesh(new THREE.BoxGeometry(3.6, 4, 1.4), stone); pier.position.set(0, -2.6, k); br.add(pier); }
+          // drawn simply first; then the arched stone spans modelled with Sculta (tools/models/bridge_span.sculta),
+          // one every 7 or so along the crossing, stretched a little to fill it exactly
+          const sb = new THREE.Group(); br.add(sb);
+          const deck = mesh(new THREE.BoxGeometry(4.6, 0.6, len), stone); deck.position.y = -0.3; sb.add(deck);
+          for (const sx of [-2.1, 2.1]) { const rail = mesh(new THREE.BoxGeometry(0.3, 0.6, len), stone); rail.position.set(sx, 0.3, 0); sb.add(rail);
+            for (let k = -len / 2; k <= len / 2; k += 4) { const p = mesh(new THREE.BoxGeometry(0.42, 1.1, 0.42), stone); p.position.set(sx, 0.55, k); sb.add(p); } }
+          for (let k = -len / 2 + 5; k <= len / 2 - 5; k += 7) { const pier = mesh(new THREE.BoxGeometry(3.6, 4, 1.4), stone); pier.position.set(0, -2.6, k); sb.add(pier); }
+          const n = Math.max(1, Math.round(len / 7)), step = len / n;
+          arch(br, 'bridge_span', sb, { places: Array.from({ length: n }, (_, k) => ({ z: -len / 2 + (k + 0.5) * step, sz: step / 7 })) });
         }
         run = null;
       };
@@ -607,12 +618,14 @@ export function createReal(ctx) {
     const cyl = (g, rt, rb, h, m, x, y, z, seg = 16) => { const o = mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); g.add(o); return o; };
     // an open shrine: plinth and steps, pillars, a stepped roof with its kalasha; the devata stands within
     const shrine = (g, kit, s, accent) => {
-      box(g, 9, 1, 9, stone, 0, 0.5, 0);
-      for (let k = 0; k < 3; k++) box(g, 4.4, 0.33, 0.8, stone, 0, 0.17 + k * 0.33, 6.2 - k * 0.8);
-      for (const [x, z] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6], [-1.7, 3.6], [1.7, 3.6]]) { cyl(g, 0.3, 0.36, 5, stone, x, 3.5, z, 12); box(g, 0.9, 0.35, 0.9, stone, x, 6.15, z); }
-      box(g, 8.8, 0.6, 8.8, stone, 0, 6.6, 0);
-      [7.6, 6.2, 4.8, 3.4].forEach((w, k) => box(g, w, 0.75, w, stone, 0, 7.3 + k * 0.75, 0));
-      kalasha(g, 10.3, 0.9);
+      // the mandapa, drawn simply first, then the one modelled with Sculta in its place (tools/models/shrine.sculta)
+      const sm = new THREE.Group(); g.add(sm); arch(g, 'shrine', sm);
+      box(sm, 9, 1, 9, stone, 0, 0.5, 0);
+      for (let k = 0; k < 3; k++) box(sm, 4.4, 0.33, 0.8, stone, 0, 0.17 + k * 0.33, 6.2 - k * 0.8);
+      for (const [x, z] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6], [-1.7, 3.6], [1.7, 3.6]]) { cyl(sm, 0.3, 0.36, 5, stone, x, 3.5, z, 12); box(sm, 0.9, 0.35, 0.9, stone, x, 6.15, z); }
+      box(sm, 8.8, 0.6, 8.8, stone, 0, 6.6, 0);
+      [7.6, 6.2, 4.8, 3.4].forEach((w, k) => box(sm, w, 0.75, w, stone, 0, 7.3 + k * 0.75, 0));
+      kalasha(sm, 10.3, 0.9);
       if (accent === 'stambha') { cyl(g, 0.22, 0.3, 9, gold, 0, 4.5, 9); cyl(g, 0.7, 0.4, 0.5, gold, 0, 9.2, 9); }
       if (accent === 'trishula') { cyl(g, 0.12, 0.12, 6, gold, 0, 3, 8.6); for (const x of [-0.7, 0, 0.7]) { const p = mesh(new THREE.ConeGeometry(0.16, 1.4, 8), gold); p.position.set(x, 6.6 + (x ? -0.2 : 0.1), 8.6); g.add(p); } box(g, 1.6, 0.2, 0.2, gold, 0, 5.9, 8.6); }
       const holder = new THREE.Group(); holder.position.y = 1.05; g.add(holder); kit.statue(s, holder, { H: 4.6 });
@@ -621,11 +634,13 @@ export function createReal(ctx) {
     station = (s, g, kit) => {
       // arrival: a stone torana (Sanchi style) at the landing ghat on the southern shore
       if (s.id === 'arrive') {
-        for (const x of [-4.2, 4.2]) { box(g, 1.1, 9, 1.1, stone, x, 4.5, 0); box(g, 1.8, 1.2, 1.8, stone, x, 9.6, 0); }
-        [10.6, 12.4, 14.2].forEach((y, k) => { box(g, 13 - k * 0.6, 0.7, 0.9, stone, 0, y, 0);
-          for (const sx of [-1, 1]) { const v = cyl(g, 0.55, 0.55, 0.9, stone, sx * (6.5 - k * 0.3), y, 0); v.rotation.x = Math.PI / 2; }
-          if (k < 2) for (const x of [-1.8, 0, 1.8]) box(g, 0.4, 1.1, 0.5, stone, x, y + 0.9, 0); });
-        kalasha(g, 14.9, 0.8);
+        // the torana, drawn simply first, then the one modelled with Sculta in its place (tools/models/torana.sculta)
+        const tg = new THREE.Group(); g.add(tg); arch(g, 'torana', tg);
+        for (const x of [-4.2, 4.2]) { box(tg, 1.1, 9, 1.1, stone, x, 4.5, 0); box(tg, 1.8, 1.2, 1.8, stone, x, 9.6, 0); }
+        [10.6, 12.4, 14.2].forEach((y, k) => { box(tg, 13 - k * 0.6, 0.7, 0.9, stone, 0, y, 0);
+          for (const sx of [-1, 1]) { const v = cyl(tg, 0.55, 0.55, 0.9, stone, sx * (6.5 - k * 0.3), y, 0); v.rotation.x = Math.PI / 2; }
+          if (k < 2) for (const x of [-1.8, 0, 1.8]) box(tg, 0.4, 1.1, 0.5, stone, x, y + 0.9, 0); });
+        kalasha(tg, 14.9, 0.8);
         for (let k = 0; k < 6; k++) box(g, 16, 0.5, 2.2, stone, 0, -0.25 - k * 0.42, 4 + k * 2.1);
         return { look: 6, dist: 26, height: 2, r: 0 };
       }

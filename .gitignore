@@ -12,3 +12,6 @@ Thumbs.db
 models/src/
 img/terrain/src/
 img/sky/src/
+
+# Sculta's previews (tools/models/build.mjs): for checking by eye, not shipped
+tools/models/preview/

@@ -1,0 +1,22 @@
+# The arrival gate: a stone torana in the manner of the Great Stupa at Sanchi (Z up, metres). Two square posts with
+# lion-less plain capitals, three curved architraves whose ends roll into volutes, small uprights between them, and
+# a kalasha on top. Sized to the gate it replaces (realWorlds.js, the station 'arrive'): posts 8.4 apart, 9 tall.
+
+post_l = box(1.1, 1.1, 9.0, z0=0) | bevel(vertical, 0.1) | move(-4.2, 0, 0)
+post_r = box(1.1, 1.1, 9.0, z0=0) | bevel(vertical, 0.1) | move(4.2, 0, 0)
+cap_l = box(1.8, 1.8, 1.2, z0=9.0) | bevel(all, 0.08) | move(-4.2, 0, 0)
+cap_r = box(1.8, 1.8, 1.2, z0=9.0) | bevel(all, 0.08) | move(4.2, 0, 0)
+
+# an architrave: a beam that sags a little at its middle (lofted), its ends rolled into volutes
+def beam(w=13.0, z=10.6) = box(w, 0.9, 0.7, z0=z - 0.35) | bevel(all, 0.08)
+def volute(x=6.5, z=10.6) = cyl(0.55, 1.0, segs=24, axis=y, at=(x, 0, z))
+arch0 = beam(13.0, 10.6)
+arch1 = beam(12.4, 12.4)
+arch2 = beam(11.8, 14.2)
+vol = [volute(-(6.5 - k * 0.3), 10.6 + k * 1.8) for k in range(3)] + [volute(6.5 - k * 0.3, 10.6 + k * 1.8) for k in range(3)]
+# the uprights between the lower architraves, carved as small square columns
+ups = [box(0.4, 0.5, 1.1, z0=10.95, at=(x, 0, 0)) for x in [-1.8, 0, 1.8]] + [box(0.4, 0.5, 1.1, z0=12.75, at=(x, 0, 0)) for x in [-1.8, 0, 1.8]]
+# the kalasha: a pot on a base, its lid a bud
+kalasha = revolve([(0, 14.55), (0.55, 14.6), (0.7, 14.95), (0.55, 15.3), (0.22, 15.45), (0.3, 15.75), (0.05, 16.2), (0, 16.25)], segs=24)
+
+torana = [post_l, post_r, cap_l, cap_r, arch0, arch1, arch2] + vol + ups + [kalasha] | mat("stone", color=(0.80, 0.71, 0.58), roughness=0.88) | smooth(30)

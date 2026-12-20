@@ -7,6 +7,7 @@
 // What the missions mean (the choices, the karma, the words) is decided in live.js; this file is the world's side.
 import * as THREE from 'three';
 import { rockGeometry } from '../scene/realWorlds.js';
+import { archIn } from '../scene/arch.js';
 
 const YAJNA = { x: 178, z: -44 };
 const CAVE = { x: -214, z: -92 }; // near where the cliffs of the west rise from the plain
@@ -82,7 +83,11 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
     mouth.position.set(mx, ground(cave.x, cave.z) - 0.3, mz); mouth.rotation.y = cave.dir + Math.PI; g0.add(mouth);
     // the jambs and lintel: weathered rocks like the land's own boulders, set into the slope
     const rockMat = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
-    const rock = (seed, sx, sy, sz, x, y, z, ry) => { const m = new THREE.Mesh(own(rockGeometry(seed)), rockMat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; mouth.add(m); };
+    // (drawn simply first; then the rock-cut front modelled with Sculta, Ajanta's manner, stands in their place:
+    // tools/models/cave_facade.sculta. Its doorway is cut deep, so the dark of the way down moves in behind it)
+    const simple = new THREE.Group(); mouth.add(simple);
+    archIn(mouth, 'cave_facade', simple, { own }).then(() => { if (!simple.parent) { dark.position.set(0, 1.8, -2.3); dark.scale.set(1.25, 1.25, 1); breath.position.set(0, 1.4, -1.6); } });
+    const rock = (seed, sx, sy, sz, x, y, z, ry) => { const m = new THREE.Mesh(own(rockGeometry(seed)), rockMat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; simple.add(m); };
     rock(11, 1.7, 3.4, 2.2, -3.9, 1.7, -0.4, 0.4); rock(12, 1.6, 3.2, 2.1, 3.9, 1.6, -0.3, 1.1); rock(13, 4.6, 1.5, 2.4, 0, 5.0, -0.8, 0.2);
     rock(14, 1.3, 1.0, 1.2, -5.8, 0.4, 0.8, 2); rock(15, 1.1, 0.9, 1.0, 5.6, 0.3, 0.9, 0.7);
     const dark = new THREE.Mesh(own(new THREE.CircleGeometry(2.1, 24)), own(new THREE.MeshBasicMaterial({ color: '#030408' })));

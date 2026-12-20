@@ -1,0 +1,7 @@
+# One span of a stone bridge, Z up, metres, 7 long (along y) and 4.6 wide; its deck's top at z = 0 (the game lays it
+# at the deck's height, and repeats the span along each river crossing, scaled a little to fit). Under the deck an
+# arched spandrel; along each side a low parapet with a post at each end.
+deck = box(4.6, 7.0, 0.6, z0=-0.6) | bevel(top_rim, 0.06)
+spandrel = box(4.2, 7.0, 2.8, z0=-3.4) | cut(cyl(2.9, 5.0, segs=28, axis=x, at=(0, 0, -3.7)))
+def parapet(x=0) = [box(0.35, 7.0, 0.6, z0=0, at=(x, 0, 0)) | bevel(top_rim, 0.05), box(0.5, 0.5, 1.05, z0=0, at=(x, -3.25, 0)), box(0.5, 0.5, 1.05, z0=0, at=(x, 3.25, 0))]
+span = [deck, spandrel] + parapet(-2.1) + parapet(2.1) | mat("stone", color=(0.74, 0.68, 0.58), roughness=0.9) | smooth(30)
