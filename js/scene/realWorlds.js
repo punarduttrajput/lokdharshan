@@ -123,6 +123,9 @@ export function createReal(ctx) {
   const segD = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - t * dx, z - az - t * dz); };
   const pathD = (x, z) => { let m = 1e9; for (let i = 1; i < line.length; i++) m = Math.min(m, segD(x, z, line[i - 1], line[i])); return m; };
   const stationD = (x, z) => { let m = 1e9; for (const [sx, sz] of ST) m = Math.min(m, Math.hypot(x - sx, z - sz)); return m; };
+  // the village's yard: its houses, lanes and well stand on ground kept clear of the wild plants and rocks
+  const YARD = 24, YARDS = world.stations.filter((s) => s.kind === 'beings').map((s) => s.pos);
+  const inYard = (x, z) => YARDS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < YARD);
   const zMin = Math.min(...line.map((p) => p[1])) - 40, zMax = Math.max(...line.map((p) => p[1])) + 40;
   const dCentre = (x, z) => Math.hypot(x - centre.x, (z - centre.y) * 0.75);
   // where the world's ground, water and shadows are centred, and how far things are scattered (Bhurloka: Meru)
@@ -425,6 +428,7 @@ export function createReal(ctx) {
     const at = (p, s) => m4.compose(v.set(p.x, p.y, p.z), q.setFromEuler(e.set(0, p.ry, 0)), sc.setScalar(s)).clone();
     beds.forEach((b) => { b.entries = []; b.pts.forEach(([x, y, z]) => {
       const name = b.names[Math.floor(rnd() * b.names.length)], p = { name, x, y, z, s: b.size(), ry: rnd() * 6.283, c: b.tint ? b.tint() : null, cast: b.cast };
+      if (inYard(x, z)) return; // (the village's own ground is kept clear; dropped only after its draws, so nothing else moves)
       p.m = at(p, p.s); if (b.far) p.fm = at(p, p.s * b.far.scale);
       put[name].push(p); b.entries.push(p);
     }); });
@@ -877,6 +881,238 @@ export function createReal(ctx) {
     const mud = stoneOf('#a87e58', 0.95), wood = own(new THREE.MeshStandardMaterial({ color: C('#5a3f28'), roughness: 0.9 }));
     const box = (g, w, h, d, m, x, y, z) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
     const cyl = (g, rt, rb, h, m, x, y, z, seg = 16) => { const o = mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); g.add(o); return o; };
+    // ---- the village (the station of the beings of Bhurloka) ----
+    const canvasTex = (w, h, draw, repeat = false) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = own(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+    const uvScale = (geo, su, sv) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); return geo; };
+    // pieces gathered by material and drawn as one mesh each; the stone, once its pictures are in, aged as `age`
+    const binner = () => { const bins = new Map(); return {
+      add: (m, geo) => { if (!bins.has(m)) bins.set(m, []); bins.get(m).push(geo); return geo; },
+      flush: (g, age = 'temple', { noShadow = [] } = {}) => { for (const [m, geos] of bins) {
+        const one = new THREE.Mesh(own(mergeGeometries(geos.map((q) => (q.index ? q.toNonIndexed() : q)))), m); geos.forEach((q) => q.dispose());
+        one.castShadow = !noShadow.includes(m); one.receiveShadow = true; g.add(one);
+        if (m === stone) stoneMaterial(stone, age).then((mm) => { if (!gone) one.material = mm; });
+      } bins.clear(); } }; };
+    const P = (geo, x, y, z, ry = 0) => geo.rotateY(ry).translate(x, y, z);
+    // the true compass in a station's own frame (world east +x, south +z): the angle of a world direction there
+    const compass = (g, worldAngle) => worldAngle - g.rotation.y;
+    const pot = (r) => { const q = new THREE.SphereGeometry(r, 12, 8); q.scale(1, 0.85, 1); return q; };
+    // a carved name plaque: the Devanagari name above, the English and a line under it
+    const plaque = (dev, en, sub = '', w = 1.6) => {
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 168; const c = cv.getContext('2d');
+      c.fillStyle = '#8f7b5c'; c.fillRect(0, 0, 512, 168); c.fillStyle = '#b9a47f'; c.fillRect(8, 8, 496, 152);
+      c.strokeStyle = '#6d5a3f'; c.lineWidth = 4; c.strokeRect(16, 16, 480, 136);
+      c.fillStyle = '#3b2a18'; c.textAlign = 'center'; c.font = '600 58px "Noto Sans Devanagari", "Nirmala UI", serif'; c.fillText(dev, 256, 78);
+      c.font = '600 34px Georgia, serif'; c.fillText(sub ? `${en} · ${sub}` : en, 256, 132);
+      const tex = own(new THREE.CanvasTexture(cv)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      return new THREE.Mesh(own(new THREE.PlaneGeometry(w, w * 168 / 512)), own(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 })));
+    };
+    // something solid in a station's frame (x across, z toward the previous station): the yatri stands on its top,
+    // or is stopped by it when it is higher than a step
+    const solidG = (g, lx, lz, ry, hw, hd, top) => { const r = g.rotation.y, a = r + ry;
+      platforms.push({ x: g.position.x + lx * Math.cos(r) + lz * Math.sin(r), z: g.position.z - lx * Math.sin(r) + lz * Math.cos(r), c: Math.cos(a), s: Math.sin(a), hw, hd, top: g.position.y + top }); };
+    // (a round thing as two squares, one turned by an eighth)
+    const solidRound = (g, R, top) => { solidG(g, 0, 0, 0, R * 0.92, R * 0.92, top); solidG(g, 0, 0, Math.PI / 4, R * 0.92, R * 0.92, top); };
+    // the lowest ground under a ring round a station, below its own height
+    const dropUnder = (g, R) => { let d = 0.3; for (let k = 0; k < 24; k++) { const a = (k / 24) * 6.283; d = Math.max(d, g.position.y - field(g.position.x + Math.sin(a) * R, g.position.z + Math.cos(a) * R) + 0.3); } return Math.min(d, 3); };
+    // running water laid on the ground as a ribbon: streaks flowing toward its lower end (v falling), whiter where
+    // it runs steep
+    const streamMat = own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: time },
+      vertexShader: 'attribute float aSteep; varying vec2 vU; varying float vS; void main(){ vU = uv; vS = aSteep; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float uTime; varying vec2 vU; varying float vS;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        void main(){ float sp = 1.2 + vS * 3.;
+          float s = n(vec2(vU.x * 5., vU.y * .7 + uTime * sp)) * .55 + n(vec2(vU.x * 13., vU.y * 1.9 + uTime * sp * 1.6)) * .45;
+          vec3 col = mix(vec3(.3, .52, .6), vec3(.92, .96, 1.), clamp(smoothstep(.55, .9, s) + vS * .55, 0., 1.));
+          float e = smoothstep(0., .2, vU.x) * smoothstep(1., .8, vU.x);
+          gl_FragColor = vec4(col, e * (.72 + .28 * s));${SHADER_OUT}}` }));
+    const ribbon = (gg, pts, w, H) => {
+      const pos = [], uv = [], st = [], idx = []; let v = 0;
+      pts.forEach(([x, y, z, air], i) => {
+        const [nx, , nz] = pts[Math.min(i + 1, pts.length - 1)], [px, , pz] = pts[Math.max(i - 1, 0)];
+        let tx = nx - px, tz = nz - pz; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+        const q = pts[i - 1]; if (q) v += Math.hypot(x - q[0], y - q[1], z - q[2]);
+        const steep = q ? Math.min(1, Math.abs(y - q[1]) / Math.max(0.5, Math.hypot(x - q[0], z - q[2]))) : 0;
+        for (const side of [-1, 1]) { const vx = x + tz * side * w / 2, vz = z - tx * side * w / 2; pos.push(vx, air ? y : Math.max(y - 0.1, H(vx, vz) + 0.18), vz); uv.push(side < 0 ? 0 : 1, v); st.push(steep); }
+        if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      });
+      const geo = own(new THREE.BufferGeometry()); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('aSteep', new THREE.Float32BufferAttribute(st, 1)); geo.setIndex(idx);
+      const m = new THREE.Mesh(geo, streamMat); m.frustumCulled = false; gg.add(m); return m;
+    };
+    // the Ganga coming down the mountain, in the ghat's turned frame (its -z toward the mountain): where the slope
+    // rises the falls stand at its foot (waterfall.js draws them there: this returns where), a stream runs down from
+    // the snows to their lip, and below them her water runs over the ground to the tank's head (`head`, its z)
+    function mountainStream(gg, toW, poolY, head) {
+      const gy = gg.parent.position.y, H = (lx, lz) => { const [x, z] = toW(lx, lz); return field(x, z) - gy; };
+      let foot = 26; for (let d = 26; d <= 110; d++) { foot = d; if (H(0, -d) >= poolY + 6) { foot = Math.max(26, d - 5); break; } }
+      // (the cliff stands on the lowest ground under it, so no edge of it floats; its back sinks into the slope)
+      let baseY = Infinity; for (let x = -6; x <= 6; x += 2) for (let z = -2; z <= 3; z++) baseY = Math.min(baseY, H(x, -foot + z));
+      const lipY = baseY + 15.4;
+      // from the lip, back to where the slope reaches its height, then up the mountain, winding a little, to the snows
+      const up = [[0, lipY + 0.3, -(foot + 1.4), true]];
+      let d = foot + 2; while (d < foot + 80 && H(0, -d) < lipY - 0.5) d++;
+      const d0 = d; up.push([0, lipY + 0.3, -d0 + 0.5, true]);
+      for (; d < foot + 200; d += 2.5) { const k = Math.min(1, (d - d0) / 12), x = (Math.sin((d - d0) * 0.045) * 7 + Math.sin((d - d0) * 0.13) * 2.2) * k, h = H(x, -d); up.push([x, h + 0.25, -d, false]); if (h > lipY + 75) break; }
+      ribbon(gg, up, 5, H);
+      // her source in the snows: ice, a cold glow, mist
+      const [sx, sy, sz] = up[up.length - 1];
+      const ice = new THREE.Mesh(own(lump(2.4, 9, 0.55, 0.4, 1)), own(new THREE.MeshStandardMaterial({ color: C('#e8f2fa'), roughness: 0.35, emissive: C('#9fc4e0'), emissiveIntensity: 0.15 })));
+      ice.position.set(sx, sy + 0.4, sz - 1.5); ice.scale.set(1.6, 1, 1.3); ice.castShadow = true; gg.add(ice);
+      const glow = halo('#e6f4ff', 7, 0.35); glow.position.set(sx, sy + 3, sz - 1); gg.add(glow);
+      const mist = [0, 1, 2].map((k) => { const m = halo('#f2f8ff', 4, 0.2); gg.add(m); return m; });
+      anims.push((t) => { glow.material.opacity = 0.3 + Math.sin(t * 0.7) * 0.06; mist.forEach((m, k) => { const p = (t * 0.06 + k / 3) % 1; m.position.set(sx + Math.sin(k * 2.1) * 3, sy + 1 + p * 8, sz + Math.cos(k * 2.1) * 2); m.material.opacity = 0.25 * Math.sin(p * Math.PI); }); });
+      // below the falls, over the ground to the tank
+      if (foot - 7 > -head + 1) { const lo = []; for (let dd = -head - 0.5; dd <= foot - 6; dd += 2) lo.push([0, Math.max(poolY + 0.02, H(0, -dd) + 0.12), -dd, false]); ribbon(gg, lo, 4.2, H); }
+      const [fx, fz] = toW(0, -foot);
+      return { x: fx, z: fz, y: gy + baseY, facing: gg.parent.rotation.y + gg.rotation.y };
+    }
+    function village(g) {
+      const VR = rng(4242), ry0 = g.rotation.y, c0 = Math.cos(ry0), s0 = Math.sin(ry0);
+      const toW = (lx, lz) => [g.position.x + lx * c0 + lz * s0, g.position.z - lx * s0 + lz * c0];
+      const gl = (lx, lz) => { const [x, z] = toW(lx, lz); return field(x, z) - g.position.y; };
+      const lane = (lx, lz) => { const [x, z] = toW(lx, lz); return pathD(x, z); };
+      // the pictures: mud plaster, whitewashed below a red-ochre band with white mandana marks; clay tiles; a kolam; rope
+      const wallTex = canvasTex(256, 256, (c, W, H) => {
+        c.fillStyle = '#b48558'; c.fillRect(0, 0, W, H);
+        for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${VR() < 0.5 ? '90,60,35' : '220,190,150'},${0.05 + VR() * 0.08})`; c.fillRect(VR() * W, VR() * H, 2 + VR() * 10, 1 + VR() * 4); }
+        c.fillStyle = '#ece3cf'; c.fillRect(0, H * 0.66, W, H * 0.34);
+        c.fillStyle = '#9a3a22'; c.fillRect(0, H * 0.62, W, H * 0.05); c.fillRect(0, H - 8, W, 8);
+        c.fillStyle = '#f4ecdc'; for (let x = 8; x < W; x += 21) { c.beginPath(); c.moveTo(x, H * 0.62); c.lineTo(x + 7, H * 0.56); c.lineTo(x + 14, H * 0.62); c.fill(); c.beginPath(); c.arc(x + 7, H * 0.53, 2.4, 0, 6.283); c.fill(); }
+        c.fillStyle = '#9a3a22'; for (let x = 12; x < W; x += 32) { c.beginPath(); c.arc(x, H * 0.82, 4, 0, 6.283); c.fill(); }
+      });
+      const tileTex = canvasTex(128, 128, (c, W, H) => {
+        c.fillStyle = '#8f4426'; c.fillRect(0, 0, W, H);
+        for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const x = k * 32 + (r % 2) * 16, y = r * 32; const gr = c.createLinearGradient(x, 0, x + 32, 0); gr.addColorStop(0, '#6e3018'); gr.addColorStop(0.5, '#b3603a'); gr.addColorStop(1, '#6e3018'); c.fillStyle = gr; c.fillRect(x + 1, y + 2, 30, 28); c.fillStyle = 'rgba(40,15,5,0.55)'; c.fillRect(x, y + 28, 32, 4); }
+      }, true);
+      const kolamTex = canvasTex(256, 256, (c, W) => {
+        c.clearRect(0, 0, W, W); c.strokeStyle = '#f6f1e6'; c.fillStyle = '#f6f1e6'; c.lineWidth = 5; const m = W / 2;
+        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (Math.abs(i) + Math.abs(j) <= 3) { c.beginPath(); c.arc(m + i * 36, m + j * 36, 4, 0, 6.283); c.fill(); }
+        for (let k = 0; k < 8; k++) { c.save(); c.translate(m, m); c.rotate(k * Math.PI / 4); c.beginPath(); c.ellipse(0, -62, 20, 46, 0, 0, 6.283); c.stroke(); c.restore(); }
+        c.beginPath(); c.arc(m, m, 110, 0, 6.283); c.stroke(); c.strokeStyle = '#e0562e'; c.lineWidth = 4; c.beginPath(); c.arc(m, m, 22, 0, 6.283); c.stroke();
+      });
+      const ropeTex = canvasTex(64, 64, (c, W) => { c.fillStyle = '#6b5236'; c.fillRect(0, 0, W, W); c.strokeStyle = '#d8c39a'; c.lineWidth = 3; for (let k = -W; k < W * 2; k += 8) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + W, W); c.stroke(); c.beginPath(); c.moveTo(k + W, 0); c.lineTo(k, W); c.stroke(); } }, true);
+      const wallM = own(new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 })), tileM = own(new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.8 }));
+      const limeM = own(new THREE.MeshStandardMaterial({ color: C('#ebe2cf'), roughness: 0.9 })), clayM = own(new THREE.MeshStandardMaterial({ color: C('#a4532c'), roughness: 0.8 }));
+      const leafM = own(new THREE.MeshStandardMaterial({ color: C('#3f7a35'), roughness: 0.85 })), darkM = own(new THREE.MeshStandardMaterial({ color: C('#1d1a16'), roughness: 0.6 }));
+      // every piece is gathered by material, then each material is drawn as one mesh
+      const bins = new Map(), add = (m, geo) => { if (!bins.has(m)) bins.set(m, []); bins.get(m).push(geo); return geo; };
+      const place = (geo, x, y, z, ry = 0) => geo.rotateY(ry).translate(x, y, z);
+      // a piece in a house's frame (hx, hz, turned hry): x across its front, z out of its front
+      const inH = (H) => (geo, x, y, z) => place(geo.rotateY(H.ry), ...[H.x + x * Math.cos(H.ry) + z * Math.sin(H.ry), y, H.z - x * Math.sin(H.ry) + z * Math.cos(H.ry)]);
+      const solid = (lx, lz, ry, hw, hd, top) => { const [wx, wz] = toW(lx, lz), a = ry0 + ry; platforms.push({ x: wx, z: wz, c: Math.cos(a), s: Math.sin(a), hw, hd, top: g.position.y + top }); };
+      const corners = (x, z, ry, hw, hd) => [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([a, b]) => [x + a * hw * Math.cos(ry) + b * hd * Math.sin(ry), z - a * hw * Math.sin(ry) + b * hd * Math.cos(ry)]);
+
+      // the houses, round the well, each facing it; never on the lanes to the places before and after
+      const houses = [], slots = [];
+      for (const [rr, n0, off] of [[12.5, 9, 0.35], [19.5, 13, 0.1]]) for (let k = 0; k < n0; k++) { const a = (k / n0) * Math.PI * 2 + off, x = Math.sin(a) * rr, z = Math.cos(a) * rr; if (lane(x, z) >= 8) slots.push({ a, rr, x, z }); }
+      // (the outer ring's spots only where they clear the inner houses)
+      const free = slots.filter((q) => q.rr < 15 || slots.every((o) => o.rr > 15 || Math.hypot(o.x - q.x, o.z - q.z) > 8));
+      const spare = [];
+      for (const q of free) {
+        if (houses.length >= 7) { spare.push(q); continue; }
+        const { a, x, z } = q;
+        const w = 5 + VR() * 1.4, d = 4 + VR() * 0.6, ry = a + Math.PI, tiled = houses.length % 3 !== 2;
+        const cs = corners(x, z, ry, w / 2 + 0.6, d / 2 + 1.6), hs = cs.map(([cx, cz]) => gl(cx, cz)), base = Math.max(...hs), foot = Math.min(...hs) - 0.4;
+        houses.push({ x, z, ry, w, d, base, foot, tiled });
+      }
+      houses.forEach((H, n) => {
+        const at = inH(H), { w, d } = H, b = H.base, top = b + 0.5, wall = 2.6, rh = 1.45, dd = d / 2 + 0.55;
+        // the plinth, its front a veranda, down to the lowest ground under it
+        add(stone, at(new THREE.BoxGeometry(w + 1.2, top - H.foot, d + 2.6), 0, (top + H.foot) / 2, 0.7));
+        // the walls; the gables under the roof
+        add(wallM, at(uvScale(new THREE.BoxGeometry(w, wall, d), 1, 1), 0, top + wall / 2, 0));
+        for (const sx of [-1, 1]) { const tri = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, rh)])); tri.rotateY(sx * Math.PI / 2); add(limeM, at(tri, sx * w / 2, top + wall, 0)); }
+        // the roof: two slopes, clay tiles or thatch, over the eaves; a lean-to over the veranda on two posts
+        const L = Math.hypot(dd, rh), th = Math.atan2(rh, dd), roofM = H.tiled ? tileM : thatch;
+        for (const sz of [-1, 1]) { const slab = uvScale(new THREE.BoxGeometry(w + 0.9, 0.16, L), (w + 0.9) / 2, L / 2); slab.rotateX(sz * th); add(roofM, at(slab, 0, top + wall + rh / 2 + 0.06, sz * dd / 2)); }
+        const vl = 1.9, va = Math.atan2(0.45, vl), awn = uvScale(new THREE.BoxGeometry(w + 0.3, 0.12, vl), (w + 0.3) / 2, vl / 2); awn.rotateX(va); add(roofM, at(awn, 0, top + 2.3, d / 2 + vl / 2));
+        for (const sx of [-1, 1]) add(wood, at(new THREE.CylinderGeometry(0.09, 0.11, 2.1, 8), sx * (w / 2 - 0.1), top + 1.05, d / 2 + 1.75));
+        // the door in its whitewashed frame, a barred window
+        add(limeM, at(new THREE.BoxGeometry(1.4, 2.15, 0.06), -0.8, top + 1.07, d / 2 + 0.02));
+        add(wood, at(new THREE.BoxGeometry(1.0, 1.9, 0.08), -0.8, top + 0.95, d / 2 + 0.05));
+        add(darkM, at(new THREE.BoxGeometry(0.8, 0.65, 0.05), 1.3, top + 1.55, d / 2 + 0.02));
+        for (let k = -1; k <= 1; k++) add(wood, at(new THREE.BoxGeometry(0.05, 0.65, 0.06), 1.3 + k * 0.22, top + 1.55, d / 2 + 0.05));
+        // clay pots by the door
+        for (let k = 0; k < 2; k++) { const pot = new THREE.SphereGeometry(0.28, 12, 8); pot.scale(1, 0.85, 1); add(clayM, at(pot, w / 2 - 0.5 - k * 0.55, top + 0.24, d / 2 + 0.5)); }
+        // the kolam on the ground before the door
+        const kg = new THREE.CircleGeometry(0.95, 32); kg.rotateX(-Math.PI / 2); const [kx, kz] = [H.x + (-0.8) * Math.cos(H.ry) + (d / 2 + 2.5) * Math.sin(H.ry), H.z - (-0.8) * Math.sin(H.ry) + (d / 2 + 2.5) * Math.cos(H.ry)];
+        add('kolam', place(kg, kx, gl(kx, kz) + 0.04, kz));
+        // a tulsi in her pot before the first house; a rope cot on the second's veranda
+        if (n === 0) { add(limeM, at(new THREE.BoxGeometry(0.7, 0.9, 0.7), 1.4, gl(H.x, H.z) + 0.45 + 0.1, d / 2 + 3.2)); add(leafM, at(new THREE.IcosahedronGeometry(0.42, 1), 1.4, gl(H.x, H.z) + 1.25, d / 2 + 3.2)); }
+        if (n === 1) {
+          for (const [cx, cz] of [[-0.9, 0.45], [0.9, 0.45], [-0.9, -0.45], [0.9, -0.45]]) add(wood, at(new THREE.BoxGeometry(0.08, 0.45, 0.08), 0.6 + cx, top + 0.22, d / 2 + 1.0 + cz));
+          for (const cz of [-0.45, 0.45]) add(wood, at(new THREE.BoxGeometry(1.9, 0.08, 0.08), 0.6, top + 0.45, d / 2 + 1.0 + cz));
+          add('rope', at(uvScale(new THREE.BoxGeometry(1.8, 0.03, 0.85), 4, 2), 0.6, top + 0.46, d / 2 + 1.0));
+        }
+        // solid: the walls (higher than the yatri can climb); the plinth and veranda, a step up
+        solid(H.x, H.z, H.ry, w / 2 + 0.05, d / 2 + 0.05, top + wall + rh);
+        const [vx, vz] = [H.x + 0.7 * Math.sin(H.ry), H.z + 0.7 * Math.cos(H.ry)]; solid(vx, vz, H.ry, w / 2 + 0.6, d / 2 + 1.3, top);
+      });
+
+      // the well: a stone platform, the round wall, dark water, two posts and a beam with its pulley, rope and pot
+      const wb = Math.max(...corners(0, 0, 0, 2.4, 2.4).map(([x, z]) => gl(x, z))), wf = Math.min(...corners(0, 0, 0, 2.4, 2.4).map(([x, z]) => gl(x, z))) - 0.3;
+      add(stone, place(new THREE.CylinderGeometry(2.5, 2.6, wb + 0.25 - wf, 8), 0, (wb + 0.25 + wf) / 2, 0, Math.PI / 8));
+      add(stone, place(new THREE.CylinderGeometry(1.45, 1.55, 0.95, 20), 0, wb + 0.25 + 0.47, 0));
+      add(darkM, place(new THREE.CircleGeometry(1.15, 20).rotateX(-Math.PI / 2), 0, wb + 1.21, 0));
+      for (const sx of [-1, 1]) add(wood, place(new THREE.BoxGeometry(0.2, 2.2, 0.2), sx * 1.25, wb + 0.25 + 0.95 + 1.1, 0));
+      add(wood, place(new THREE.BoxGeometry(2.8, 0.18, 0.18), 0, wb + 0.25 + 0.95 + 2.15, 0));
+      add(wood, place(new THREE.TorusGeometry(0.26, 0.06, 6, 16), 0, wb + 0.25 + 0.95 + 1.9, 0));
+      add(wood, place(new THREE.CylinderGeometry(0.02, 0.02, 1.6, 4), 0.26, wb + 0.25 + 0.95 + 1.05, 0));
+      { const pot = new THREE.SphereGeometry(0.22, 12, 8); pot.scale(1, 0.85, 1); add(gold, place(pot, 0.26, wb + 0.25 + 0.95 + 0.2, 0)); }
+      for (let k = 0; k < 3; k++) { const pot = new THREE.SphereGeometry(0.3, 12, 8); pot.scale(1, 0.85, 1); add(clayM, place(pot, -1.9 + k * 0.62, wb + 0.25 + 0.26, 1.9)); }
+      solid(0, 0, 0, 1.55, 1.55, wb + 1.2);
+
+      // the banyan on its round platform, with a naga stone and a lamp at its foot: at the open side of the yard
+      // (at the way in from the place before, which lies along +z: beside the lane, so the way passes under it)
+      let tA = 0, best = 1e9; for (let k = -8; k <= 8; k++) { const a = k * 0.12, x = Math.sin(a) * 9, z = Math.cos(a) * 9, l = lane(x, z); if (Math.abs(l - 5.5) < best) { best = Math.abs(l - 5.5); tA = a; } }
+      const tx = Math.sin(tA) * 9, tz = Math.cos(tA) * 9, tb = gl(tx, tz);
+      add(stone, place(new THREE.CylinderGeometry(2.6, 2.7, 1.0, 24), tx, tb - 0.2, tz));
+      add(stone, place(new THREE.BoxGeometry(0.35, 0.7, 0.14), tx + Math.sin(tA + Math.PI) * 1.3, tb + 0.65, tz + Math.cos(tA + Math.PI) * 1.3, tA));
+      const banyan = new THREE.Mesh(tree(5, [[3.6, 0, 6.4, 0], [3.1, 3, 5.8, 1], [3, -3, 5.9, -0.8], [2.8, 0.6, 6, 3], [2.8, -0.4, 6.1, -3], [2.6, 0.5, 8.6, 0.4]], 31), own(windMat({ vertexColors: true, roughness: 0.82 }, 0.02)));
+      banyan.position.set(tx, tb + 0.3, tz); banyan.scale.setScalar(1.3); banyan.castShadow = banyan.receiveShadow = true; g.add(banyan);
+      const lamp = halo('#ffb54d', 1, 0.85); lamp.position.set(tx + Math.sin(tA + Math.PI) * 1.7, tb + 0.45, tz + Math.cos(tA + Math.PI) * 1.7); g.add(lamp);
+      solid(tx, tz, 0, 0.6, 0.6, tb + 3); // (the trunk)
+      solid(tx, tz, 0, 1.85, 1.85, tb + 0.3); // (the platform, to sit on)
+
+      // the cattle shed, its hay and trough, and the bullock cart: on the side of the yard across from the banyan
+      const shedAt = spare[0];
+      if (shedAt) {
+        const sA = shedAt.a + Math.PI, sx0 = shedAt.x, sz0 = shedAt.z;
+        const sh = { x: sx0, z: sz0, ry: sA }, at = inH(sh), sb = gl(sx0, sz0);
+        for (const [px, pz] of [[-2, -1.4], [2, -1.4], [-2, 1.4], [2, 1.4]]) add(wood, at(new THREE.CylinderGeometry(0.1, 0.12, 2.6, 8), px, sb + 1.3 - (pz > 0 ? 0.3 : 0), pz));
+        const sr = uvScale(new THREE.BoxGeometry(4.8, 0.18, 3.6), 2.4, 1.8); sr.rotateX(0.15); add(thatch, at(sr, 0, sb + 2.5, 0));
+        add(wood, at(new THREE.BoxGeometry(2.4, 0.4, 0.5), 0, sb + 0.2, -1));
+        const hay = new THREE.Mesh(lump(1, 7, 0.7, 0.3, 1), thatch); hay.position.set(sx0 + Math.sin(sA + 1.6) * 3.4, sb + 0.55, sz0 + Math.cos(sA + 1.6) * 3.4); hay.scale.set(1.4, 1.1, 1.3); hay.castShadow = true; g.add(hay);
+        // the cart, its shafts resting on the ground
+        const ct = { x: sx0 + Math.sin(sA - 1.5) * 4.2, z: sz0 + Math.cos(sA - 1.5) * 4.2, ry: sA + 0.6 }, cat = inH(ct), cb = gl(ct.x, ct.z);
+        for (const wx of [-0.85, 0.85]) {
+          add(wood, cat(new THREE.TorusGeometry(0.62, 0.06, 6, 20).rotateY(Math.PI / 2), wx, cb + 0.65, 0));
+          for (let k = 0; k < 6; k++) add(wood, cat(new THREE.BoxGeometry(0.04, 1.2, 0.05).rotateX(k * Math.PI / 6), wx, cb + 0.65, 0));
+        }
+        add(wood, cat(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6).rotateZ(Math.PI / 2), 0, cb + 0.65, 0));
+        add(wood, cat(new THREE.BoxGeometry(1.4, 0.08, 2.2), 0, cb + 0.75, -0.2));
+        for (const sxx of [-0.4, 0.4]) { const shaft = new THREE.BoxGeometry(0.08, 0.08, 2.4); shaft.rotateX(-0.3); add(wood, cat(shaft, sxx, cb + 0.42, 1.95)); }
+      }
+      // the cooking fire: three stones and a pot, beside the second house
+      const hf = houses[1] || houses[0];
+      if (hf) {
+        const fx = hf.x * 0.72, fz = hf.z * 0.72, fb = gl(fx, fz);
+        for (let k = 0; k < 3; k++) add(stone, place(new THREE.DodecahedronGeometry(0.2, 0), fx + Math.sin(k * 2.09) * 0.32, fb + 0.12, fz + Math.cos(k * 2.09) * 0.32));
+        { const pot = new THREE.SphereGeometry(0.3, 12, 8); pot.scale(1, 0.8, 1); add(clayM, place(pot, fx, fb + 0.45, fz)); }
+        const fire = halo('#ffa24a', 1.8, 0.9); fire.position.set(fx, fb + 0.25, fz); g.add(fire);
+        anims.push((t) => { fire.material.opacity = 0.7 + Math.sin(t * 13) * 0.15 + Math.sin(t * 7.3) * 0.1; lamp.material.opacity = 0.75 + Math.sin(t * 9) * 0.12; });
+      }
+      // each material as one mesh
+      const kolamM = own(new THREE.MeshStandardMaterial({ map: kolamTex, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
+      const ropeM = own(new THREE.MeshStandardMaterial({ map: ropeTex, roughness: 0.9 }));
+      for (const [m0, geos] of bins) {
+        const m = m0 === 'kolam' ? kolamM : m0 === 'rope' ? ropeM : m0;
+        const one = new THREE.Mesh(own(mergeGeometries(geos.map((q) => (q.index ? q.toNonIndexed() : q)))), m); geos.forEach((q) => q.dispose());
+        one.castShadow = m0 !== 'kolam'; one.receiveShadow = true; g.add(one);
+        if (m0 === stone) stoneMaterial(stone, 'temple').then((mm) => { if (!gone) one.material = mm; });
+      }
+      return { look: 3, dist: 30, height: 9, r: 3.2, yard: YARD };
+    }
     // an open shrine: plinth and steps, pillars, a stepped roof with its kalasha; the devata stands within
     const shrine = (g, kit, s, accent) => {
       // the mandapa, drawn simply first, then the one modelled with Sculta in its place (tools/models/shrine.sculta)
@@ -1062,40 +1298,87 @@ export function createReal(ctx) {
         return { look: 2.5, dist: 27, height: 8, r: 13.4 };
       }
       if (s.kind === 'devata') return shrine(g, kit, s, s.devata === 'vishnu' ? 'stambha' : s.devata === 'shiva' ? 'trishula' : null);
-      // the beings of Bhurloka: a village of thatched huts round a well, under a great banyan
-      if (s.kind === 'beings') {
-        [[0, -6], [6, -2], [5, 5], [-6, 3], [-5, -4]].forEach(([x, z], k) => {
-          cyl(g, 1.8, 1.9, 2.3, mud, x, 1.15, z, 18); const roof = mesh(new THREE.ConeGeometry(2.5, 2.3, 18), thatch); roof.position.set(x, 3.45, z); g.add(roof);
-          const door = box(g, 0.9, 1.5, 0.2, wood, 0, 0.75, 0); door.position.set(x * 0.72, 0.75, z * 0.72); door.lookAt(0, 0.75, 0);
-          if (k % 2) { const hay = mesh(lump(1, k + 3, 0.7, 0.3, 1), thatch); hay.position.set(x * 1.45, 0.6, z * 1.45); hay.scale.set(1.2, 1, 1.2); g.add(hay); }
-        });
-        cyl(g, 1.1, 1.2, 0.9, stone, 0, 0.45, 0, 20); for (const x of [-1, 1]) box(g, 0.18, 2.2, 0.18, wood, x, 1.6, 0); box(g, 2.4, 0.18, 0.18, wood, 0, 2.7, 0);
-        const banyan = new THREE.Mesh(tree(5, [[3.6, 0, 6.4, 0], [3.1, 3, 5.8, 1], [3, -3, 5.9, -0.8], [2.8, 0.6, 6, 3], [2.8, -0.4, 6.1, -3], [2.6, 0.5, 8.6, 0.4]], 31), own(windMat({ vertexColors: true, roughness: 0.82 }, 0.02)));
-        banyan.position.set(-2, 0, -12); banyan.scale.setScalar(1.6); banyan.castShadow = banyan.receiveShadow = true; g.add(banyan);
-        const fire = halo('#ffa24a', 3.2, 0.9); fire.position.set(3, 0.8, 1); g.add(fire); anims.push((t) => { fire.material.opacity = 0.7 + Math.sin(t * 13) * 0.15 + Math.sin(t * 7.3) * 0.1; });
-        return { look: 3, dist: 26, height: 6, r: 8.8 };
-      }
+      // the beings of Bhurloka: a village you walk into. Mud-plastered houses on raised plinths with a veranda,
+      // whitewashed below a band of red ochre, under clay-tiled or thatched roofs, a kolam drawn before each door;
+      // a stone well at the heart of it with its pulley and rope, a banyan on a round stone platform with a naga
+      // stone at its foot, a tulsi in its pot, a cattle shed with hay, a bullock cart, a rope cot, clay pots, and a
+      // cooking fire. The houses are solid (the yatri walks round them and up onto their plinths); the lanes to
+      // the places before and after are kept open
+      if (s.kind === 'beings') return village(g);
       // the descent of the Ganga: a waterfall over a cliff into a pool (SB 5.17.4–5)
+      // A ghat on the Ganga where she comes down from the mountain: a paved terrace with a domed pavilion at either
+      // front corner and a lamp pillar beside each, steps going down into a stone-walled pool that the falls
+      // (waterfall.js, placed by lokaWorld where this says) pour into, Ganga on a lotus in the water before them,
+      // and lamps floating on it. The stone is one mesh
       if (s.kind === 'story' && /ganga/i.test(s.title)) {
-        const rock = own(tint(lump(1, 61, 0.9, 0.7, 2), (c, x, y) => c.set('#4f4a45').lerp(C('#736c63'), smooth(-0.7, 0.8, y))));
-        const rockM = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
-        [[-7, 4, -10, 6], [7, 4, -10, 6], [-4, 9, -11, 5], [4, 9, -11, 5], [0, 13, -12, 5], [-9, 9, -12, 4], [9, 9, -12, 4], [0, 4, -12.5, 5]].forEach(([x, y, z, s0]) => { const m = new THREE.Mesh(rock, rockM); m.position.set(x, y, z); m.scale.set(s0, s0 * 1.2, s0 * 0.8); m.castShadow = m.receiveShadow = true; g.add(m); });
-        const fall = new THREE.Mesh(own(new THREE.PlaneGeometry(4.2, 15)), own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: time },
-          vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-          fragmentShader: `uniform float uTime; varying vec2 vU;
-            float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-            float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-            void main(){ float s = n(vec2(vU.x * 16., vU.y * 3. + uTime * 2.4)) * .6 + n(vec2(vU.x * 38., vU.y * 7. + uTime * 3.4)) * .4;
-              float e = smoothstep(0., .14, vU.x) * smoothstep(1., .86, vU.x);
-              gl_FragColor = vec4(mix(vec3(.55, .72, .82), vec3(1.), s), (.5 + .5 * s) * e);${SHADER_OUT}}` })));
-        fall.position.set(0, 7.6, -7.6); g.add(fall);
-        const pool = new THREE.Mesh(own(new THREE.CylinderGeometry(6.5, 6.5, 0.3, 40)), water); pool.position.set(0, 0.2, -4); pool.receiveShadow = true; g.add(pool);
-        cyl(g, 7.1, 7.3, 0.5, stone, 0, -0.05, -4, 40); // the pool's stone rim, just below the water
-        const spray = halo('#eef6ff', 7, 0.5); spray.position.set(0, 1.2, -6.5); g.add(spray); anims.push((t) => { spray.scale.setScalar(6.5 + Math.sin(t * 3) * 0.6); });
-        // Ganga herself, on a rock in the pool before the falls
-        if (kit?.statue) { cyl(g, 1.5, 1.9, 1, stone, 0, 0.4, -3.6, 24); const holder = new THREE.Group(); holder.position.set(0, 0.9, -3.6); g.add(holder);
-          kit.statue({ ...s, image: 'img/devatas/art/ganga.webp', optional: true, color: '#9fd4ff' }, holder, { H: 7.5 }); }
-        return { look: 6, dist: 24, height: 2, r: 7.5 };
+        // she comes down from the mountain: the ghat is turned to face the highest slope near it (away from the way
+        // the yatri comes), the falls stand at the foot of that slope, and a stream runs down to their lip from the
+        // snows above; below the falls her water runs over the ground into the ghat's tank
+        const gH = (a, d) => { const r = g.rotation.y, lx = Math.sin(a) * d, lz = Math.cos(a) * d; return field(g.position.x + lx * Math.cos(r) + lz * Math.sin(r), g.position.z - lx * Math.sin(r) + lz * Math.cos(r)) - g.position.y; };
+        let best = -Infinity, aM = Math.PI; for (let k = 10; k <= 30; k++) { const a = (k / 36) * Math.PI * 2, sc = gH(a, 45) + gH(a, 60) * 0.5; if (sc > best) { best = sc; aM = a; } }
+        const th = aM - Math.PI, gg = new THREE.Group(); gg.rotation.y = th; g.add(gg);
+        const B = binner(), FZ = -15, rot = g.rotation.y + th, c0 = Math.cos(rot), s0 = Math.sin(rot);
+        const toW = (lx, lz) => [g.position.x + lx * c0 + lz * s0, g.position.z - lx * s0 + lz * c0];
+        // (the ground here may fall away to one side: the pool is a stone tank whose water stands just above the highest
+        // ground under it, the terrace above that, and every wall goes down to the lowest ground)
+        const H0 = (lx, lz) => { const [wx, wz] = toW(lx, lz); return field(wx, wz) - g.position.y; };
+        const span = (x0, x1, z0, z1) => { let lo = Infinity, hi = -Infinity; for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) { const [wx, wz] = toW(x, z), h = field(wx, wz) - g.position.y; lo = Math.min(lo, h); hi = Math.max(hi, h); } return [lo, hi]; };
+        const [tLo, tHi] = span(-8, 8, -3, 5), [pLo, pHi] = span(-7, 7, FZ - 5, -4);
+        const poolY = pHi + 0.15, top = Math.max(tHi + 0.3, poolY + 0.6), deep = Math.min(tLo, pLo) - 0.6;
+        const [fx, fz] = toW(0, FZ);
+        // the terrace, on its foundation
+        B.add(stone, P(new THREE.BoxGeometry(16, top - deep, 8), 0, (top + deep) / 2, 1));
+        // (a parapet on the side away from the way the yatri comes; the near side is open, to walk onto)
+        const comeX = -Math.sin(th);
+        for (const sx of [-1, 1]) if (Math.abs(comeX) < 0.35 || Math.sign(comeX) !== sx) B.add(stone, P(new THREE.BoxGeometry(0.5, 0.7, 8), sx * 7.75, top + 0.35, 1));
+        const solid = (lx, lz, hw, hd, y) => { const [wx, wz] = toW(lx, lz); platforms.push({ x: wx, z: wz, c: Math.cos(rot), s: Math.sin(rot), hw, hd, top: g.position.y + y }); };
+        solid(0, 1, 8, 4, top);
+        // steps up onto it from the open side, down to the ground there
+        if (Math.abs(comeX) >= 0.35) { const sx = Math.sign(comeX), gy0 = Math.max(deep + 0.6, H0(sx * 10, 1)), rise = top - gy0;
+          const m = Math.max(0, Math.ceil(rise / 0.4)), stepH = rise / Math.max(1, m);
+          for (let k = 1; k < m + 1; k++) { const y = top - k * stepH, x = sx * (8 + k * 0.7 - 0.35); if (y <= gy0 - 0.05) break;
+            B.add(stone, P(new THREE.BoxGeometry(0.7, y - deep, 6), x, (y + deep) / 2, 1)); solid(x, 1, 0.35, 3, y); } }
+        // the steps, down to under the water
+        const n = Math.max(2, Math.ceil((top - poolY + 0.3) / 0.3)), sh = (top - poolY + 0.3) / n;
+        for (let k = 0; k < n; k++) { const y = top - (k + 1) * sh; B.add(stone, P(new THREE.BoxGeometry(14, y - deep, 0.62), 0, (y + deep) / 2, -3 - k * 0.6 - 0.3)); solid(0, -3 - k * 0.6 - 0.3, 7, 0.31, y); }
+        const z1 = -3 - n * 0.6;
+        // the tank: walled on both sides and at its head, from the last step to the foot of the falls
+        const len = Math.abs(z1 - (FZ - 5)), pz = (z1 + FZ - 5) / 2, wallTop = poolY + 0.45;
+        for (const sx of [-1, 1]) B.add(stone, P(new THREE.BoxGeometry(1, wallTop - deep, len), sx * 7.5, (wallTop + deep) / 2, pz));
+        B.add(stone, P(new THREE.BoxGeometry(16, wallTop - deep, 1), 0, (wallTop + deep) / 2, FZ - 5.5));
+        const sheet = new THREE.Mesh(own(new THREE.PlaneGeometry(14, len)), water); sheet.rotation.x = -Math.PI / 2; sheet.position.set(0, poolY, pz); sheet.receiveShadow = true; gg.add(sheet);
+        // a domed pavilion at each front corner, and a lamp pillar beside it
+        const lamps = [];
+        for (const sx of [-1, 1]) {
+          const cx = sx * 6, cz = 3.4;
+          for (const [px, pz2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.add(stone, P(new THREE.CylinderGeometry(0.14, 0.17, 2.6, 8), cx + px * 0.95, top + 1.3, cz + pz2 * 0.95));
+          B.add(stone, P(new THREE.BoxGeometry(2.4, 0.3, 2.4), cx, top + 2.75, cz));
+          B.add(stone, P(new THREE.SphereGeometry(1.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), cx, top + 2.9, cz));
+          kalasha(gg, top + 4.15, 0.45, cx, cz);
+          const lx = sx * 4, lz = -2.2;
+          B.add(stone, P(new THREE.CylinderGeometry(0.28, 0.38, 3.2, 10), lx, top + 1.6, lz));
+          for (let k = 0; k < 3; k++) B.add(stone, P(new THREE.CylinderGeometry(0.55 - k * 0.1, 0.55 - k * 0.1, 0.1, 12), lx, top + 1.4 + k * 0.75, lz));
+          for (let k = 0; k < 3; k++) { const f = halo('#ffb54d', 0.9, 0.85); f.position.set(lx, top + 1.6 + k * 0.75, lz); gg.add(f); lamps.push(f); }
+          const f = halo('#ffc56a', 1.3, 0.9); f.position.set(lx, top + 3.45, lz); gg.add(f); lamps.push(f);
+        }
+        // Ganga, on a lotus in the water before the falls
+        const gz = z1 - 3.2;
+        B.add(stone, P(new THREE.CylinderGeometry(1.3, 1.5, poolY + 1.1 - deep, 20), 0, (poolY + 1.1 + deep) / 2, gz));
+        for (let k = 0; k < 10; k++) { const pet = new THREE.SphereGeometry(0.75, 10, 6); pet.scale(0.45, 0.25, 1); pet.translate(0, 0, 1.05); pet.rotateX(-0.35); B.add(gold, P(pet, 0, poolY + 1.15, gz, (k / 10) * Math.PI * 2)); }
+        if (kit?.statue) { const holder = new THREE.Group(); holder.position.set(0, poolY + 1.2, gz); gg.add(holder); kit.statue({ ...s, image: 'img/devatas/art/ganga.webp', optional: true, color: '#9fd4ff' }, holder, { H: 7 }); }
+        // lamps floating on the water, drifting slowly
+        const floats = [], LR = rng(616);
+        for (let k = 0; k < (low ? 8 : 16); k++) {
+          const leaf = new THREE.Mesh(own(new THREE.CircleGeometry(0.22, 10)), own(new THREE.MeshStandardMaterial({ color: C('#4f7d2f'), roughness: 0.8 }))); leaf.rotation.x = -Math.PI / 2; gg.add(leaf);
+          const f = halo('#ffb54d', 0.7, 0.9); gg.add(f); floats.push({ leaf, f, x: (LR() - 0.5) * 12, z: z1 - 1 - LR() * (len - 6), ph: LR() * 6.28, sp: 0.15 + LR() * 0.25 });
+        }
+        anims.push((t) => {
+          for (const q of floats) { const x = q.x + Math.sin(t * q.sp + q.ph) * 0.8, z = q.z + Math.cos(t * q.sp * 0.7 + q.ph) * 0.6; q.leaf.position.set(x, poolY + 0.03, z); q.f.position.set(x, poolY + 0.16, z); q.f.material.opacity = 0.7 + Math.sin(t * 9 + q.ph) * 0.15; }
+          lamps.forEach((f, k) => { f.material.opacity = 0.72 + Math.sin(t * 10 + k * 1.7) * 0.13; });
+        });
+        B.flush(gg, 'ghat');
+        const fall = mountainStream(gg, toW, poolY, FZ - 5.5);
+        return { look: 6, dist: 24, height: 2 + top, r: 7.5, fall };
       }
       // Varaha raises the Earth from the waters (SB 3.13): steps down into the ocean, and the Earth rising
       if (s.kind === 'story' && /varaha/i.test(s.title)) {
@@ -1226,29 +1509,185 @@ export function createReal(ctx) {
         return { look: 3, dist: 22, height: 3, r: 4, toward: [look.x, look.z], face: [look.x, look.z] };
       }
       // the fate of this world: a fire altar, for the burning at the end of each day of Brahma (SB 3.11.30)
+      // The burning at the end of Brahma's day, when fire from Sankarshana's mouth consumes the three worlds
+      // (SB 3.11.30): a court of scorched black stone, eight basalt pillars carrying iron braziers round it, and a
+      // stepped altar whose dark stone is split by glowing cracks, the fire on it and embers and smoke going up
       if (s.kind === 'light') {
-        const scorch = new THREE.Mesh(own(new THREE.CircleGeometry(8, 40)), own(new THREE.MeshBasicMaterial({ color: C('#140c08'), transparent: true, opacity: 0.55, depthWrite: false })));
-        scorch.rotation.x = -Math.PI / 2; scorch.position.y = 0.06; g.add(scorch);
-        [6, 4.4, 2.8].forEach((w, k) => box(g, w, 0.7, w, stone, 0, 0.35 + k * 0.7, 0));
-        const flames = [0, 1, 2, 3].map((k) => { const f = halo(k % 2 ? '#ffb04a' : '#ff6a1a', 3 - k * 0.4, 0.9); f.position.set((k - 1.5) * 0.4, 2.6 + k * 0.7, 0); g.add(f); return f; });
-        anims.push((t) => flames.forEach((f, k) => { f.position.y = 2.6 + k * 0.7 + Math.sin(t * (6 + k) + k) * 0.25; f.material.opacity = 0.65 + Math.sin(t * (11 + k * 3)) * 0.2; }));
-        return { look: 3, dist: 18, height: 2, r: 4.5 };
+        const B = binner(), drop = dropUnder(g, 9.5);
+        const crack = canvasTex(512, 512, (c, W, H) => {
+          c.fillStyle = '#26211e'; c.fillRect(0, 0, W, H);
+          for (let i = 0; i < 900; i++) { const v = 26 + Math.random() * 26; c.fillStyle = `rgb(${v},${v - 3},${v - 6})`; c.fillRect(Math.random() * W, Math.random() * H, 3 + Math.random() * 7, 3 + Math.random() * 7); }
+          c.strokeStyle = '#0f0b09'; c.lineWidth = 3; for (let y = 0; y < H; y += 64) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+          for (let y = 0; y < H; y += 64) for (let x = (y / 64) % 2 ? 0 : 48; x < W; x += 96) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 64); c.stroke(); }
+        }, [2, 2]);
+        const glowCr = canvasTex(512, 512, (c, W, H) => {
+          c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ff7a24'; c.lineCap = 'round';
+          for (let i = 0; i < 26; i++) { let x = Math.random() * W, y = Math.random() * H; c.lineWidth = 1.5 + Math.random() * 3; c.beginPath(); c.moveTo(x, y);
+            for (let k = 0; k < 7; k++) { x += (Math.random() - 0.5) * 70; y += (Math.random() - 0.5) * 70; c.lineTo(x, y); } c.stroke(); }
+        }, [2, 2]);
+        const basalt = own(new THREE.MeshStandardMaterial({ map: crack, roughness: 0.92, color: C('#8d8783') }));
+        const lava = own(new THREE.MeshStandardMaterial({ map: crack, color: C('#8d8783'), roughness: 0.85, emissive: C('#ff6a1e'), emissiveMap: glowCr, emissiveIntensity: 1.4 }));
+        const iron = own(new THREE.MeshStandardMaterial({ color: C('#2b2826'), metalness: 0.7, roughness: 0.55 }));
+        // the court: two round steps of black stone on a foundation, the ground round it scorched
+        const scorch = new THREE.Mesh(own(new THREE.CircleGeometry(14, 48)), own(new THREE.MeshBasicMaterial({ color: C('#120b07'), transparent: true, opacity: 0.6, depthWrite: false })));
+        scorch.rotation.x = -Math.PI / 2; scorch.position.y = 0.05; g.add(scorch);
+        B.add(basalt, P(new THREE.CylinderGeometry(9.5, 9.7, 0.3 + drop, 40), 0, (0.3 - drop) / 2, 0));
+        B.add(basalt, P(new THREE.CylinderGeometry(8.6, 8.6, 0.3, 40), 0, 0.45, 0));
+        solidRound(g, 9.5, 0.3); solidRound(g, 8.6, 0.6);
+        // the altar: three square tiers of the cracked stone, turned a sixteenth so a corner faces the way in
+        [[6, 0.8], [4.4, 0.8], [2.8, 0.7]].reduce((y, [w, h]) => { B.add(lava, P(new THREE.BoxGeometry(w, h, w), 0, y + h / 2, 0, Math.PI / 4)); solidG(g, 0, 0, Math.PI / 4, w / 2, w / 2, y + h); return y + h; }, 0.6);
+        // the eight pillars and their braziers, round the court's edge
+        const fires = [];
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8, x = Math.sin(a) * 7.6, z = Math.cos(a) * 7.6;
+          B.add(basalt, P(new THREE.BoxGeometry(0.9, 0.4, 0.9), x, 0.8, z, a)); B.add(basalt, P(new THREE.CylinderGeometry(0.32, 0.4, 3.6, 8), x, 2.8, z));
+          B.add(basalt, P(new THREE.BoxGeometry(0.8, 0.3, 0.8), x, 4.75, z, a));
+          B.add(iron, P(new THREE.CylinderGeometry(0.55, 0.25, 0.45, 12, 1, true), x, 5.12, z)); B.add(iron, P(new THREE.TorusGeometry(0.55, 0.05, 6, 16).rotateX(Math.PI / 2), x, 5.34, z));
+          solidG(g, x, z, a, 0.45, 0.45, 5);
+          const f = halo(k % 2 ? '#ffb04a' : '#ff7a24', 1.6, 0.9); f.position.set(x, 5.7, z); g.add(f); fires.push(f); }
+        // the fire on the altar
+        const flames = [0, 1, 2, 3, 4].map((k) => { const f = halo(k % 2 ? '#ffb04a' : '#ff5a14', 4.2 - k * 0.55, 0.9); f.position.set((k - 2) * 0.3, 3.6 + k * 0.8, 0); g.add(f); return f; });
+        const heat = halo('#ff7a2a', 14, 0.28); heat.position.y = 4.5; g.add(heat);
+        // embers going up, and smoke
+        const embers = [], smokeM = own(new THREE.SpriteMaterial({ map: glowTex, color: C('#2a2420'), transparent: true, opacity: 0.35, depthWrite: false }));
+        for (let k = 0; k < (low ? 10 : 24); k++) { const e = halo('#ffae4a', 0.25 + Math.random() * 0.2, 0.9); g.add(e); embers.push({ e, a: Math.random() * 6.28, r: 0.3 + Math.random() * 1.4, sp: 0.12 + Math.random() * 0.2, ph: Math.random() }); }
+        const smoke = [0, 1, 2, 3, 4, 5].map((k) => { const sm = new THREE.Sprite(smokeM); g.add(sm); return { sm, ph: k / 6 }; });
+        anims.push((t) => {
+          flames.forEach((f, k) => { f.position.y = 3.6 + k * 0.8 + Math.sin(t * (6 + k) + k) * 0.3; f.material.opacity = 0.65 + Math.sin(t * (11 + k * 3)) * 0.2; });
+          fires.forEach((f, k) => { f.material.opacity = 0.7 + Math.sin(t * (9 + k) + k * 2) * 0.18; });
+          heat.material.opacity = 0.24 + Math.sin(t * 2.3) * 0.05; lava.emissiveIntensity = 1.2 + Math.sin(t * 1.7) * 0.35;
+          for (const q of embers) { const p = (t * q.sp + q.ph) % 1; q.e.position.set(Math.cos(q.a + t * 0.6) * q.r * (1 + p), 4 + p * 12, Math.sin(q.a + t * 0.6) * q.r * (1 + p)); q.e.material.opacity = 0.9 * (1 - p); }
+          for (const q of smoke) { const p = (t * 0.05 + q.ph) % 1; q.sm.position.set(Math.sin(q.ph * 9) * p * 3, 7 + p * 16, Math.cos(q.ph * 7) * p * 2); q.sm.scale.setScalar(3 + p * 9); }
+          smokeM.opacity = 0.3;
+        });
+        B.flush(g);
+        return { look: 3, dist: 22, height: 3, r: 10 };
       }
       if (s.kind !== 'landmark') return null;
+      // A terrace to look out to Meru from, with Meru carved at its heart: golden, broader at its summit than at
+      // its foot (SB 5.16.7), Brahmapuri on top, a lotus under it, and round it the four mountains that buttress
+      // it, each with its great tree, and the four lakes (SB 5.16.11–14), set in their true directions, their names
+      // cut in the terrace's railing
       if (/^mount meru/i.test(s.title)) {
-        for (let k = 0; k < 3; k++) { const t = mesh(new THREE.BoxGeometry(12 - k * 3, 0.7, 12 - k * 3), stone); t.position.y = 0.35 + k * 0.7; g.add(t); }
-        for (const [x, z] of [[-4.6, -4.6], [4.6, -4.6], [-4.6, 4.6], [4.6, 4.6]]) { const pl = mesh(new THREE.CylinderGeometry(0.35, 0.42, 5, 12), stone); pl.position.set(x, 3.2, z); g.add(pl);
-          const cp = mesh(new THREE.BoxGeometry(1, 0.4, 1), stone); cp.position.set(x, 5.9, z); g.add(cp); kalasha(g, 6.5, 0.6, x, z); }
-        kalasha(g, 2.9, 1.6);
-        return { look: 15, dist: 30, height: -8, toward: [0, 0], r: 6.8 };
+        const B = binner(), drop = dropUnder(g, 8.4), leaf = own(new THREE.MeshStandardMaterial({ color: C('#3d7a34'), roughness: 0.85 }));
+        const bark = own(new THREE.MeshStandardMaterial({ color: C('#5a3f2a'), roughness: 0.9 })), hill = own(new THREE.MeshStandardMaterial({ color: C('#8a7a5e'), roughness: 0.95 }));
+        const oct = (r, h, y) => B.add(stone, P(new THREE.CylinderGeometry(r, r, h, 8), 0, y, 0, Math.PI / 8));
+        oct(8.4, 0.5 + drop, (0.5 - drop) / 2); oct(7.6, 0.5, 0.75); solidRound(g, 8.4, 0.5); solidRound(g, 7.6, 1);
+        // the railing round the top, open toward the way in (+z)
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; if (Math.cos(a) > 0.9) continue;
+          const x = Math.sin(a) * 7.2, z = Math.cos(a) * 7.2; B.add(stone, P(new THREE.BoxGeometry(5.6, 0.7, 0.35), x, 1.35, z, a)); solidG(g, x, z, a, 2.8, 0.2, 1.7);
+          B.add(stone, P(new THREE.BoxGeometry(5.8, 0.12, 0.5), x, 1.76, z, a)); }
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; if (Math.cos(a) > 0.95) continue; const x = Math.sin(a) * 7.75, z = Math.cos(a) * 7.75;
+          B.add(stone, P(new THREE.BoxGeometry(0.5, 1.2, 0.5), x, 1.6, z, a)); B.add(stone, P(new THREE.SphereGeometry(0.28, 10, 6), x, 2.35, z)); }
+        // the pedestal and lotus
+        B.add(stone, P(new THREE.CylinderGeometry(2.6, 2.9, 0.8, 24), 0, 1.4, 0)); B.add(stone, P(new THREE.CylinderGeometry(2.2, 2.4, 0.3, 24), 0, 1.95, 0));
+        for (let k = 0; k < 16; k++) { const pet = new THREE.SphereGeometry(0.7, 10, 6); pet.scale(0.5, 0.22, 1); pet.translate(0, 0, 1.15); pet.rotateX(-0.45); B.add(gold, P(pet, 0, 2.15, 0, (k / 16) * Math.PI * 2)); }
+        // Meru: an inverted cone of gold, ribbed, its summit a broad table with Brahmapuri at its centre
+        const meru = new THREE.CylinderGeometry(1.5, 0.55, 3.6, 32, 6); const mp = meru.attributes.position;
+        for (let i = 0; i < mp.count; i++) { const x = mp.getX(i), z = mp.getZ(i), a = Math.atan2(x, z), f = 1 + 0.05 * Math.sin(a * 16); mp.setXYZ(i, x * f, mp.getY(i), z * f); } meru.computeVertexNormals();
+        B.add(gold, P(meru, 0, 4.0, 0)); B.add(gold, P(new THREE.CylinderGeometry(1.62, 1.55, 0.14, 32), 0, 5.85, 0));
+        [[0.6, 0.25], [0.42, 0.22], [0.26, 0.2]].reduce((y, [w, h]) => { B.add(gold, P(new THREE.BoxGeometry(w, h, w), 0, y + h / 2, 0)); return y + h; }, 5.92);
+        kalasha(g, 6.7, 0.22);
+        const shine = halo('#ffe39a', 5, 0.35); shine.position.y = 5.5; g.add(shine);
+        // the four mountains and their trees (Mandara's mango, Merumandara's jambu, Suparshva's kadamba, Kumuda's
+        // banyan), and the four lakes between them (milk, honey, sugarcane juice, sweet water)
+        const MTS = [['मन्दर', 'Mandara', 'East', Math.PI / 2], ['मेरुमन्दर', 'Merumandara', 'South', 0], ['सुपार्श्व', 'Suparshva', 'West', -Math.PI / 2], ['कुमुद', 'Kumuda', 'North', Math.PI]];
+        const LAKES = ['#f4f1e8', '#c98a2a', '#b9c86c', '#5aa6d6'];
+        MTS.forEach(([dev, en, dir, wa], k) => { const a = compass(g, wa), x = Math.sin(a), z = Math.cos(a);
+          const m = new THREE.Mesh(own(lump(1, 70 + k, 0.5, 0.35, 1)), hill); m.position.set(x * 1.7, 2.3, z * 1.7); m.scale.set(0.58, 0.8, 0.58); m.castShadow = true; g.add(m);
+          B.add(bark, P(new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6), x * 1.7, 3.15, z * 1.7));
+          const crown = new THREE.SphereGeometry(0.42, 10, 8); crown.scale(1, k === 3 ? 0.7 : 0.9, 1); B.add(leaf, P(crown, x * 1.7, 3.55, z * 1.7));
+          const lk = new THREE.Mesh(own(new THREE.CircleGeometry(0.45, 20)), own(new THREE.MeshStandardMaterial({ color: C(LAKES[k]), roughness: 0.15, metalness: 0.1 })));
+          const la = a + Math.PI / 4; lk.rotation.x = -Math.PI / 2; lk.position.set(Math.sin(la) * 1.55, 2.13, Math.cos(la) * 1.55); g.add(lk);
+          // the plaque on the railing in this direction (or, if that side is the open way in, on the floor's edge)
+          const pl = plaque(dev, en, dir, 1.7), open = Math.cos(a) > 0.9; pl.position.set(x * (open ? 6.9 : 7.02), open ? 1.25 : 1.4, z * (open ? 6.9 : 7.02)); pl.rotation.set(open ? -0.6 : 0, a + Math.PI, 0, 'YXZ'); g.add(pl); });
+        // four lamps on the railing's corners
+        const lamps = [];
+        for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4 + Math.PI / 8, x = Math.sin(a) * 7.75, z = Math.cos(a) * 7.75; const f = halo('#ffc56a', 1.2, 0.85); f.position.set(x, 2.75, z); g.add(f); lamps.push(f); }
+        anims.push((t) => { shine.material.opacity = 0.3 + Math.sin(t * 0.8) * 0.06; lamps.forEach((f, k) => { f.material.opacity = 0.72 + Math.sin(t * 10 + k * 2.1) * 0.14; }); });
+        B.flush(g);
+        return { look: 15, dist: 30, height: -8, toward: [0, 0], r: 9 };
       }
+      // The seven islands and seven oceans (SB 5.20): a round stone basin with the world laid out in it, Jambudvipa
+      // at the centre with Meru on it, then ring after ring outward, each ocean in its own liquid (salt water,
+      // sugarcane juice, wine, ghee, milk, curd, sweet water) and each island green, wider as they go out, then the
+      // golden land and the Lokaloka mountain at the rim
       if (/dvipa/i.test(s.title)) {
-        const edges = [2]; for (let k = 0; k < 13; k++) edges.push(edges[k] + (k % 2 ? 0.75 : 0.5));
-        const rim = mesh(new THREE.CylinderGeometry(edges[13] + 0.6, edges[13] + 0.8, 0.6, 72), stone); rim.position.y = 0.3; g.add(rim);
-        for (let k = 13; k >= 0; k--) { const disc = new THREE.Mesh(own(new THREE.CylinderGeometry(edges[k], edges[k], 0.2, 72)), k % 2 ? water : stone); disc.position.y = 0.62 + (13 - k) * 0.035; disc.receiveShadow = true; g.add(disc); }
-        for (let k = 0; k < 4; k++) { const t = mesh(new THREE.CylinderGeometry(0.55 + (k + 1) * 0.16, 0.55 + k * 0.16, 0.7, 24), gold); t.position.y = 1.5 + k * 0.7; g.add(t); }
-        kalasha(g, 4.5, 0.7);
-        return { look: 1.5, dist: 20, height: 10, r: 10.6 };
+        const B = binner(), drop = dropUnder(g, 10.2), Y0 = 1.05;
+        const OCEANS = ['#2f7f8f', '#b8c96a', '#a8472a', '#e0b448', '#f2efe4', '#e9dcb9', '#4fa3d8'];
+        const ISLES = ['#5f9a45', '#6b9c48', '#7d9a4e', '#a3a55a', '#6f8e5a', '#4f7f3f', '#7fa36a'];
+        // the basin: a drum of stone with a moulded lip
+        B.add(stone, P(new THREE.CylinderGeometry(10.2, 10.4, Y0 + drop, 64), 0, (Y0 - drop) / 2, 0)); solidRound(g, 10.2, Y0 + 0.6);
+        // the rings, as one mesh of islands (vertex coloured) and one of oceans (moving)
+        const isl = [], oce = [], ring = (r0, r1, col, y, list) => { const q = new THREE.RingGeometry(r0, r1, 96, 1); q.rotateX(-Math.PI / 2); q.translate(0, y, 0);
+          const cc = new Float32Array(q.attributes.position.count * 3), c = C(col); for (let i = 0; i < cc.length; i += 3) { const v = 0.9 + Math.random() * 0.2; cc[i] = c.r * v; cc[i + 1] = c.g * v; cc[i + 2] = c.b * v; }
+          q.setAttribute('color', new THREE.BufferAttribute(cc, 3)); list.push(q); };
+        let r = 1.25; const jam = new THREE.CircleGeometry(r, 48); jam.rotateX(-Math.PI / 2); jam.translate(0, Y0 + 0.07, 0); jam.setAttribute('color', new THREE.BufferAttribute(new Float32Array(jam.attributes.position.count * 3).map((_, i) => [C(ISLES[0]).r, C(ISLES[0]).g, C(ISLES[0]).b][i % 3]), 3)); isl.push(jam);
+        const trees = [];
+        for (let k = 0; k < 13; k++) { const w = 0.4 * Math.pow(1.07, k), ocean = k % 2 === 0, j = k >> 1;
+          if (ocean) ring(r, r + w, OCEANS[j], Y0 + 0.03, oce); else { ring(r, r + w, ISLES[j + 1], Y0 + 0.07, isl); for (let n = 0; n < 4 + j * 3; n++) { const a = Math.random() * 6.283, rr = r + w * (0.25 + Math.random() * 0.5); trees.push([Math.sin(a) * rr, Math.cos(a) * rr]); } }
+          r += w; }
+        ring(r, r + 0.4, '#d7b257', Y0 + 0.09, isl); r += 0.4; // (the golden land)
+        const islands = new THREE.Mesh(own(mergeGeometries(isl.map((q) => q.index ? q.toNonIndexed() : q))), own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }))); islands.receiveShadow = true; g.add(islands);
+        const oceans = new THREE.Mesh(own(mergeGeometries(oce.map((q) => q.index ? q.toNonIndexed() : q))), own(new THREE.ShaderMaterial({ uniforms: { uTime: time },
+          vertexShader: 'attribute vec3 color; varying vec3 vC; varying vec3 vP; void main(){ vC = color; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+          fragmentShader: `uniform float uTime; varying vec3 vC; varying vec3 vP;
+            void main(){ float r = length(vP.xz), a = atan(vP.z, vP.x); float w = sin(r * 22. - uTime * 1.6 + sin(a * 5.) * .6) * .5 + .5; float g = pow(sin(a * 7. + r * 13. + uTime * .9) * sin(r * 31. - a * 3. - uTime * .7) * .5 + .5, 16.);
+              gl_FragColor = vec4(vC * (.9 + .1 * w) + g * .07, 1.);${SHADER_OUT}}` })));
+        g.add(oceans);
+        // tiny trees on the islands (one draw)
+        const tg = new THREE.ConeGeometry(0.09, 0.28, 6); tg.translate(0, 0.14, 0);
+        const tm = new THREE.InstancedMesh(own(tg), own(new THREE.MeshStandardMaterial({ color: C('#2f6a2c'), roughness: 0.9 })), trees.length), dm = new THREE.Object3D();
+        trees.forEach(([x, z], i) => { dm.position.set(x, Y0 + 0.07, z); dm.scale.setScalar(0.8 + Math.random() * 0.5); dm.updateMatrix(); tm.setMatrixAt(i, dm.matrix); }); g.add(tm);
+        // Lokaloka: the mountain wall at the rim, light inside it and dark beyond (SB 5.20.34–37)
+        B.add(gold, P(new THREE.CylinderGeometry(r + 0.35, r + 0.45, 0.5, 96, 1, true), 0, Y0 + 0.25, 0));
+        const peaks = new THREE.CylinderGeometry(r + 0.4, r + 0.4, 0.6, 96, 1, true); const pp = peaks.attributes.position;
+        for (let i = 0; i < pp.count; i++) if (pp.getY(i) > 0) { const a = Math.atan2(pp.getX(i), pp.getZ(i)); pp.setY(i, 0.3 + 0.25 * Math.abs(Math.sin(a * 24))); } peaks.computeVertexNormals();
+        B.add(stone, P(peaks, 0, Y0 + 0.55, 0)); B.add(stone, P(new THREE.TorusGeometry(10.15, 0.14, 6, 96).rotateX(Math.PI / 2), 0, Y0 + 0.06, 0));
+        // Meru on Jambudvipa, and a lamp burning above it
+        B.add(gold, P(new THREE.CylinderGeometry(0.42, 0.16, 1.2, 20), 0, Y0 + 0.66, 0)); kalasha(g, Y0 + 1.4, 0.18);
+        const sun = halo('#ffe8a8', 2.2, 0.5); sun.position.y = Y0 + 2.6; g.add(sun);
+        // the names, on a plaque at the way in
+        const pl = plaque('सप्त द्वीप', 'The seven dvipas', 'Jambu to Pushkara', 2.6); pl.position.set(0, Y0 + 0.75, 10.42); g.add(pl);
+        anims.push((t) => { sun.position.x = Math.sin(t * 0.25) * 3; sun.position.z = Math.cos(t * 0.25) * 3; });
+        B.flush(g);
+        return { look: 1.5, dist: 22, height: 11, r: 11.4 };
+      }
+      // Brahmapuri on Meru's summit, the square city of gold, and round it the eight cities of the guardians, each in
+      // its own direction (SB 5.16.28–29); the Ganga coming down from the sky onto it and dividing into four (SB
+      // 5.17.4–5). A model on a stepped stone platform
+      if (/brahmapuri/i.test(s.title)) {
+        const B = binner(), drop = dropUnder(g, 8.2);
+        const ird = own(new THREE.MeshStandardMaterial({ color: C('#d9a23e'), metalness: 0.9, roughness: 0.3, emissive: C('#4a2e06'), emissiveIntensity: 0.3 })), pole = own(new THREE.MeshStandardMaterial({ color: C('#5a3f2a'), roughness: 0.8 }));
+        [[16.4, 0.5 + drop, (0.5 - drop) / 2], [14.6, 0.5, 0.75], [12.8, 0.4, 1.2]].forEach(([w, h, y]) => B.add(stone, P(new THREE.BoxGeometry(w, h, w), 0, y, 0)));
+        solidG(g, 0, 0, 0, 8.2, 8.2, 0.5); solidG(g, 0, 0, 0, 7.3, 7.3, 1); solidG(g, 0, 0, 0, 6.4, 6.4, 1.4);
+        const T = 1.4;
+        // the city: a wall with a gate in each side, a tower at each corner, and inside it the palace in tiers
+        const S = 2.4;
+        for (const [ry] of [[0], [Math.PI / 2], [Math.PI], [-Math.PI / 2]]) {
+          for (const sx of [-1, 1]) B.add(ird, P(new THREE.BoxGeometry(S * 0.8, 0.55, 0.16), sx * S * 0.6, T + 0.28, S, ry));
+          B.add(ird, P(new THREE.BoxGeometry(0.55, 0.85, 0.3), 0, T + 0.43, S, ry)); B.add(gold, P(new THREE.ConeGeometry(0.3, 0.5, 4).rotateY(Math.PI / 4), 0, T + 1.1, S, ry)); }
+        for (const [x, z] of [[-S, -S], [S, -S], [-S, S], [S, S]]) { B.add(ird, P(new THREE.CylinderGeometry(0.22, 0.26, 0.9, 8), x, T + 0.45, z)); B.add(gold, P(new THREE.ConeGeometry(0.28, 0.45, 8), x, T + 1.12, z)); }
+        [[3.4, 0.5], [2.5, 0.55], [1.7, 0.6], [1, 0.6]].reduce((y, [w, h]) => { B.add(ird, P(new THREE.BoxGeometry(w, h, w), 0, y + h / 2, 0)); return y + h; }, T);
+        B.add(gold, P(new THREE.SphereGeometry(0.42, 16, 10), 0, T + 2.5, 0)); kalasha(g, T + 3.05, 0.3);
+        // the eight guardians' cities, each a quarter the size, with its guardian's colour on a pennant
+        const COL = ['#e8b23a', '#e0482a', '#3b3f8f', '#3f5a3a', '#2f8fd1', '#9fb7c4', '#3e9b5c', '#f2eee4'];
+        const NAMES = [['अमरावती', 'Amaravati'], ['तेजोवती', 'Tejovati'], ['संयमनी', 'Samyamani'], ['कृष्णाङ्गना', 'Krishnangana'], ['श्रद्धावती', 'Shraddhavati'], ['गन्धवती', 'Gandhavati'], ['महोदया', 'Mahodaya'], ['यशोवती', 'Yashovati']];
+        const flags = [];
+        for (let k = 0; k < 8; k++) { const a = compass(g, Math.PI / 2 - (k * Math.PI) / 4), x = Math.sin(a) * 4.9, z = Math.cos(a) * 4.9;
+          B.add(ird, P(new THREE.BoxGeometry(1.2, 0.3, 1.2), x, T + 0.15, z, a)); B.add(ird, P(new THREE.BoxGeometry(0.7, 0.45, 0.7), x, T + 0.52, z, a)); B.add(gold, P(new THREE.ConeGeometry(0.32, 0.5, 4).rotateY(Math.PI / 4), x, T + 0.99, z, a));
+          B.add(pole, P(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 5), x + Math.cos(a) * 0.55, T + 0.85, z - Math.sin(a) * 0.55));
+          const fl = new THREE.Mesh(own(new THREE.PlaneGeometry(0.42, 0.24)), own(new THREE.MeshStandardMaterial({ color: C(COL[k]), side: THREE.DoubleSide, roughness: 0.8 })));
+          fl.position.set(x + Math.cos(a) * 0.55 + 0.21, T + 1.27, z - Math.sin(a) * 0.55); g.add(fl); flags.push(fl);
+          const pd = 6.4 / Math.max(Math.abs(Math.sin(a)), Math.abs(Math.cos(a))) + 0.45, pl = plaque(NAMES[k][0], NAMES[k][1], '', 1.3); pl.position.set(Math.sin(a) * pd, 1.22, Math.cos(a) * pd); pl.rotation.set(-0.7, a, 0, 'YXZ'); g.add(pl); }
+        // the Ganga, a thread of light falling onto the city, and her four streams running out between the cities
+        const fall = waterSheetMaterial(own), thread = new THREE.Mesh(own(new THREE.CylinderGeometry(0.1, 0.32, 26, 12, 1, true)), fall.mat); thread.position.y = T + 2.5 + 13; g.add(thread);
+        const sky = halo('#cfe9ff', 6, 0.45); sky.position.y = T + 27; g.add(sky);
+        for (let k = 0; k < 4; k++) { const a = compass(g, Math.PI / 4 + (k * Math.PI) / 2), pts = [];
+          for (let d = S + 0.2; d <= 7.2; d += 0.5) pts.push([Math.sin(a) * d, (d < 6.4 ? T : d < 7.3 ? 1 : 0.5) + 0.04, Math.cos(a) * d, true]);
+          ribbon(g, pts, 0.75, () => 0); }
+        anims.push((t) => { fall.U.uTime.value = t; flags.forEach((f, k) => { f.rotation.y = Math.sin(t * 2 + k) * 0.35; }); sky.material.opacity = 0.4 + Math.sin(t * 0.9) * 0.06; });
+        B.flush(g);
+        return { look: 3, dist: 24, height: 9, r: 9.4 };
       }
       return temple(g, stone);
     };

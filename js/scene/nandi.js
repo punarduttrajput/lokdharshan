@@ -4,6 +4,7 @@
 // saddle cloth bordered in gold. Each ornament is fixed to the bone it rests on, so it moves as he breathes and
 // lowers his head; he stays where he stands.
 import * as THREE from 'three';
+import { dressCoat } from './coats.js';
 
 const COAT = { Main: '#efe9dc', Main_Light: '#e2d6bf', Muzzle: '#c8a49a', Hooves: '#4a3b30', Horns: '#d9a93e' };
 
@@ -42,6 +43,8 @@ export function addNandi(holder, { own, anims, height = 2.7, alive = () => true 
       o.material = mats.map((mt) => { const n = mt.clone(); own(n); if (COAT[mt.name]) n.color.set(COAT[mt.name]); if (mt.name === 'Horns') { n.metalness = 0.6; n.roughness = 0.35; } else if (mt.name.startsWith('Main')) n.roughness = 0.75; return n; });
       if (o.material.length === 1) o.material = o.material[0];
     });
+    dressCoat(m, 'nandi'); // (the grain of his coat: coats.js)
+    m.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(own); });
     // a still, breathing pose: the head lowered a little toward the Lord
     let mixer = null;
     if (gltf.animations.length) {

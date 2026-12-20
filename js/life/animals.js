@@ -4,6 +4,7 @@
 // a creature that did no harm is papa, and its naraka is Pranarodha (SB 5.26.24); a naga left to go its way is not.
 // Models: Quaternius (CC0) and, for the elephant and tiger, Poly by Google (CC-BY 3.0), via Poly Pizza; credited on About.
 import * as THREE from 'three';
+import { dressCoat } from '../scene/coats.js';
 
 export const KINDS = {
   cow: { name: 'Cow', sa: 'गौ', file: 'cow', h: 2.2, idle: ['Idle'], walk: 'WalkSlow', run: 'Run', speed: 0.9, tend: true },
@@ -35,6 +36,7 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
   function model(kind) {
     return (cache[kind] ??= Promise.all([loader, SU]).then(async ([L]) => {
       const g = await L.loadAsync(`models/animals/${KINDS[kind].file}.glb`);
+      dressCoat(g.scene, kind); // (fur, markings, scales: js/scene/coats.js)
       g.scene.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(g.scene, true);
       return { g, box };
@@ -68,7 +70,7 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
 
   // ---- where they live: near places that suit them, beside the path, clear of every place's ground ----
   const byId = Object.fromEntries(stations.map((s) => [s.s.id, s]));
-  const clear = (x, z, pad = 4) => walkable(x, z) && stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.r || 3) + pad);
+  const clear = (x, z, pad = 4) => walkable(x, z) && stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.yard || s.r || 3) + pad); // (a village's whole yard, its houses in it)
   function near(cx, cz, rMin, rMax, tries = 30) {
     for (let k = 0; k < tries; k++) { const ang = Math.random() * 6.283, r = rMin + Math.random() * (rMax - rMin), x = cx + Math.sin(ang) * r, z = cz + Math.cos(ang) * r; if (clear(x, z)) return [x, z]; }
     return null;
@@ -76,7 +78,7 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
   const along = (frac) => trail[Math.min(trail.length - 1, Math.floor(frac * trail.length))];
   const herd = (kinds, at, rMin, rMax) => { if (!at) return; for (const k of kinds) { const p = near(at[0], at[1], rMin, rMax); if (p) add(k, p[0], p[1]); } };
   const dw = byId.dwellers, vi = byId.vishnu, sh = byId.shiva, ar = byId.arrive;
-  herd(['cow', 'cow', 'cow', 'bull'], dw && [dw.x, dw.z], (dw?.r || 8) + 6, (dw?.r || 8) + 20);
+  herd(['cow', 'cow', 'cow', 'bull'], dw && [dw.x, dw.z], (dw?.yard || dw?.r || 8) + 5, (dw?.yard || dw?.r || 8) + 16);
   herd(['horse', 'horse'], ar && [ar.x, ar.z], (ar?.r || 6) + 10, (ar?.r || 6) + 24);
   // (Nandi himself stands before Shiva's shrine at Kailasa, as part of the world: js/scene/nandi.js)
   herd(['deer', 'deer', 'stag'], along(0.3), 14, 30);

@@ -449,7 +449,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const y = createYatri(own), lamp = glow('#ffcf7a', 0.9); y.flame.add(lamp);
     // where each station can be stood beside: its solid core (walked around) and the ring at which it opens
     const R0 = { gate: 0, river: 0, devata: 5.4, record: 3, ancestors: 2.5, narakas: 0, light: 0, beings: 3.4, landmark: 7, story: 2.4 };
-    const spots = stations.map((st) => { const r = st.view.r ?? (st.s.ring ? 11.6 : R0[st.s.kind] ?? 3); return { x: st.g.position.x, z: st.g.position.z, r, open: st.s.kind === 'narakas' && pits.length ? Math.max(...pits.map((p) => Math.hypot(p.x, p.z))) + 6 : r + 9.5 }; }); // the narakas stay open all round their ring of pits
+    const spots = stations.map((st) => { const r = st.view.r ?? (st.s.ring ? 11.6 : R0[st.s.kind] ?? 3); return { x: st.g.position.x, z: st.g.position.z, r, yard: st.view.yard, open: st.s.kind === 'narakas' && pits.length ? Math.max(...pits.map((p) => Math.hypot(p.x, p.z))) + 6 : r + 9.5 }; }); // the narakas stay open all round their ring of pits
     // the path sampled finely, and where along it each station lies: a walk to a station follows the path
     const trail = curve.getSpacedPoints(Math.max(480, Math.round(curve.getLength() / 1.5))).map((p) => [p.x, p.z]); // a point every metre and a half
     const nearestOnTrail = (x, z) => { let b = 0, m = 1e9; trail.forEach(([px, pz], k) => { const q = (x - px) ** 2 + (z - pz) ** 2; if (q < m) { m = q; b = k; } }); return b; };
@@ -553,13 +553,15 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // from the path, facing the way the yatri comes (waterfall.js)
   if (Y && real && isBhur) ear.forEach((e, i) => {
     if (!e.fall) return; const sp = Y.spots[i], [tx, tz] = Y.trail[sp.at], dx = e.x - tx, dz = e.z - tz, d = Math.hypot(dx, dz) || 1;
-    const fx = e.x + (dx / d) * 13, fz = e.z + (dz / d) * 13, fall = createWaterfall({ scene, own, glowTex, quality: gfxLite() ? 'low' : 'high',
-      at: new THREE.Vector3(fx, heightAt(fx, fz), fz), facing: Math.atan2(tx - fx, tz - fz), height: 16, width: 7 });
+    // (where the station says, if it does: the Ganga's ghat in Bhurloka sets them at the head of its pool)
+    const vf = stations[i]?.view?.fall, fx = vf ? vf.x : e.x + (dx / d) * 13, fz = vf ? vf.z : e.z + (dz / d) * 13;
+    const fall = createWaterfall({ scene, own, glowTex, quality: gfxLite() ? 'low' : 'high',
+      at: new THREE.Vector3(fx, vf?.y ?? heightAt(fx, fz), fz), facing: vf ? vf.facing : Math.atan2(tx - fx, tz - fz), height: 16, width: 7 });
     tickers.add((dt, t) => fall.update(t));
   });
   if (Y && life) lifeSys = life({ scene, own, time, renderer, camera, controls, glowTex, Y, real, container, ripus, weather, sfx: (n, v, o) => sound?.play(n, v, o),
     ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
-    stations: stations.map((st, i) => ({ i, s: st.s, x: st.g.position.x, z: st.g.position.z, r: Y.spots[i].r, at: Y.spots[i].at })), trail: Y.trail });
+    stations: stations.map((st, i) => ({ i, s: st.s, x: st.g.position.x, z: st.g.position.z, r: Y.spots[i].r, yard: Y.spots[i].yard, at: Y.spots[i].at })), trail: Y.trail });
   let earT = -1;
   function ambience(t) {
     if (!sound || t - earT < 0.25) return; earT = t;
