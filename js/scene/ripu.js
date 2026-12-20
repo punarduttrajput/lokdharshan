@@ -343,7 +343,8 @@ export function createRipus({ scene, own, time, renderer, camera, glowTex, ids, 
       }
       // fog thickens around delusion and clears when the lamp is raised
       if (fog && fog0) {
-        const want = active?.id === 'moha' ? (active.extra.shown ? 0.012 : 0.05) : fog0.d;
+        // (outside Moha's own fog: the air as the weather has it, rain and snow thickening it: weather.js)
+        const want = active?.id === 'moha' ? (active.extra.shown ? 0.012 : 0.05) : (scene.userData.fogDensity ?? fog0.d);
         fog.density += (want - fog.density) * Math.min(1, dt * 1.5);
         fog.color.lerp(active?.id === 'moha' ? MOHA_FOG : scene.userData.fogBase, Math.min(1, dt * 1.5));
       }
