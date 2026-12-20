@@ -251,6 +251,15 @@ function live(q) {
   // the rank's prana, given once to each life (and again if the rank rises while it is lived)
   if ((L.perkPrana || 0) !== P.prana) { L.pranaMax += P.prana - (L.perkPrana || 0); L.prana = Math.min(L.pranaMax, L.prana + Math.max(0, P.prana - (L.perkPrana || 0))); L.perkPrana = P.prana; }
   function gain(n, at) { const r = merit.add(n, L); if (at && n > 0) fx.merit(n, at.x, at.y); if (r) fx.rank(r); fx.drawPanel(); }
+  // ---- a quiet HUD: after four seconds with nothing changed it fades to the realm's name and the prana; any change,
+  // a fight, a key or a tap brings it back (an adventure is played looking at the world, not at the numbers) ----
+  let quietKey = '', quietAt = 0;
+  const wake = () => { quietAt = performance.now() + 4000; document.querySelector('.life-ui')?.classList.remove('quiet'); };
+  function quiet() {
+    const k = `${L.punya}|${L.papa}|${Math.floor(L.age)}|${Math.round(L.prana / 8)}|${(L.hunger || 0) > 70}|${sys?.monsters.active().length || 0}|${!!sys?.siddhis.state.sitting}|${(L.tejas || 0) < 30}`;
+    if (k !== quietKey) { quietKey = k; wake(); }
+    document.querySelector('.life-ui')?.classList.toggle('quiet', performance.now() > quietAt && ev.hidden && !card.classList.contains('show') && !paused);
+  }
   function goal(id, n = 1) {
     const { kept, all } = merit.advance(id, n);
     kept.forEach((g, i) => { gain(merit.GOAL_MERIT); fx.goal(merit.goalText(g), all && i === kept.length - 1); });
@@ -662,6 +671,11 @@ function live(q) {
     } });
     w = mountLokaWorld(stage, W, {
       startAt: 0, weather: home, reduceFlash: () => !feel().flash, // (the seasons of Bhurloka: weather.js)
+      // the palm-leaf manuscripts in the ruins: one to find in each, once a life (merit and the day's goal; never karma)
+      relics: home ? { found: (i) => !!L.seen['relic:' + i], onFind: (i) => {
+        L.seen['relic:' + i] = 1; merit.count('relics'); gain(30); goal('relics'); soul.save();
+        toast('A palm-leaf manuscript', 'Old verses, kept in the ruin for one who would climb to them · +30 merit');
+      } } : null,
       nextPlace: () => { if (home && (L.hunger || 0) > 70) return W.stations.findIndex((s) => s.id === 'dwellers'); // hungry: home to eat
         const m = MISSIONS.find((x) => !x.done(L) && x.station && (x.realm || 'bhur') === realm && shownMission(x, L)) || (!home && { station: 'arrive' }); return m ? W.stations.findIndex((s) => s.id === m.station) : -1; },
       onStation, onReady: () => lifeVeil.ready(),
@@ -671,7 +685,7 @@ function live(q) {
       onYield: (r) => { if (yields++ >= 2) return; soul.record('give_way', { ripu: r, name: ripuById(r).name }); hud(); },
       life: (api) => { open.Y = api.Y; open.ground = api.ground; open.walkable = api.walkable; sys = lifeSystem(L, { fast, realm,
         // life comes to you as well: a situation every minute or so, when nothing is attacking and no enemy is near
-        onHUD: ({ near }) => { hud(); foe(); if (sys?.siddhis.state.sitting && (sitAcc += 0.2) >= 1) { sitAcc -= 1; goal('tapas'); } if (home && open?.Y) L.pos = { x: open.Y.pos.x, z: open.Y.pos.z }; saveSoon(); sites(); festivals(); riseShown(); visions(); },
+        onHUD: ({ near }) => { hud(); foe(); quiet(); if (sys?.siddhis.state.sitting && (sitAcc += 0.2) >= 1) { sitAcc -= 1; goal('tapas'); } if (home && open?.Y) L.pos = { x: open.Y.pos.x, z: open.Y.pos.z }; saveSoon(); sites(); festivals(); riseShown(); visions(); },
         // (a monster slain in self-defence says so with the numbers that rise; one slain protecting others is told)
         onSlay: (m) => { const whom = PROTECT[m.tag]; soul.record('slay', { what: m.K.name.toLowerCase(), protecting: !!whom, whom }); if (whom) toast(`The ${m.K.name.toLowerCase()} dissolves into light`, `+8 punya: you protect ${whom}`);
           // merit for the slaying, more for a long combo, rising from where it fell
@@ -835,8 +849,10 @@ function live(q) {
   };
   const onAway = () => { if (document.visibilityState === 'hidden' || !document.hasFocus()) pause(true); };
   addEventListener('keydown', onPauseKey); addEventListener('blur', onAway); document.addEventListener('visibilitychange', onAway);
+  addEventListener('keydown', wake); addEventListener('pointerdown', wake);
   open.off = () => { document.removeEventListener('click', onClick); removeEventListener('pagehide', onHide); removeEventListener('keydown', onKeys);
-    removeEventListener('keydown', onPauseKey); removeEventListener('blur', onAway); document.removeEventListener('visibilitychange', onAway); cardWatch.disconnect(); clearTimeout(darshanT); offRecord(); fx.dispose(); soul.save(); };
+    removeEventListener('keydown', onPauseKey); removeEventListener('blur', onAway); document.removeEventListener('visibilitychange', onAway);
+    removeEventListener('keydown', wake); removeEventListener('pointerdown', wake); cardWatch.disconnect(); clearTimeout(darshanT); offRecord(); fx.dispose(); soul.save(); };
 
   // the monster on the hunt nearest the yatri: its name and the blows it can still take
   let foeWas = '';

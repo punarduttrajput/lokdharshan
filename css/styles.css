@@ -1580,3 +1580,13 @@ body.birth-on .yatri-guide, body.birth-on .world-strip { opacity: 0 !important; 
 /* the film grade without the composer (a phone, or Low): a CSS filter on the canvas and a vignette over it (post.js) */
 .world-stage.graded > canvas { filter: contrast(1.06) saturate(0.93); }
 .world-stage.graded::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.32) 100%); z-index: 1; }
+
+/* jump, or climb a ledge (lokaWorld.js jump): beside run on a touch screen */
+.yatri-jump { left: 112px; bottom: 230px; }
+@media (max-width: 720px) { .yatri-jump { left: 106px; bottom: 216px; } }
+@media (orientation: landscape) and (max-height: 520px) { .yatri-jump { left: 124px; bottom: 68px; } }
+body.life-dying .yatri-jump, body.birth-on .yatri-jump { display: none; }
+
+/* the quiet HUD (live.js quiet): after a while unchanged, only the realm's name and the prana stay */
+.life-ui .world-head .life-hud > *, .life-ui .world-back, .life-ui .fx-panel { transition: opacity .8s; }
+.life-ui.quiet .world-head .life-hud > :not(.lh-prana), .life-ui.quiet .world-back, .life-ui.quiet .fx-panel { opacity: 0; pointer-events: none; }

@@ -345,6 +345,20 @@ export function createReal(ctx) {
   const WIND = { Bark_NormalTree: [0.045, 2.4], Leaves_NormalTree: [0.045, 2.4], Leaves_Pine: [0.03, 2.4], Bark_TwistedTree: [0.02, 4], Leaves_TwistedTree: [0.02, 4], Leaves: [0.1, 0.2], Flowers: [0.1, 0.2], Grass: [0.14, 0.1] };
   const NEAR = low ? 110 : 170;
   let gone = false, lod = null; own({ dispose: () => { gone = true; } });
+  // the ruins' platforms (standHeight) and the ruins themselves, with their relics (ruinSite below)
+  const platforms = [], ruins = [];
+  const ledgeAt = (x, z) => { let h = -Infinity; for (const p of platforms) { const dx = x - p.x, dz = z - p.z, u = dx * p.c - dz * p.s, v = dx * p.s + dz * p.c; if (Math.abs(u) < p.hw && Math.abs(v) < p.hd) h = Math.max(h, p.top); } return h; };
+  // a ruin at (x, z), turned ry: the Sculta model, the platforms it gives (in its own frame: x, z, half-width,
+  // half-depth, top) and where its relic lies (its own frame, and the height above its ground)
+  function ruinSite(kind, x, z, ry, parts, tops, relic) {
+    // seated on the lowest ground under it, so no side stands off a slope in the air
+    let low = field(x, z); for (let a = 0; a < 8; a++) for (const d of [3.5, 7]) low = Math.min(low, field(x + Math.sin(a * 0.785) * d, z + Math.cos(a * 0.785) * d));
+    const g = new THREE.Group(), y = low - 0.15; g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+    parts.forEach(([name, part, px, pz, pry, s]) => arch(g, name, null, { part, places: [{ x: px, z: pz, ry: pry, sx: s, sy: s, sz: s }], tint: C('#d7dcc4') }));
+    const c = Math.cos(ry), s = Math.sin(ry), to = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    tops.forEach(([lx, lz, hw, hd, top]) => { const [wx, wz] = to(lx, lz); platforms.push({ x: wx, z: wz, c, s, hw, hd, top: y + top }); });
+    const [rx, rz] = to(relic[0], relic[1]); ruins.push({ kind, x, z, relic: { x: rx, z: rz, y: y + relic[2] } });
+  }
   // a Sculta model (arch.js) in a group, in place of the simple shapes drawn into `simple`; the world counts it as
   // still arriving until it stands, and draws its shadows again then
   const arch = (g, name, simple, opts = {}) => { loading++; return archIn(g, name, simple, { own, gone: () => gone, ...opts, done: () => { loading--; if (!gone) staticShadows(); } }); };
@@ -376,7 +390,7 @@ export function createReal(ctx) {
         if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.side = THREE.DoubleSide; }
         m.roughness = 0.88; m.metalness = 0;
         const w = WIND[m.name], gr = !!grey?.test(m.name);
-        if (w || gr) m.onBeforeCompile = (sh) => {
+        if (w || gr || /^(Bark_|Leaves_)/.test(m.name)) m.onBeforeCompile = (sh) => {
           if (w) {
             sh.uniforms.uTime = time;
             sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -391,6 +405,10 @@ export function createReal(ctx) {
           }
           // the texture's light and shade only; the instance colour, applied next, is the colour
           if (gr) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n          diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))) * 2.2;');
+          // a tree's bark and leaves thin away, dithered, as the camera comes within a few steps of them: the walk's
+          // close camera (over the shoulder) looks through a trunk or a canopy rather than into it
+          if (/^(Bark_|Leaves_)/.test(m.name)) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+          { float dc = length(vViewPosition); if (dc < 5.5) { float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); if (n > (dc - 2.2) / 3.3) discard; } }`);
         };
         // the same code with other numbers is another program
         if (w || gr) m.customProgramCacheKey = () => (w ? 'sway' + w.join() : '') + (gr ? 'grey' : '');
@@ -601,6 +619,21 @@ export function createReal(ctx) {
         boulders(low ? 160 : 340, rockOk);
       });
       grass(low ? 1000 : 2200, (x, z, h) => pathD(x, z) < 60 && pathD(x, z) > 2.4 && stationD(x, z) > 9 && riverD(x, z) > 8 && h > WL + 0.5 && steep(x, z) < 0.4);
+      // ruins in the forest, off the path but in sight of it (Sculta's models, tools/models): an old Nagara temple,
+      // its tower broken and its plinth a ledge to climb; and a stepped plinth among fallen pillars. Each keeps a
+      // palm-leaf manuscript for the one who climbs to it. Placed by the world's own random sequence: the same each visit
+      const sites = [];
+      for (let k = 0; k < 600 && sites.length < 2; k++) {
+        const x = (R() - 0.5) * 520, z = (R() - 0.5) * 520, h = field(x, z);
+        if (!land(x, z) || h < WL + 1.5 || steep(x, z) > 0.16 || pathD(x, z) < 18 || pathD(x, z) > 40 || stationD(x, z) < 36 || riverD(x, z) < 15) continue;
+        if (sites.some(([a, b]) => Math.hypot(a - x, b - z) < 90)) continue;
+        sites.push([x, z, R() * 6.283]);
+      }
+      if (sites[0]) ruinSite('temple', ...sites[0], [['temple_ruin', null, 0, 0, 0, 1]],
+        [[0, 1.5, 5.5, 7, 1.2], [0, 0, 3.3, 3.3, 5.8]], [-4.3, -4.4, 1.5]);
+      if (sites[1]) ruinSite('plinth', ...sites[1], [['ruins_kit', 'platform', 0, 0, 0, 1], ['ruins_kit', 'pillar_broken', -4.6, -3.8, 0.3, 1], ['ruins_kit', 'pillar_broken', 4.4, -4.2, 1.2, 1.1],
+        ['ruins_kit', 'pillar_broken', 4.8, 3.6, 2.1, 0.9], ['ruins_kit', 'lintel_fallen', -5.2, 2.4, 0.7, 1]],
+        [[0, 0, 3, 3, 1.6], [0, 3.4, 1.2, 0.4, 0.55], [0, 2.6, 1.2, 0.45, 1.1]], [0, -1, 1.9]);
       // Meru: golden, broader at the summit than at the foot (SB 5.16.7), Brahmapuri shining on top among the
       // eight cities of the dikpalas
       const prof = []; for (let k = 0; k <= 14; k++) prof.push(new THREE.Vector2(32 + (k / 14) * 52 + (k % 2) * 3.5, 4 + k * 21)); prof.push(new THREE.Vector2(0, 310));
@@ -989,7 +1022,14 @@ export function createReal(ctx) {
   return {
     kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; },
     // where the yatri's feet are: the ground, or a bridge deck over a river
-    standHeight: (x, z) => (stand ? stand(x, z) : field(x, z)),
+    // (or a ruin's platform the yatri stands over: its top, an oriented box; lokaWorld's walk asks a jump or a climb
+    // for one higher than a step)
+    standHeight: (x, z) => Math.max(stand ? stand(x, z) : field(x, z), ledgeAt(x, z)),
+    // the top of a ruin's ledge at a point (or nothing): only these are walls to be jumped or climbed; the bridges'
+    // decks and the ground's slopes are walked up however they rise
+    ledgeAt,
+    // the ruins of the forest (Bhurloka): where each is, and where its relic lies (live.js counts them)
+    ruins,
     // still arriving: the photographed sky, the models, or the one shadow render they wait for
     get settling() { return loading > 0 || shadowsPending; },
     build: (curve) => build(curve), station: (s, g, kit) => station(s, g, kit),

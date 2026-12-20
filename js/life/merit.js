@@ -79,6 +79,8 @@ const GOALS = [
   { id: 'punya', text: (n) => `Earn ${n} punya`, n: [20, 45, 80] },
   { id: 'tapas', text: (n) => `Sit in tapas for ${n} seconds`, n: [20, 45, 90] },
   { id: 'missions', text: (n) => n === 1 ? 'Complete a mission' : `Complete ${n} missions`, n: [1, 2, 3] },
+  // (the ruins of the forest keep two, one in each: realWorlds.js)
+  { id: 'relics', text: (n) => n === 1 ? 'Find a palm-leaf manuscript' : `Find ${n} palm-leaf manuscripts`, n: [1, 1, 2] },
 ];
 export const GOAL_MERIT = 40, ALL_MERIT = 60;
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;

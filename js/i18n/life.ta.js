@@ -1096,4 +1096,9 @@ export default {
   "Vasanta": "வசந்தம்",
   "Tap or press a key to go on": "தொடர தட்டவும் அல்லது ஒரு விசையை அழுத்தவும்",
   "The season turns": "பருவம் மாறுகிறது",
+  "A palm-leaf manuscript": "ஒரு ஓலைச்சுவடி",
+  "Find a palm-leaf manuscript": "ஒரு ஓலைச்சுவடியைக் கண்டுபிடியுங்கள்",
+  "Find {0} palm-leaf manuscripts": "{0} ஓலைச்சுவடிகளைக் கண்டுபிடியுங்கள்",
+  "Old verses, kept in the ruin for one who would climb to them · +30 merit": "பழைய பாடல்கள், ஏறிச் செல்பவருக்காக இடிபாட்டில் காக்கப்பட்டவை · +30 தகுதி",
+  "Jump or climb": "தாவு அல்லது ஏறு",
 };

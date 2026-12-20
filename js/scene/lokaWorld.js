@@ -41,8 +41,12 @@ const canvasTex = (size, draw) => { const c = document.createElement('canvas'); 
 // the walking camera: back and up from the yatri, the height it looks at, how far to the right of them it aims, and
 // how far it stands off in a fight (an adventurer's framing, close over the shoulder)
 export const CAM = { back: 9, up: 4.2, up0: 2.7, shoulder: 1.1, fight: 11.5 };
+// the feet: the highest rise walked up as a step; the highest ledge the hands reach to climb; a jump's push and the
+// pull of the earth (a jump rises about 1.45, onto a ruin's 1.2 plinth)
+const STEP = 0.8, REACH = 2.8, JUMP = 8, GRAVITY = 22;
 // weather: a life in Bhurloka has seasons (weather.js); reduceFlash() tells whether the player asked for less flashing
-export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, life, startAt = 0, nextPlace, weather: wantWeather = false, reduceFlash = () => false } = {}) {
+// relics: { found(i), onFind(i, ruin) } for the palm-leaf manuscripts the ruins keep (realWorlds.js ruins)
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, life, startAt = 0, nextPlace, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(gfxPR()); // Graphics: Low draws no extra pixels, a phone at most 1.5 a pixel (gfx.js)
@@ -480,6 +484,10 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const runBtn = document.createElement('button'); runBtn.type = 'button'; runBtn.className = 'yatri-run';
       runBtn.innerHTML = ICON.run; runBtn.setAttribute('aria-label', t('Run')); runBtn.title = t('Run'); runBtn.setAttribute('aria-pressed', 'false');
       runBtn.addEventListener('click', () => { Y.runOn = !Y.runOn; runBtn.classList.toggle('on', Y.runOn); runBtn.setAttribute('aria-pressed', String(Y.runOn)); });
+      // jump, or climb the ledge in front (the keyboard's Space)
+      const jumpBtn = document.createElement('button'); jumpBtn.type = 'button'; jumpBtn.className = 'yatri-run yatri-jump';
+      jumpBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l6 7h-4v8h-4v-8H6z" fill="currentColor"/></svg>'; jumpBtn.setAttribute('aria-label', t('Jump or climb')); jumpBtn.title = t('Jump or climb');
+      jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jump(); }); container.appendChild(jumpBtn);
       container.appendChild(runBtn);
     }
     controls.addEventListener('start', () => { Y.dragging = true; });
@@ -518,6 +526,22 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const weather = Y && real && wantWeather ? createWeather({ scene, renderer, camera, own, reduceFlash,
     quality: gfxLite() ? 'low' : matchMedia('(pointer: coarse)').matches ? 'medium' : 'high',
     flash: (k) => { flashEl?.animate([{ opacity: 0 }, { opacity: k }, { opacity: k * 0.3 }, { opacity: k * 0.6 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); setTimeout(() => sound?.play('drone', 0.5 * k, { rate: 0.5, dur: 3 }), 600 + Math.random() * 900); } }) : null;
+  // the palm-leaf manuscripts the ruins keep: a bundle between wooden boards, turning in a soft gold light that is seen
+  // from far off; reached (on foot, so the ruin must be climbed), it is the life's (relics.onFind)
+  if (Y && real?.ruins?.length && relics) {
+    const leafMat = own(new THREE.MeshStandardMaterial({ color: '#d9b878', roughness: 0.8 })), boardMat = own(new THREE.MeshStandardMaterial({ color: '#6a4426', roughness: 0.7 }));
+    const leafGeo = own(new THREE.BoxGeometry(0.9, 0.1, 0.24)), boardGeo = own(new THREE.BoxGeometry(0.98, 0.05, 0.3));
+    real.ruins.forEach((r, i) => {
+      if (relics.found(i)) return;
+      const g = new THREE.Group(); g.add(new THREE.Mesh(leafGeo, leafMat)); for (const y of [-0.075, 0.075]) { const b = new THREE.Mesh(boardGeo, boardMat); b.position.y = y; g.add(b); }
+      const shine = glow('#ffd77a', 3.2); g.add(shine); g.position.set(r.relic.x, r.relic.y + 0.5, r.relic.z); scene.add(g);
+      const tick = (dt, t) => {
+        g.rotation.y = t * 0.8; g.position.y = r.relic.y + 0.5 + Math.sin(t * 2 + i) * 0.1; shine.material.opacity = 0.55 + 0.25 * Math.sin(t * 3);
+        if (Math.hypot(Y.pos.x - r.relic.x, Y.pos.z - r.relic.z) < 1.7 && Math.abs(Y.foot - r.relic.y) < 1) { tickers.delete(tick); scene.remove(g); sound?.play('found', 0.5, { dur: 5 }); relics.onFind(i, r); }
+      };
+      tickers.add(tick);
+    });
+  }
   // the Ganga's descent (the story station whose sound is a waterfall): her falling water seen, beyond the station
   // from the path, facing the way the yatri comes (waterfall.js)
   if (Y && real && isBhur) ear.forEach((e, i) => {
@@ -555,8 +579,21 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     sound.level('wind', MIX.wind + (isBhur ? clamp((p.y - 4) / 30) * 0.45 + coast * 0.1 : 0) + (wx.wind || 0) * wk);
   }
   const WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', shift: 'run' };
+  // ---- a jump, or a climb onto a ledge in front (Space; the touch button beside run) ----
+  function jump() {
+    if (!Y || Y.dead || Y.frozen || Y.air || Y.mantle || Y.sit || ripus?.active) return;
+    // a ledge just ahead, higher than a step but within reach of the hands: climb onto it
+    for (const d of [1.2, 1.8, 2.4]) {
+      const ax = Y.pos.x + Math.sin(Y.heading) * d, az = Y.pos.z + Math.cos(Y.heading) * d, top = real.standHeight(ax, az), rise = top - Y.foot;
+      if (rise > STEP && rise <= REACH && real.standHeight(ax + Math.sin(Y.heading) * 0.8, az + Math.cos(Y.heading) * 0.8) >= top - 0.2) {
+        Y.mantle = { t: 0, x0: Y.pos.x, z0: Y.pos.z, x1: ax + Math.sin(Y.heading) * 0.4, z1: az + Math.cos(Y.heading) * 0.4, y0: Y.foot, y1: top }; Y.auto = null; sound?.play('found', 0.18, { rate: 2, dur: 1 }); return;
+      }
+    }
+    Y.air = true; Y.fall = JUMP; Y.auto = null;
+  }
   const onWalkKey = (e) => {
     if (!Y || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
+    if (e.key === ' ' || e.code === 'Space') { if (e.type === 'keydown' && !e.repeat && !ripus?.active) { e.preventDefault(); jump(); } return; }
     const k = WALK[e.key.toLowerCase()]; if (!k) return;
     if (e.type === 'keydown') { Y.keys.add(k); if (k !== 'run') Y.auto = Y.held = null; if (e.key.startsWith('Arrow')) e.preventDefault(); } else Y.keys.delete(k);
   };
@@ -621,19 +658,37 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         const d2 = Math.hypot(nxt.x - s.x, nxt.z - s.z); if (d2 < s.r) { nxt.x = s.x + ((nxt.x - s.x) / (d2 || 1)) * s.r; nxt.z = s.z + ((nxt.z - s.z) / (d2 || 1)) * s.r; }
       }
       const h = real.standHeight(nxt.x, nxt.z);
+      // (a ledge higher than a step, a ruin's plinth or wall, is not walked up: it is jumped or climbed, below)
+      const lt = real.ledgeAt ? real.ledgeAt(nxt.x, nxt.z) : -Infinity, wall = lt - (Y.foot ?? h) > STEP && !(Y.air && Y.foot > lt - 0.3);
       // weightless (laghima), the yatri walks on water too, as far as the shallows off the coast; with prakamya,
       // through rock and water alike, as far as the land goes
-      if (real.walkable(nxt.x, nxt.z, h) || (Y.light && h < 7 && Math.hypot(nxt.x, nxt.z) < 380) || (Y.ghost && Math.hypot(nxt.x, nxt.z) < 380)) { Y.pos.x = nxt.x; Y.pos.z = nxt.z; }
+      if (!wall && (real.walkable(nxt.x, nxt.z, h) || (Y.light && h < 7 && Math.hypot(nxt.x, nxt.z) < 380) || (Y.ghost && Math.hypot(nxt.x, nxt.z) < 380))) { Y.pos.x = nxt.x; Y.pos.z = nxt.z; }
       else { Y.speed *= 0.3; if (Y.auto) Y.auto = null; }
     }
     ripus?.update(dt, amount > 0.05 && !(Y.auto && Math.abs(ix) + Math.abs(iy) < 0.05)); // pulls, push-backs and the solid bodies of the enemies
     ambience(t);
-    Y.pos.y = Math.max(real.standHeight(Y.pos.x, Y.pos.z), Y.light ? real.waterLevel + 0.05 : -1e9) + (Y.lift || 0);
+    // ---- the feet: the ground (or a ruin's top) under them, or the air. A jump rises and falls under gravity and
+    // lands on whatever is beneath; a step off a ledge is a fall; a climb (mantle) pulls up onto a ledge in a
+    // short eased lift. Space does either (jump(), below) ----
+    const ground = Math.max(real.standHeight(Y.pos.x, Y.pos.z), Y.light ? real.waterLevel + 0.05 : -1e9);
+    if (Y.foot == null) Y.foot = ground;
+    if (Y.mantle) {
+      const M = Y.mantle; M.t = Math.min(1, M.t + dt / 0.55); const e = 1 - (1 - M.t) ** 3;
+      Y.pos.x = M.x0 + (M.x1 - M.x0) * Math.max(0, (M.t - 0.35) / 0.65); Y.pos.z = M.z0 + (M.z1 - M.z0) * Math.max(0, (M.t - 0.35) / 0.65);
+      Y.foot = M.y0 + (M.y1 - M.y0) * Math.min(1, e * 1.15); if (M.t >= 1) { Y.foot = M.y1; Y.mantle = null; Y.land = 0.2; }
+    } else if (Y.air) {
+      Y.fall -= GRAVITY * dt; Y.foot += Y.fall * dt;
+      if (Y.foot <= ground) { Y.foot = ground; Y.air = false; Y.land = Math.min(0.3, -Y.fall * 0.025); Y.fall = 0; }
+    } else if (ground < Y.foot - STEP) { Y.air = true; Y.fall = 0; } // walked off a ledge
+    else Y.foot = ground;
+    Y.land = Math.max(0, (Y.land || 0) - dt);
+    Y.pos.y = Y.foot + (Y.lift || 0);
     // the height the figure and the camera are drawn at follows the ground smoothly: the terrain's small bumps, read
     // afresh each frame, would otherwise jolt the body and the whole view up and down at every step (a real change,
-    // a set-down elsewhere or a rise on the wind, is taken at once)
-    Y.vy = Y.vy == null || Math.abs(Y.pos.y - Y.vy) > 3 ? Y.pos.y : Y.vy + (Y.pos.y - Y.vy) * (1 - Math.exp(-16 * dt));
-    Y.y.root.position.set(Y.pos.x, Y.vy, Y.pos.z); Y.y.root.rotation.y = Y.heading;
+    // a set-down elsewhere or a rise on the wind, is taken at once; a jump or a climb is followed as it is)
+    Y.vy = Y.vy == null || Y.air || Y.mantle || Math.abs(Y.pos.y - Y.vy) > 3 ? Y.pos.y : Y.vy + (Y.pos.y - Y.vy) * (1 - Math.exp(-16 * dt));
+    // in the air the body leans into the leap; on landing it dips (the sage has no clip for either: a pose, Y.land)
+    Y.y.root.position.set(Y.pos.x, Y.vy - (Y.land || 0) * 0.6, Y.pos.z); Y.y.root.rotation.set(Y.air ? 0.16 : Y.mantle ? -0.25 : 0, Y.heading, 0);
     Y.y.update(dt, Y.speed / 6.5, t, ripus?.bow || 0, Y.sit || 0, Y.speed);
     // the camera travels with the yatri; while walking (and not being dragged) it swings gently back behind them
     const dx = Y.pos.x - px, dz = Y.pos.z - pz, dy = Y.vy + 2.4 - controls.target.y;
@@ -778,7 +833,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // the yatri set down at a point at once (prapti; coming back from another world), the camera with them
   function place(x, z, heading) {
     if (!Y) return;
-    Y.pos.set(x, real.standHeight(x, z), z); Y.vy = Y.pos.y; Y.auto = Y.held = null; Y.speed = 0; if (heading != null) Y.heading = heading;
+    Y.pos.set(x, real.standHeight(x, z), z); Y.vy = Y.foot = Y.pos.y; Y.air = false; Y.mantle = null; Y.fall = 0; Y.auto = Y.held = null; Y.speed = 0; if (heading != null) Y.heading = heading;
     // the camera comes too: behind the way the yatri faces, at its usual distance and height
     const h = Y.heading; camera.position.set(x - Math.sin(h) * CAM.back, Y.pos.y + CAM.up, z - Math.cos(h) * CAM.back); controls.target.set(Y.pos.x, Y.pos.y + CAM.up0, Y.pos.z); Y.shx = Y.shz = 0; Y.sh = 0;
   }
@@ -947,7 +1002,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
     free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null, get moved() { return Y?.moved || 0; },
-    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather,
+    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather, ruins: real?.ruins || [], jump: () => jump(),
     // a new life's birth, shown where the yatri stands (birth.js); resolves when it is over or skipped
     birth() {
       if (!Y) return Promise.resolve();

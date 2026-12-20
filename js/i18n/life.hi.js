@@ -1097,4 +1097,9 @@ export default {
   "Vasanta": "वसन्त",
   "Tap or press a key to go on": "आगे बढ़ने के लिए टैप करें या कोई कुंजी दबाएँ",
   "The season turns": "ऋतु बदलती है",
+  "A palm-leaf manuscript": "एक ताड़पत्र पांडुलिपि",
+  "Find a palm-leaf manuscript": "एक ताड़पत्र पांडुलिपि खोजें",
+  "Find {0} palm-leaf manuscripts": "{0} ताड़पत्र पांडुलिपियाँ खोजें",
+  "Old verses, kept in the ruin for one who would climb to them · +30 merit": "पुराने श्लोक, खंडहर में उसके लिए रखे जो चढ़कर पहुँचे · +30 योग्यता",
+  "Jump or climb": "कूदें या चढ़ें",
 };
