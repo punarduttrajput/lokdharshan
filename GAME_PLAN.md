@@ -179,7 +179,16 @@ existing game.
   - Uttarakuru, the cold north: rain in the warm months, snow in Hemanta and Shishira; frosted grass, a low snow
     line and drifts.
   - Ilavrita, Meru's heights: snow in every season but Grishma.
-  Walking into a zone names it in a toast. Rain and snow use one GPU particle draw (300, 1500 or 4000 particles by
+  - Himavan, the Himalaya across the south between Bharata and Meru, with Kailasa standing alone north of it: snow
+    in every season, white from low down even on steep faces (Kailasa's banded with dark rock).
+  Walking into a zone names it in a toast.
+- **Where the devatas stand** (`js/data/worlds.js` LAYOUT and ORDER): where the texts put them. The yatra climbs
+  from the southern shore to Vishnu as Nara-Narayana at Badarikashrama on the Alakananda, with Narada (SB 5.19);
+  through the Himalaya by the Ganga's gorge to Shiva on Kailasa by Lake Manasa, with Parvati, Ganesha and Kartikeya,
+  Kubera's Alaka lit on the slopes beyond (SB 4.6, 5.17); over Merumandara's saddle to the eight dikpalas at Meru's
+  foot, below their cities on its summit (SB 5.16); round the west; and north to Uttarakuru, where Bhumi Devi's
+  shrine faces Varaha lifting the Earth from the sea (SB 5.18). Progress is kept by each place's id, so reordering
+  the route loses nothing. Rain and snow use one GPU particle draw (300, 1500 or 4000 particles by
   device, fewer in a light shower), thicken the fog, cool the colour grade, set the rain and wind sounds, and heavy
   rain brings soft lightning.
 - **The forest and the waterfall.** The wood where a life begins is denser and greener, with flowers and ferns

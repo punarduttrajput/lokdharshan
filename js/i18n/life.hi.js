@@ -1095,6 +1095,8 @@ export default {
   "Rain in the warm months, snow when winter comes": "गर्म महीनों में वर्षा, शीत आने पर हिम",
   "Ilavrita, the snows of Meru": "इलावृत, मेरु के हिम",
   "High and cold: snow in every season but summer": "ऊँचा और ठंडा: ग्रीष्म के सिवा हर ऋतु में हिम",
+  "Himavan, the abode of snow": "हिमवान्, हिम का आलय",
+  "Snow in every season, lightest in summer and the monsoon": "हर ऋतु में हिम, ग्रीष्म और वर्षा में सबसे हल्का",
   "Spring: the forest flowers": "वसन्त: वन में फूल खिलते हैं",
   "Summer: the land lies hot and dry": "ग्रीष्म: धरती तपती और सूखी है",
   "The monsoon: the rains come": "वर्षा: बादल बरसते हैं",

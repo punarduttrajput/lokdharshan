@@ -1,4 +1,4 @@
-// The weather of Bhurloka: rain and snow, and nothing else in the air. Where it falls is the land's climate (its five
+// The weather of Bhurloka: rain and snow, and nothing else in the air. Where it falls is the land's climate (its six
 // zones: CLIMATES, laid out by realWorlds.js), and when, the six ritus of the Indian year (each two months long in the
 // calendar; in a life, one day and night each, so a life passes through all six). The north snows in winter and the
 // heights round Meru most of the year; the south is dry until the monsoon drenches it; the east is rained on nearly
@@ -32,6 +32,9 @@ export const CLIMATES = {
     rain: [0.25, 0.15, 0.6, 0.3, 0, 0], snow: [0, 0, 0, 0, 0.6, 1] },
   alpine: { name: 'Ilavrita, the snows of Meru', sa: 'इलावृत', line: 'High and cold: snow in every season but summer',
     rain: [0, 0.3, 0, 0, 0, 0], snow: [0.45, 0, 0.6, 0.4, 0.8, 1] },
+  // the Himalaya, whose name means the abode of snow, and Kailasa among its heights: never free of it
+  himavan: { name: 'Himavan, the abode of snow', sa: 'हिमवान्', line: 'Snow in every season, lightest in summer and the monsoon',
+    rain: [0, 0, 0, 0, 0, 0], snow: [0.6, 0.3, 0.4, 0.6, 0.85, 1] },
 };
 // what falls at a place in a ritu, from its climate's shares ({ monsoon, wet, arid, cold, alpine }, summing to 1):
 // { kind: 'rain' | 'snow' | null, k: 0..1, zone: the climate with the largest share }

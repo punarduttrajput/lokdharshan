@@ -1094,6 +1094,8 @@ export default {
   "Rain in the warm months, snow when winter comes": "வெப்ப மாதங்களில் மழை, குளிர்காலம் வந்தால் பனி",
   "Ilavrita, the snows of Meru": "இளாவிருதம், மேருவின் பனி",
   "High and cold: snow in every season but summer": "உயர்ந்தது, குளிர்ந்தது: கோடை தவிர எல்லாப் பருவத்திலும் பனி",
+  "Himavan, the abode of snow": "இமவான், பனியின் உறைவிடம்",
+  "Snow in every season, lightest in summer and the monsoon": "எல்லாப் பருவத்திலும் பனி, கோடையிலும் மழைக்காலத்திலும் மிக லேசாக",
   "Spring: the forest flowers": "வசந்தம்: காடு பூக்கிறது",
   "Summer: the land lies hot and dry": "கிரீஷ்மம்: நிலம் வெப்பமாகவும் வறண்டும் கிடக்கிறது",
   "The monsoon: the rains come": "வர்ஷம்: மழை வருகிறது",

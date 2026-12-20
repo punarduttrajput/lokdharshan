@@ -645,7 +645,16 @@ export function createReal(ctx) {
     // and a lake in the forest between the places, where a yaksha keeps the water and Gajendra came to bathe (the
     // story game's missions, js/life/sites.js): to the land it is one more river, a round one
     const LAKE = { x: -84, z: 94, r: 15 }; lake = LAKE;
-    const riverD = (x, z) => Math.min(RIVERS[0](x, z), RIVERS[1](x, z), RIVERS[2](x, z), RIVERS[3](x, z), Math.max(0, Math.hypot(x - LAKE.x, z - LAKE.z) - LAKE.r));
+    // Kailasa, Shiva's mountain, standing alone north of the Himalaya's range, four-faced and white in every season,
+    // with Lake Manasa below it (worlds.js: Shiva's shrine is on the path between the two)
+    const KAIL = { x: 86, z: 96, h: 165, r: 58 }, MANASA = { x: 48, z: 160, r: 9 };
+    const riverD = (x, z) => Math.min(RIVERS[0](x, z), RIVERS[1](x, z), RIVERS[2](x, z), RIVERS[3](x, z), Math.max(0, Math.hypot(x - LAKE.x, z - LAKE.z) - LAKE.r),
+      Math.max(0, Math.hypot(x - MANASA.x, z - MANASA.z) - MANASA.r));
+    // Himavan, the snow range that walls Bharata off from the lands round Meru, east to west from sea to sea
+    // (SB 5.16.9): the line of its crest, and how near a place is to it (1 on the crest)
+    const himaZ = (x) => 186 + Math.sin(x * 0.011) * 10 + (fbm(x * 0.008 + 31, 3.3, 3) - 0.5) * 24;
+    const himaW = (x, z) => Math.exp(-((z - himaZ(x)) ** 2) / (2 * 24 * 24)) * smooth(coast(x, z) - 12, coast(x, z) - 70, Math.hypot(x, z));
+    const kailasaW = (x, z) => smooth(KAIL.r + 45, KAIL.r, Math.hypot(x - KAIL.x, z - KAIL.z));
     // the climates (weather.js's CLIMATES): one to each quarter round Meru (the Sita's east wet, the Alakananda's south
     // under the monsoon, the Chakshu's west dry, the Bhadra's north cold) and Meru's own heights; their borders wander
     // with the land, and blend over a few hundred steps
@@ -655,6 +664,9 @@ export function createReal(ctx) {
       const alpine = smooth(150, 95, r + (fbm(x * 0.01 + 4, z * 0.01, 3) - 0.5) * 50), w = { alpine }; let s = 0;
       for (const [id, a0] of Object.entries(QUARTER)) { w[id] = Math.max(0, Math.cos(a - a0)) ** 4; s += w[id]; }
       for (const id in QUARTER) w[id] = (w[id] / s) * (1 - alpine);
+      // and the Himalaya with Kailasa, under snow all year, over whatever lies round them
+      const hima = Math.max(smooth(0.3, 0.75, himaW(x, z)), kailasaW(x, z));
+      for (const id in w) w[id] *= 1 - hima; w.himavan = hima;
       return w;
     };
     const LAND = line[0]; // where the yatri steps ashore
@@ -664,9 +676,18 @@ export function createReal(ctx) {
       // mountain ranges fill the land between the stations, leaving valleys for the path and gorges for the rivers
       const clear = Math.min(pathD(x, z) - 16, stationD(x, z) - 34, riverD(x, z) - 14);
       h += ridged(x, z, 0.0065) * 85 * smooth(0, 55, clear) * smooth(120, 170, r) * smooth(c - 25, c - 90, r);
+      // the Himalaya: a high wall of peaks, cut through by the Ganga's gorge and the path's passes
+      h += himaW(x, z) * (24 + ridged(x + 400, z, 0.011) * 52) * smooth(0, 55, clear);
+      // Kailasa: a rounded square in plan, its four faces to the four quarters, steep-sided under a domed top, on a
+      // broad skirt of moraine; only the path and the shrine cut into its foot
+      { const dx = Math.abs(x - KAIL.x), dz = Math.abs(z - KAIL.z), q = Math.pow(dx ** 3.2 + dz ** 3.2, 1 / 3.2) / KAIL.r, dk = Math.hypot(x - KAIL.x, z - KAIL.z);
+        const clearK = Math.min(pathD(x, z) - 8, stationD(x, z) - 16, riverD(x, z) - 8);
+        h += (KAIL.h * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, q), 2.4)), 0.85) + 22 * Math.exp(-(dk * dk) / (2 * 44 * 44)) + ridged(x, z, 0.05) * 5 * smooth(1, 0.2, q)) * smooth(0, 30, clearK); }
       // Meru's foot, and its four buttress mountains: Mandara east, Merumandara south, Suparshva west, Kumuda north (SB 5.16.11)
       h += 26 * Math.exp(-(r * r) / (2 * 38 * 38));
-      for (const [bx, bz] of [[78, 0], [0, 78], [-78, 0], [0, -78]]) { const d = Math.hypot(x - bx, z - bz); h += 30 * Math.exp(-(d * d) / (2 * 20 * 20)); }
+      // (the path crosses Merumandara's shoulder on its way from Kailasa to Meru's foot, through a saddle)
+      const saddle = 0.05 + 0.95 * smooth(8, 40, pathD(x, z));
+      for (const [bx, bz] of [[78, 0], [0, 78], [-78, 0], [0, -78]]) { const d = Math.hypot(x - bx, z - bz); h += 30 * Math.exp(-(d * d) / (2 * 20 * 20)) * saddle; }
       // beaches falling away to the floor of the salt ocean, and a landing where the yatri comes ashore
       h = lerp(-14 + fbm(x * 0.01, z * 0.01) * 4, h, smooth(c + 22, c - 6, r));
       h = Math.max(h, lerp(0.6, -14, smooth(16, 34, Math.hypot(x - LAND[0], z - LAND[1]))));
@@ -693,13 +714,19 @@ export function createReal(ctx) {
         c.lerp(LUSH, cz.wet * 0.65);
         const dryW = cz.arid * (0.55 + 0.45 * m); c.lerp(STRAW, dryW * 0.85);
         lay(w, 1, cz.arid * smooth(0.42, 0.62, fbm(x * 0.025 + 7, z * 0.025, 3)) * 0.7); lay(w, 2, cz.arid * smooth(0.6, 0.78, fbm(x * 0.018 - 3, z * 0.018 + 9, 3)) * 0.6);
-        c.lerp(FROST, (cz.cold + cz.alpine) * 0.5);
+        const icy = cz.cold + cz.alpine + cz.himavan; c.lerp(FROST, icy * 0.5);
         const rk = Math.max(smooth(0.16, 0.36, slope), smooth(14, 40, y) * 0.85); c.lerp(m > 0.5 ? ROCK : ROCK2, rk); lay(w, 3, rk);
         // the snow line: high in the south and west, lower in the north, and lowest on Meru's heights; and in the
         // north and round Meru, snow lying in drifts on the flat ground too
-        const snowLine = 55 - 42 * cz.cold - 38 * cz.alpine;
-        const drift = (cz.cold + cz.alpine) * smooth(0.46, 0.62, fbm(x * 0.035 + 13, z * 0.035 - 5, 4)) * smooth(0.3, 0.12, slope) * smooth(-0.5, 1.5, y);
-        const sn = Math.max(smooth(snowLine, snowLine + 13, y + m * 12) * smooth(0.42, 0.18, slope), drift * 0.9); c.lerp(SNOW, sn); lay(w, -1, sn);
+        // (and the Himalaya and Kailasa white from low down, the snow holding even on their steep faces, with only
+        // the sheerest rock showing through)
+        const snowLine = 55 - 42 * cz.cold - 38 * cz.alpine - 49 * cz.himavan;
+        const drift = icy * smooth(0.46, 0.62, fbm(x * 0.035 + 13, z * 0.035 - 5, 4)) * smooth(0.3, 0.12, slope) * smooth(-0.5, 1.5, y);
+        const kw = kailasaW(x, z) * smooth(8, 30, y), sHi = 0.42 + 0.46 * cz.himavan + 0.2 * kw, sLo = 0.18 + 0.42 * cz.himavan + 0.2 * kw;
+        let sn = Math.max(smooth(snowLine, snowLine + 13, y + m * 12) * smooth(sHi, sLo, slope), drift * 0.9);
+        // Kailasa's faces are banded: level strata of dark rock showing through the snow where the faces are steep
+        if (kw > 0) sn *= 1 - kw * smooth(0.3, 0.55, slope) * smooth(0.55, 0.8, Math.sin(y * 0.33 + fbm(x * 0.04, z * 0.04, 2) * 2.4) * 0.5 + 0.5) * 0.85;
+        c.lerp(SNOW, sn); lay(w, -1, sn);
         const sd = Math.max(smooth(co - 40, co - 14, r), smooth(22, 7, riverD(x, z))) * smooth(3, 0.2, y); c.lerp(SAND, sd); lay(w, 2, sd);
         const bd = smooth(-1, -6, y); c.lerp(BED, bd); lay(w, -1, bd);
         if (pathD(x, z) < 7) { const pd = smooth(4.2, 1.3, pathD(x, z)) * 0.85; c.lerp(DIRT, pd); lay(w, 1, pd); } }, {}, 1400, low ? 260 : 380, terrainTextures());
@@ -801,13 +828,14 @@ export function createReal(ctx) {
       grass(low ? 1000 : 2200, (x, z, h) => pathD(x, z) < 60 && pathD(x, z) > 2.4 && stationD(x, z) > 9 && riverD(x, z) > 8 && h > WL + 0.5 && steep(x, z) < 0.4);
       // ruins in the forest, off the path but in sight of it (Sculta's models, tools/models): an old Nagara temple,
       // its tower broken and its plinth a ledge to climb; and a stepped plinth among fallen pillars. Each keeps a
-      // palm-leaf manuscript for the one who climbs to it. Placed by the world's own random sequence: the same each visit
-      const sites = [];
-      for (let k = 0; k < 600 && sites.length < 2; k++) {
-        const x = (R() - 0.5) * 520, z = (R() - 0.5) * 520, h = field(x, z);
+      // palm-leaf manuscript for the one who climbs to it. Placed by a random sequence of their own: the same each
+      // visit, and however long the search for level ground takes, nothing else in the world moves
+      const sites = [], RR = rng(2718);
+      for (let k = 0; k < 4000 && sites.length < 2; k++) {
+        const x = (RR() - 0.5) * 520, z = (RR() - 0.5) * 520, h = field(x, z);
         if (!land(x, z) || h < WL + 1.5 || steep(x, z) > 0.16 || pathD(x, z) < 18 || pathD(x, z) > 40 || stationD(x, z) < 36 || riverD(x, z) < 15) continue;
         if (sites.some(([a, b]) => Math.hypot(a - x, b - z) < 90)) continue;
-        sites.push([x, z, R() * 6.283]);
+        sites.push([x, z, RR() * 6.283]);
       }
       if (sites[0]) ruinSite('temple', ...sites[0], [['temple_ruin', null, 0, 0, 0, 1]],
         [[0, 1.5, 5.5, 7, 1.2], [0, 0, 3.3, 3.3, 5.8]], [-4.3, -4.4, 1.5]);
@@ -834,6 +862,12 @@ export function createReal(ctx) {
       meru.castShadow = meru.receiveShadow = true; scene.add(meru);
       const crown = halo('#ffeec0', 150); crown.position.set(0, 318, 0); scene.add(crown);
       for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283, s = halo('#ffd27a', 26); s.position.set(Math.cos(a) * 70, 306, Math.sin(a) * 70); scene.add(s); }
+      // Alaka, Kubera's city of the yakshas near Kailasa (SB 4.6.23): its lamps along the slopes beyond the mountain,
+      // twinkling (its own random sequence: nothing else moves)
+      const ar = rng(808), alaka = Array.from({ length: low ? 10 : 18 }, () => {
+        const x = KAIL.x + 42 + ar() * 26, z = KAIL.z + 26 + ar() * 24, s0 = 1.8 + ar() * 1.8, s = halo(ar() < 0.3 ? '#fff0c0' : '#ffb060', s0, 0.9);
+        s.position.set(x, field(x, z) + 1.2 + ar() * 2.5, z); scene.add(s); return { s, s0, ph: ar() * 6.283, f: 0.7 + ar() * 1.6 }; });
+      anims.push((t) => { for (const q of alaka) q.s.scale.setScalar(q.s0 * (0.85 + 0.15 * Math.sin(t * q.f + q.ph))); });
       staticShadows();
     };
 
@@ -859,7 +893,16 @@ export function createReal(ctx) {
         cyl(tg, 0.12, 0.12, 6, gold, 0, 3, 9.4); for (const x of [-0.7, 0, 0.7]) { const p = mesh(new THREE.ConeGeometry(0.16, 1.4, 8), gold); p.position.set(x, 6.6 + (x ? -0.2 : 0.1), 9.4); tg.add(p); } box(tg, 1.6, 0.2, 0.2, gold, 0, 5.9, 9.4);
       }
       shrineFurnish(g, s);
-      const holder = new THREE.Group(); holder.position.y = 1.05; g.add(holder); kit.statue(s, holder, { H: 4.6 });
+      const holder = new THREE.Group(); holder.position.y = 1.05; g.add(holder);
+      const stand = (id, x, y, z, H, delay, plinth) => { if (plinth) cyl(g, 0.75, 0.9, y, stone, x, y / 2, z, 20); const h = new THREE.Group(); h.position.set(x, y, z); g.add(h); kit.statue({ ...s, devata: id }, h, { H, delay }); };
+      if (s.devata === 'shiva') {
+        // on Kailasa Shiva sits with Parvati, their sons Ganesha and Kartikeya on either side of the steps
+        holder.position.x = -1.15; kit.statue(s, holder, { H: 4.6 });
+        stand('parvati', 1.15, 1.05, 0, 4.2, 0.4);
+        stand('ganesha', -5.4, 0.8, 8.4, 2.8, 0.9, true); stand('kartikeya', 5.4, 0.8, 8.4, 3, 1.2, true);
+      } else kit.statue(s, holder, { H: 4.6 });
+      // at Badarikashrama Narada worships the Lord as Nara-Narayana (SB 5.19.10)
+      if (s.devata === 'vishnu') stand('narada', 5.4, 0.8, 8.4, 3.4, 0.8, true);
       // (the plinth's corners and the steps reach 7.3 from the middle: the yatri walks round outside them)
       return { look: 4.6, dist: 18, height: 1.2, r: 7.4 };
     };

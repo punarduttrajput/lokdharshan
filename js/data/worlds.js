@@ -93,9 +93,21 @@ function baseTheme(L) {
 
 // Worlds whose stations are spread across the land instead of along a single valley: Bhurloka's sit across
 // Jambudvipa, around Meru, between its four rivers (see js/scene/realWorlds.js)
+// Bhurloka's devatas stand where the texts put them: Vishnu as Nara-Narayana at Badarikashrama on the Alakananda in
+// Bharata, below the Himalaya (SB 5.19.9); Shiva on Kailasa, the snow mountain north of the Himalaya's range, near
+// the Alakananda and Kubera's Alaka (SB 4.6), and so close by Ilavrita, Meru's own land, where the Bhagavata also
+// places him (SB 5.17.15); the eight guardians at Meru's foot, below their cities on its summit (SB 5.16.28–29);
+// and Bhumi Devi in Uttarakuru, the far north, where she worships Varaha (SB 5.18.34–39), the Varaha of the story
+// beside her. (+x east, +z south: Bharata and the landing are south of Meru, Uttarakuru north)
 const LAYOUT = {
-  bhur: { arrive: [20, 305], bhumi: [-110, 245], vishnu: [120, 225], dikpalas: [215, 60], shiva: [150, -140], dwellers: [70, -235],
-    wonder0: [-95, -95], wonder1: [-215, -55], wonder2: [-160, 85], story0: [-40, 165], story1: [-285, 175], fate: [-120, 290] },
+  bhur: { arrive: [20, 305], vishnu: [8, 240], story0: [0, 196], shiva: [18, 140], dikpalas: [-62, 58],
+    wonder2: [-160, 85], wonder1: [-215, -55], wonder0: [-95, -95], dwellers: [70, -235], story1: [-15, -322], bhumi: [-60, -288], fate: [-130, -245] },
+};
+// and the order the yatra walks them in, where it is not the order they are listed in: up from the southern shore
+// to Badari, through the Himalaya by the Ganga's gorge to Kailasa and Meru, round the west, and on to the north
+// (the path is laid through them in this order; a life's progress is kept by each place's id, not its number)
+const ORDER = {
+  bhur: ['arrive', 'vishnu', 'story0', 'shiva', 'dikpalas', 'wonder2', 'wonder1', 'wonder0', 'dwellers', 'story1', 'bhumi', 'fate'],
 };
 
 function generic(L0) {
@@ -110,6 +122,7 @@ function generic(L0) {
   L.wonders.slice(0, 3).forEach((w, i) => st.push({ id: 'wonder' + i, kind: 'landmark', variant: i, color: L.colors[i % 2 ? 1 : 0], kicker: 'A wonder of this world', title: w, text: i === 0 && L.overview[2] ? [L.overview[2]] : [] }));
   (L.stories || []).forEach((s, i) => st.push({ id: 'story' + i, kind: 'story', color: L.colors[0], kicker: 'A story told of this world', title: s.title, text: [s.text] }));
   if (L.fate) st.push({ id: 'fate', kind: 'light', color: L.colors[0], kicker: 'At the end of days', title: 'The fate of this world', text: [L.fate] });
+  const order = ORDER[L.id]; if (order) st.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   // a winding path: stations zig-zag away from the arrival gate
   st.forEach((s, i) => { s.pos = LAYOUT[L.id]?.[s.id] || [i === 0 ? 0 : (i % 2 ? -13 : 13) * (0.85 + 0.15 * Math.sin(i)), 44 - i * 23]; });
   return { zigzag: true, id: L.id, name: L.name, sa: L.sa, back: `#/loka/${L.id}`, theme: themeFor(L), start: { pos: [0, 40, 116], target: [0, 2, 10] }, stations: st };
