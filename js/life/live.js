@@ -561,9 +561,16 @@ function live(q) {
   const today = () => festivalOn(sys?.tithi ?? L.tithi0 ?? 0);
   function vow(name) { if (L.seen['v:' + name]) return; L.seen['v:' + name] = 1; soul.record('vrata', { name }); toast(`You kept the vow of ${name}`, '+5 punya · bhakti grows'); hud(); }
   // ---- the seasons: each day of a life in Bhurloka is one of the six ritus, from Vasanta at its birth (weather.js) ----
-  let ritu = -1;
+  // (and the land's climates, weather.js: walking into another, the yatri is told its name and its weather, once it
+  // has been the land underfoot for a few seconds; the one a life is born in is not announced)
+  let ritu = -1, zone = null, zoneNew = null, zoneSince = 0;
   function seasons() {
     const Wx = w?.weather; if (!Wx || !sys) return;
+    const z = Wx.state.zone, now = performance.now();
+    if (z && z !== zone) {
+      if (z !== zoneNew) { zoneNew = z; zoneSince = now; }
+      else if (now - zoneSince > 3000) { const first = !zone; zone = z; const C = Wx.CLIMATES[z]; if (!first && C) toast(`${C.name} · ${C.sa}`, C.line); }
+    } else zoneNew = null;
     const i = sys.hours.day % 6; if (i === ritu) return;
     const first = ritu < 0; ritu = i; Wx.set(i);
     if (!first) fx.season(Wx.RITUS[i]); // (the first is the life's own spring, met at its birth)

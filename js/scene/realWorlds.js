@@ -612,6 +612,7 @@ export function createReal(ctx) {
   let lake = null, shape = () => 0, walkable = () => true, update = () => {}, bloom = null, waterLevel = -99, stone, build = () => {}, station = () => null, shadowsPending = false, stand = null;
   let air = null; // the sunlit air of a world that has one (post.js): its sun, and its mist
   let waterFx = null; // its water's shallows, mirror and glitter (water.js; Bhurloka)
+  let climate = null; // its climates' shares at a point (Bhurloka; weather.js's CLIMATES)
   const anims = []; // per-frame animations of station scenes (waterfalls, fire, the Earth rising)
   const staticShadows = () => { if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; shadowsPending = true; } };
   scene.background = null;
@@ -645,6 +646,17 @@ export function createReal(ctx) {
     // story game's missions, js/life/sites.js): to the land it is one more river, a round one
     const LAKE = { x: -84, z: 94, r: 15 }; lake = LAKE;
     const riverD = (x, z) => Math.min(RIVERS[0](x, z), RIVERS[1](x, z), RIVERS[2](x, z), RIVERS[3](x, z), Math.max(0, Math.hypot(x - LAKE.x, z - LAKE.z) - LAKE.r));
+    // the climates (weather.js's CLIMATES): one to each quarter round Meru (the Sita's east wet, the Alakananda's south
+    // under the monsoon, the Chakshu's west dry, the Bhadra's north cold) and Meru's own heights; their borders wander
+    // with the land, and blend over a few hundred steps
+    const QUARTER = { wet: 0, monsoon: Math.PI / 2, arid: Math.PI, cold: -Math.PI / 2 }; // east +x, south +z, west -x, north -z
+    climate = (x, z) => {
+      const r = Math.hypot(x, z), a = Math.atan2(z, x) + (fbm(x * 0.004 + 21, z * 0.004 - 7, 3) - 0.5) * 1.2;
+      const alpine = smooth(150, 95, r + (fbm(x * 0.01 + 4, z * 0.01, 3) - 0.5) * 50), w = { alpine }; let s = 0;
+      for (const [id, a0] of Object.entries(QUARTER)) { w[id] = Math.max(0, Math.cos(a - a0)) ** 4; s += w[id]; }
+      for (const id in QUARTER) w[id] = (w[id] / s) * (1 - alpine);
+      return w;
+    };
     const LAND = line[0]; // where the yatri steps ashore
     shape = (x, z) => {
       const r = Math.hypot(x, z), c = coast(x, z);
@@ -672,11 +684,22 @@ export function createReal(ctx) {
       const GRASS = C('#46672a'), GRASS2 = C('#6f8231'), DRY = C('#9c9156'), DIRT = C('#7b6346'), SAND = C('#c8b287'), ROCK = C('#7a746b'), ROCK2 = C('#5b554e'), SNOW = C('#f2f5f8'), BED = C('#3a4a40');
       // each layer laid over the last, in colour and in what surface lies there (w: grass, earth, sand, rock)
       const lay = (w, i, a) => { for (let k = 0; k < 4; k++) w[k] *= 1 - a; if (i >= 0) w[i] += a; };
-      ground(shape, (c, x, y, z, slope, w) => { const m = fbm(x * 0.02, z * 0.02, 4), r = Math.hypot(x, z), co = coast(x, z);
+      const LUSH = C('#2f5a22'), STRAW = C('#b09a5c'), FROST = C('#9fae9c');
+      ground(shape, (c, x, y, z, slope, w) => { const m = fbm(x * 0.02, z * 0.02, 4), r = Math.hypot(x, z), co = coast(x, z), cz = climate(x, z);
         c.copy(GRASS).lerp(GRASS2, m).lerp(DRY, smooth(0.52, 0.78, fbm(x * 0.006 + 11, z * 0.006, 3)) * 0.6);
         lay(w, 1, smooth(0.6, 0.85, fbm(x * 0.03 + 3, z * 0.03, 3)) * 0.5); // patches of bare earth in the grass
+        // the climate's own ground: the east deep green; the west's grass burnt to straw, with wide bare earth and sand;
+        // the south between; the north's grass grey with frost
+        c.lerp(LUSH, cz.wet * 0.65);
+        const dryW = cz.arid * (0.55 + 0.45 * m); c.lerp(STRAW, dryW * 0.85);
+        lay(w, 1, cz.arid * smooth(0.42, 0.62, fbm(x * 0.025 + 7, z * 0.025, 3)) * 0.7); lay(w, 2, cz.arid * smooth(0.6, 0.78, fbm(x * 0.018 - 3, z * 0.018 + 9, 3)) * 0.6);
+        c.lerp(FROST, (cz.cold + cz.alpine) * 0.5);
         const rk = Math.max(smooth(0.16, 0.36, slope), smooth(14, 40, y) * 0.85); c.lerp(m > 0.5 ? ROCK : ROCK2, rk); lay(w, 3, rk);
-        const sn = smooth(55, 68, y + m * 12) * smooth(0.42, 0.18, slope); c.lerp(SNOW, sn); lay(w, -1, sn);
+        // the snow line: high in the south and west, lower in the north, and lowest on Meru's heights; and in the
+        // north and round Meru, snow lying in drifts on the flat ground too
+        const snowLine = 55 - 42 * cz.cold - 38 * cz.alpine;
+        const drift = (cz.cold + cz.alpine) * smooth(0.46, 0.62, fbm(x * 0.035 + 13, z * 0.035 - 5, 4)) * smooth(0.3, 0.12, slope) * smooth(-0.5, 1.5, y);
+        const sn = Math.max(smooth(snowLine, snowLine + 13, y + m * 12) * smooth(0.42, 0.18, slope), drift * 0.9); c.lerp(SNOW, sn); lay(w, -1, sn);
         const sd = Math.max(smooth(co - 40, co - 14, r), smooth(22, 7, riverD(x, z))) * smooth(3, 0.2, y); c.lerp(SAND, sd); lay(w, 2, sd);
         const bd = smooth(-1, -6, y); c.lerp(BED, bd); lay(w, -1, bd);
         if (pathD(x, z) < 7) { const pd = smooth(4.2, 1.3, pathD(x, z)) * 0.85; c.lerp(DIRT, pd); lay(w, 1, pd); } }, {}, 1400, low ? 260 : 380, terrainTextures());
@@ -1341,6 +1364,8 @@ export function createReal(ctx) {
   const baseUpdate = update;
   return {
     kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air, get water() { return waterFx?.mesh ? waterFx : null; },
+    // the climates' shares at a point (Bhurloka; null elsewhere): weather.js lets rain or snow fall by them
+    climate,
     // where the yatri's feet are: the ground, or a bridge deck over a river
     // (or a ruin's platform the yatri stands over: its top, an oriented box; lokaWorld's walk asks a jump or a climb
     // for one higher than a step)

@@ -171,8 +171,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const pts = new THREE.Points(g, mat); pts.frustumCulled = false; return pts;
   };
 
-  // ---- drifting motes over the whole world (embers in the narakas, light elsewhere) ----
-  scene.add(cloud(T.kind === 'naraka' ? 2600 : real ? 260 : 1600, (i, c) => { c.set(T.motes).multiplyScalar(0.6 + Math.random() * 0.8); return { p: [(Math.random() - 0.5) * 180, Math.random() * 40, centre.y + (Math.random() - 0.5) * (span * 2 + 60)], s: 0.8 + Math.random() * 1.8 }; }, pointsMat(T.rise * 1.2, 40)));
+  // ---- drifting motes over the whole world (embers in the narakas, light elsewhere; none in Bhurloka, whose air
+  // carries only its rain and snow: weather.js) ----
+  if (world.id !== 'bhur') scene.add(cloud(T.kind === 'naraka' ? 2600 : real ? 260 : 1600, (i, c) => { c.set(T.motes).multiplyScalar(0.6 + Math.random() * 0.8); return { p: [(Math.random() - 0.5) * 180, Math.random() * 40, centre.y + (Math.random() - 0.5) * (span * 2 + 60)], s: 0.8 + Math.random() * 1.8 }; }, pointsMat(T.rise * 1.2, 40)));
 
   // ---- the path of lamps that links the stations ----
   const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, ST[0].pos[1] + 30), ...ST.map((s) => new THREE.Vector3(s.pos[0], 0, s.pos[1]))], false, 'centripetal');
@@ -529,7 +530,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   sound?.soon('shankh', 0.55); // the conch sounds as the yatri enters
   // the seasons (weather.js): asked for by a life in Bhurloka. Lightning is a soft white wash over the world
   const flashEl = wantWeather ? Object.assign(document.createElement('div'), { className: 'wx-flash' }) : null; if (flashEl) container.appendChild(flashEl);
-  const weather = Y && real && wantWeather ? createWeather({ scene, renderer, camera, own, reduceFlash,
+  const weather = Y && real && wantWeather ? createWeather({ scene, renderer, camera, own, reduceFlash, climate: real.climate,
     quality: gfxLite() ? 'low' : matchMedia('(pointer: coarse)').matches ? 'medium' : 'high',
     flash: (k) => { flashEl?.animate([{ opacity: 0 }, { opacity: k }, { opacity: k * 0.3 }, { opacity: k * 0.6 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); setTimeout(() => sound?.play('drone', 0.5 * k, { rate: 0.5, dur: 3 }), 600 + Math.random() * 900); } }) : null;
   // the palm-leaf manuscripts the ruins keep: a bundle between wooden boards, turning in a soft gold light that is seen
@@ -965,8 +966,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     for (const f of tickers) f(Math.min(0.05, t - lastT), t); // (a birth being shown, the weather: things that play over the world)
     if (weather && Y) weather.update(Math.min(0.05, t - lastT), Y.pos);
     airFx?.update(t, camera);
-    // the season casts the grade: the monsoon and winter cooler, summer warmer, autumn golden
-    if (composer.grade && weather) { const TINT = { varsha: [0.93, 0.98, 1.06], shishira: [0.95, 0.99, 1.06], hemanta: [0.97, 0.99, 1.02], grishma: [1.06, 1.01, 0.92], sharad: [1.05, 1.0, 0.93] }, w = TINT[weather.state.season] || [1, 1, 1], u = composer.grade.uTint.value, k = 1 - Math.exp(-0.6 * Math.min(0.05, t - lastT)); u.r += (w[0] - u.r) * k; u.g += (w[1] - u.g) * k; u.b += (w[2] - u.b) * k; }
+    // rain and snow cast the grade a little cooler, as strongly as they fall; dry weather leaves it as it is
+    if (composer.grade && weather) { const TINT = { rain: [0.93, 0.98, 1.06], snow: [0.95, 0.99, 1.06] }, S = weather.state, c = TINT[S.kind], w = c ? c.map((v) => 1 + (v - 1) * S.k) : [1, 1, 1], u = composer.grade.uTint.value, k = 1 - Math.exp(-0.6 * Math.min(0.05, t - lastT)); u.r += (w[0] - u.r) * k; u.g += (w[1] - u.g) * k; u.b += (w[2] - u.b) * k; }
     lastT = t;
     controls.update();
     for (const st of statues) {

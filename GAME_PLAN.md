@@ -169,10 +169,19 @@ existing game.
   a lotus of light opens, a pillar of light stands, petals scatter, the conch and the bell sound, and the yatri rises
   out of the light. The camera moves from overhead to behind the yatri on the birth's own clock, so the slow first
   frames of a world cannot put it out of step. A tap or key skips it; with reduced motion it is not shown.
-- **The six ritus.** Each day of a life is one season (`js/scene/weather.js`): Vasanta's petals, Grishma's heat
-  motes, Varsha's rain and soft lightning, Sharad's falling leaves, Hemanta's mist, and Shishira's snow. A life is
-  born in Vasanta. The seasons use one GPU particle draw (300, 1500 or 4000 particles by device), thicken the fog,
-  set the rain and wind sounds, and are announced by a banner.
+- **The six ritus and the climates.** Each day of a life is one season (`js/scene/weather.js`), announced by a
+  banner; a life is born in Vasanta. Only rain and snow fall, and where depends on the land's climate zones,
+  one to each quarter round Meru and one for its heights (laid out in `js/scene/realWorlds.js`, blending at their
+  borders):
+  - Bharata, the monsoon south: dry until Varsha drenches it.
+  - Bhadrashva, the rain-forest east: rain in almost every season; deep green ground.
+  - Ketumala, the dry west: a little rain in Varsha only; straw-coloured grass, bare earth and sand.
+  - Uttarakuru, the cold north: rain in the warm months, snow in Hemanta and Shishira; frosted grass, a low snow
+    line and drifts.
+  - Ilavrita, Meru's heights: snow in every season but Grishma.
+  Walking into a zone names it in a toast. Rain and snow use one GPU particle draw (300, 1500 or 4000 particles by
+  device, fewer in a light shower), thicken the fog, cool the colour grade, set the rain and wind sounds, and heavy
+  rain brings soft lightning.
 - **The forest and the waterfall.** The wood where a life begins is denser and greener, with flowers and ferns
   along the first stretch of the path (`realWorlds.js`). The Ganga's descent has a visible waterfall, with a pool
   and mist (`js/scene/waterfall.js`).
