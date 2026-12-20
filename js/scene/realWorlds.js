@@ -17,6 +17,7 @@ import { gfxLite, gfxLow } from './gfx.js';
 import { SHADER_OUT, SKY_TEXEL } from './post.js';
 import { archIn, stoneMaterial } from './arch.js';
 import { waterSheetMaterial } from './waterfall.js';
+import { addNandi } from './nandi.js';
 
 const C = (h) => new THREE.Color(h);
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -900,6 +901,9 @@ export function createReal(ctx) {
         holder.position.x = -1.15; kit.statue(s, holder, { H: 4.6 });
         stand('parvati', 1.15, 1.05, 0, 4.2, 0.4);
         stand('ganesha', -5.4, 0.8, 8.4, 2.8, 0.9, true); stand('kartikeya', 5.4, 0.8, 8.4, 3, 1.2, true);
+        // and Nandi, the keeper of his door, on a low platform on the shrine's axis, facing him (nandi.js)
+        box(g, 3.2, 0.5, 4.6, stone, 0, 0.25, 14.2); const nh = new THREE.Group(); nh.position.set(0, 0.5, 14.2); g.add(nh);
+        addNandi(nh, { own, anims, alive: () => !gone });
       } else kit.statue(s, holder, { H: 4.6 });
       // at Badarikashrama Narada worships the Lord as Nara-Narayana (SB 5.19.10)
       if (s.devata === 'vishnu') stand('narada', 5.4, 0.8, 8.4, 3.4, 0.8, true);
@@ -977,19 +981,85 @@ export function createReal(ctx) {
         for (let k = 0; k < 6; k++) box(g, 16, 0.5, 2.2, stone, 0, -0.25 - k * 0.42, 4 + k * 2.1);
         return { look: 6, dist: 26, height: 2, r: 0 };
       }
-      // the eight guardians, each in a small shrine around a stone court
+      // the eight guardians at Meru's foot (SB 5.16.28–29): an octagonal court of three steps, a lotus of inlaid stone
+      // whose eight spokes point to them, a fire altar at its heart, and round it eight small shrines, one for each,
+      // set in the true direction he guards: Indra in the east, Agni the south-east, Yama the south, Nirriti the
+      // south-west, Varuna the west, Vayu the north-west, Kubera the north, Ishana the north-east. Each shrine has a
+      // stepped roof, a wall behind the guardian, his name cut in a plaque, a lamp, and a pennant in his own colour
+      // (the colours are this game's). All the stone is one mesh, so it costs one draw however much there is
       if (s.kind === 'devata' && s.ring) {
-        cyl(g, 12, 12.4, 0.6, stone, 0, 0.3, 0, 64);
-        s.ring.forEach((id, k) => {
-          const a = Math.PI + (k / s.ring.length) * Math.PI * 2, x = Math.sin(a) * 8, z = Math.cos(a) * 8;
-          const cell = new THREE.Group(); cell.position.set(x, 0.6, z); cell.rotation.y = a + Math.PI; g.add(cell);
-          box(cell, 3, 0.6, 3, stone, 0, 0.3, 0);
-          for (const [px, pz] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) cyl(cell, 0.16, 0.2, 4.2, stone, px, 2.7, pz, 10);
-          box(cell, 3.2, 0.4, 3.2, stone, 0, 5, 0); box(cell, 2.2, 0.5, 2.2, stone, 0, 5.45, 0);
-          const holder = new THREE.Group(); holder.position.y = 0.6; cell.add(holder);
-          kit.statue({ ...s, devata: id }, holder, { H: 3.9, maxH: 200, delay: k * 0.45 });
+        const n = s.ring.length, parts = [], R0 = 8.6;
+        const P = (geo, x, y, z, ry = 0) => { geo.rotateY(ry); geo.translate(x, y, z); parts.push(geo); return geo; };
+        // (an octagon whose flat sides face the guardians, as a cylinder of eight sides turned by half a side)
+        const oct = (r, h, y) => P(new THREE.CylinderGeometry(r, r, h, 8), 0, y, 0, Math.PI / 8);
+        oct(13.6, 0.24, 0.12); oct(13.0, 0.24, 0.36); oct(12.4, 0.24, 0.6);
+        // (a foundation under the lowest step, down to the lowest ground beneath it, so no side of it floats on a slope)
+        let drop = 0.3; for (let k = 0; k < 24; k++) { const a = (k / 24) * 6.283; drop = Math.max(drop, g.position.y - shape(g.position.x + Math.sin(a) * 13.6, g.position.z + Math.cos(a) * 13.6) + 0.3); }
+        drop = Math.min(drop, 3); oct(13.75, drop, -drop / 2); // (at most 3 m: by a river bank the ground falls away further)
+        // the fire altar: three square steps and a hollow, open to the sky
+        P(new THREE.BoxGeometry(3, 0.3, 3), 0, 0.87, 0); P(new THREE.BoxGeometry(2.4, 0.3, 2.4), 0, 1.17, 0);
+        for (const [w, d, x, z] of [[2, 0.3, 0, 0.85], [2, 0.3, 0, -0.85], [0.3, 1.4, 0.85, 0], [0.3, 1.4, -0.85, 0]]) P(new THREE.BoxGeometry(w, 0.35, d), x, 1.5, z);
+        const COL = { indra: '#e8b23a', agni: '#e0482a', yama: '#3b3f8f', nirriti: '#3f5a3a', varuna: '#2f8fd1', vayu: '#9fb7c4', kubera: '#3e9b5c', ishana: '#f2eee4' };
+        const NAMES = { indra: ['इन्द्र', 'Indra', 'East'], agni: ['अग्नि', 'Agni', 'South-east'], yama: ['यम', 'Yama', 'South'], nirriti: ['निऋति', 'Nirriti', 'South-west'], varuna: ['वरुण', 'Varuna', 'West'], vayu: ['वायु', 'Vayu', 'North-west'], kubera: ['कुबेर', 'Kubera', 'North'], ishana: ['ईशान', 'Ishana', 'North-east'] };
+        // the true compass: world east is +x, south +z (the south coast is the yatri's arrival); the group is turned by
+        // g.rotation.y, so a direction's angle in the court is its world angle less that
+        const angOf = (k) => Math.PI / 2 - (k * Math.PI * 2) / n - g.rotation.y;
+        // the lotus inlay: drawn once, laid on the court
+        const W = 1024, cv = document.createElement('canvas'); cv.width = cv.height = W; const c2 = cv.getContext('2d'), cx = W / 2;
+        c2.fillStyle = '#b9a586'; c2.fillRect(0, 0, W, W);
+        c2.strokeStyle = '#8a7457'; c2.lineWidth = 6; for (const r of [500, 470, 300]) { c2.beginPath(); c2.arc(cx, cx, r, 0, 6.283); c2.stroke(); }
+        s.ring.forEach((id, k) => { // (canvas x is the court's x; canvas y is the court's z)
+          const a = angOf(k), dx = Math.sin(a), dz = Math.cos(a);
+          c2.save(); c2.translate(cx, cx); c2.rotate(Math.atan2(dz, dx));
+          c2.fillStyle = COL[id]; c2.globalAlpha = 0.85; c2.beginPath(); c2.moveTo(150, 0); c2.lineTo(310, -26); c2.lineTo(470, 0); c2.lineTo(310, 26); c2.closePath(); c2.fill();
+          c2.globalAlpha = 1; c2.fillStyle = '#d9c7a4'; c2.beginPath(); c2.ellipse(110, 0, 110, 46, 0, 0, 6.283); c2.fill(); c2.strokeStyle = '#8a7457'; c2.lineWidth = 5; c2.stroke();
+          c2.rotate(Math.PI / n); c2.fillStyle = '#c8b38e'; c2.beginPath(); c2.ellipse(95, 0, 80, 30, 0, 0, 6.283); c2.fill(); c2.stroke(); c2.restore();
         });
-        return { look: 2.5, dist: 25, height: 7, r: 11.6 };
+        c2.fillStyle = '#7a6347'; c2.beginPath(); c2.arc(cx, cx, 34, 0, 6.283); c2.fill();
+        const inlayTex = own(new THREE.CanvasTexture(cv)); inlayTex.colorSpace = THREE.SRGBColorSpace; inlayTex.anisotropy = 8;
+        const inlay = new THREE.Mesh(own(new THREE.CircleGeometry(10.6, 64)), own(new THREE.MeshStandardMaterial({ map: inlayTex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2 })));
+        inlay.rotation.x = -Math.PI / 2; inlay.position.y = 0.725; inlay.receiveShadow = true; g.add(inlay);
+        // the fire on the altar
+        const fires = [halo('#ffb24a', 2.6, 0.95), halo('#ff6a1e', 1.6, 0.9), halo('#ffd27a', 5.5, 0.35)];
+        fires.forEach((f, k) => { f.position.set(0, 1.9 + k * 0.15, 0); g.add(f); });
+        anims.push((t) => { fires[0].material.opacity = 0.75 + Math.sin(t * 11) * 0.12 + Math.sin(t * 6.7) * 0.08; fires[1].position.y = 2.05 + Math.sin(t * 9) * 0.12; fires[2].material.opacity = 0.3 + Math.sin(t * 3.1) * 0.06; });
+        const flags = [];
+        s.ring.forEach((id, k) => {
+          const a = angOf(k), x = Math.sin(a) * R0, z = Math.cos(a) * R0, ry = a; // (each shrine faces out, toward his own direction, his back to the altar)
+          const L = (lx, lz) => [x + Math.cos(ry) * lx + Math.sin(ry) * lz, z - Math.sin(ry) * lx + Math.cos(ry) * lz];
+          const Q = (geo, lx, y, lz) => { const [wx, wz] = L(lx, lz); return P(geo, wx, y, wz, ry); };
+          // the plinth with its moulding, the four pillars with bases and capitals, the wall behind, the stepped roof
+          Q(new THREE.BoxGeometry(3.6, 0.3, 3.6), 0, 0.87, 0); Q(new THREE.BoxGeometry(3.3, 0.3, 3.3), 0, 1.17, 0);
+          for (const [px, pz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) {
+            Q(new THREE.BoxGeometry(0.5, 0.3, 0.5), px, 1.47, pz); Q(new THREE.CylinderGeometry(0.17, 0.2, 3.4, 8), px, 3.32, pz);
+            Q(new THREE.BoxGeometry(0.5, 0.25, 0.5), px, 5.12, pz);
+          }
+          Q(new THREE.BoxGeometry(3, 2.4, 0.3), 0, 2.52, -1.45);
+          [[3.7, 0.35, 5.42], [3.1, 0.35, 5.77], [2.5, 0.35, 6.12], [1.9, 0.35, 6.47], [1.2, 0.35, 6.82]].forEach(([w, h, y]) => Q(new THREE.BoxGeometry(w, h, w), 0, y, 0));
+          kalasha(g, 7.3, 0.55, x, z);
+          // the guardian, before the wall
+          const holder = new THREE.Group(); holder.position.set(x, 1.32, z); g.add(holder); // (not turned: the figure turns itself to face the visitor)
+          kit.statue({ ...s, devata: id }, holder, { H: 3.5, maxH: 200, delay: k * 0.45 });
+          // his name, cut in a plaque on the plinth's face
+          const pc = document.createElement('canvas'); pc.width = 512; pc.height = 128; const p2 = pc.getContext('2d');
+          p2.fillStyle = '#5a4a38'; p2.fillRect(0, 0, 512, 128); p2.fillStyle = COL[id]; p2.fillRect(0, 0, 512, 10); p2.fillRect(0, 118, 512, 10);
+          p2.fillStyle = '#f3e6c8'; p2.textAlign = 'center'; p2.font = '600 46px "Noto Sans Devanagari", "Nirmala UI", serif'; p2.fillText(NAMES[id][0], 256, 60);
+          p2.font = '500 30px Georgia, serif'; p2.fillText(`${NAMES[id][1]} · ${NAMES[id][2]}`, 256, 104);
+          const pt = own(new THREE.CanvasTexture(pc)); pt.colorSpace = THREE.SRGBColorSpace;
+          const plaque = new THREE.Mesh(own(new THREE.PlaneGeometry(2.4, 0.6)), own(new THREE.MeshStandardMaterial({ map: pt, roughness: 0.8 })));
+          const [qx, qz] = L(0, 1.81); plaque.position.set(qx, 0.87, qz); plaque.rotation.y = ry; g.add(plaque);
+          // a lamp on the plinth's edge, and a pennant on a pole at the back corner
+          const [lx, lz] = L(1.25, 1.45); const lamp = halo('#ffb54d', 1.1, 0.85); lamp.position.set(lx, 1.55, lz); g.add(lamp);
+          const [fx, fz] = L(-1.7, -1.6); const pole = cyl(g, 0.05, 0.06, 4.6, wood, fx, 3.6, fz, 6);
+          const fg = new THREE.Group(); fg.position.set(fx, 5.4, fz); fg.rotation.y = ry; g.add(fg);
+          const flag = new THREE.Mesh(own(new THREE.PlaneGeometry(1.3, 0.75).translate(0.65, 0, 0)), own(new THREE.MeshStandardMaterial({ color: C(COL[id]), roughness: 0.9, side: THREE.DoubleSide })));
+          fg.add(flag); flags.push({ fg, lamp, k }); void pole;
+        });
+        anims.push((t) => { for (const f of flags) { f.fg.rotation.z = Math.sin(t * 2.3 + f.k) * 0.06; f.fg.children[0].rotation.y = Math.sin(t * 1.7 + f.k * 1.3) * 0.35; f.lamp.material.opacity = 0.7 + Math.sin(t * 9 + f.k * 2) * 0.15; } });
+        const court = new THREE.Mesh(own(mergeGeometries(parts)), stone); parts.forEach((p) => p.dispose());
+        court.castShadow = court.receiveShadow = true; g.add(court);
+        stoneMaterial(stone, 'temple').then((m) => { if (!gone) court.material = m; });
+        return { look: 2.5, dist: 27, height: 8, r: 13.4 };
       }
       if (s.kind === 'devata') return shrine(g, kit, s, s.devata === 'vishnu' ? 'stambha' : s.devata === 'shiva' ? 'trishula' : null);
       // the beings of Bhurloka: a village of thatched huts round a well, under a great banyan

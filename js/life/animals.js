@@ -78,7 +78,7 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
   const dw = byId.dwellers, vi = byId.vishnu, sh = byId.shiva, ar = byId.arrive;
   herd(['cow', 'cow', 'cow', 'bull'], dw && [dw.x, dw.z], (dw?.r || 8) + 6, (dw?.r || 8) + 20);
   herd(['horse', 'horse'], ar && [ar.x, ar.z], (ar?.r || 6) + 10, (ar?.r || 6) + 24);
-  herd(['bull'], sh && [sh.x, sh.z], (sh?.r || 8) + 5, (sh?.r || 8) + 12); // Nandi waits near Shiva
+  // (Nandi himself stands before Shiva's shrine at Kailasa, as part of the world: js/scene/nandi.js)
   herd(['deer', 'deer', 'stag'], along(0.3), 14, 30);
   herd(['deer', 'stag'], along(0.62), 14, 30);
   herd(['snake'], along(0.18), 5, 9); herd(['snake'], along(0.5), 5, 9); herd(['snake'], along(0.8), 5, 9);
