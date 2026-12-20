@@ -376,7 +376,7 @@ h3 { font-size: 24px; }
 /* ---------- verses ---------- */
 .verse { position: relative; margin: 0 0 22px; padding: 22px 24px 20px; border-radius: 16px; border: 1px solid rgba(242, 181, 68, .28);
   background: radial-gradient(120% 140% at 0% 0%, rgba(242, 181, 68, .1), transparent 60%), var(--panel-solid); }
-.verse::before { content: 'à¥'; position: absolute; right: 18px; top: 10px; font-family: var(--deva); font-size: 40px; color: var(--gold); opacity: .12; }
+.verse::before { content: 'Ã Â¥Â'; position: absolute; right: 18px; top: 10px; font-family: var(--deva); font-size: 40px; color: var(--gold); opacity: .12; }
 .verse figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; margin-bottom: 14px; }
 .verse figcaption a { color: var(--gold); }
 .verse-tools { display: flex; gap: 6px; text-transform: none; letter-spacing: 0; }
@@ -663,7 +663,7 @@ body:has(.world-loading:not(.done)) .coach { visibility: hidden; }
 .yatra-mark.lit svg { width: 24px; height: 24px; opacity: 1; }
 .yatra-mark:not(.lit) svg .flame { fill: var(--dim); filter: none; }
 .cosmos-label.walked { border-color: var(--gold); color: var(--gold-hi); box-shadow: 0 0 0 1px var(--gold), 0 0 18px rgba(242, 181, 68, .7); }
-.cosmos-label.walked::before { content: 'âœ¦'; color: var(--gold); margin-right: 5px; }
+.cosmos-label.walked::before { content: 'Ã¢Å“Â¦'; color: var(--gold); margin-right: 5px; }
 .devata-card.met::after { content: 'Darshan'; position: absolute; top: 14px; right: 14px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-hi); border: 1px solid rgba(242, 181, 68, .5); border-radius: 999px; padding: 2px 8px; }
 
 /* the Yatra page */
@@ -1501,8 +1501,8 @@ body.ripu-on .fx-panel, body.life-dying .fx-panel, body.ripu-on .fx-combo { disp
 .life-ui .world-card.show ~ .fx-panel { display: none; }
 
 /* ==== phones held sideways (landscape, at most 520px tall): the world in the middle, the hands at the corners ====
-   left thumb: the stick and run · right thumb: strike, dodge, the siddhis and astras · top edge: the HUD (left) and
-   the rank (right) · the bottom middle, between the thumbs: the place strip and the guide · cards as a side sheet */
+   left thumb: the stick and run Â· right thumb: strike, dodge, the siddhis and astras Â· top edge: the HUD (left) and
+   the rank (right) Â· the bottom middle, between the thumbs: the place strip and the guide Â· cards as a side sheet */
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --top: 48px; }
   .topbar { height: 48px; padding: 0 14px; } .brand-name { font-size: 20px; } .brand svg { width: 26px; height: 26px; }
@@ -1578,7 +1578,7 @@ body.birth-on .yatri-guide, body.birth-on .world-strip { opacity: 0 !important; 
 .fx-banner.season { border-color: #9fd8a8; box-shadow: 0 0 40px rgba(120,210,150,.3); background: linear-gradient(180deg, rgba(14,40,26,.92), rgba(12,18,30,.92)); } .fx-banner.season small, .fx-banner.season b { color: #d8f5dc; }
 
 /* the film grade without the composer (a phone, or Low): a CSS filter on the canvas and a vignette over it (post.js) */
-.world-stage.graded > canvas { filter: contrast(1.06) saturate(0.93); }
+.world-stage.graded > canvas { filter: contrast(1.06) saturate(0.95) sepia(0.08); }
 .world-stage.graded::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.32) 100%); z-index: 1; }
 
 /* jump, or climb a ledge (lokaWorld.js jump): beside run on a touch screen */

@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { post, SHADER_OUT } from './post.js';
+import { createAir } from './air.js';
 import { sample, loadImage, emblemImage } from './particles.js';
 import { devataById } from '../data/devatas.js';
 import { NARAKAS } from '../data/worlds.js';
@@ -814,6 +815,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // (the film grade for a free walk: post.js. Without the composer, on a phone or Low, the stage gets a CSS grade)
   const composer = post(renderer, scene, camera, bloom, { grade: !!Y });
   container.classList.toggle('graded', !!Y && !bloom.enabled);
+  // a sunlit world's air (air.js): the mist in its valleys and the sun's glare and shafts, at no cost of a pass
+  const airFx = real?.air ? createAir({ scene, own, glowTex }, real.air, { lite: gfxLite() }) : null;
 
   function resize() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
     const narrow = w < 700; camera.fov = narrow ? 64 : 52; camera.updateProjectionMatrix(); statues.forEach((st) => st.U && (st.U.uScale.value = h / 420)); scaleNow = h / 420; }
@@ -954,6 +957,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (Y) { walk(Math.min(0.05, t - lastT), t); guide(t); lifeSys?.update(Math.min(0.05, t - lastT), t); }
     for (const f of tickers) f(Math.min(0.05, t - lastT), t); // (a birth being shown, the weather: things that play over the world)
     if (weather && Y) weather.update(Math.min(0.05, t - lastT), Y.pos);
+    airFx?.update(t, camera);
     // the season casts the grade: the monsoon and winter cooler, summer warmer, autumn golden
     if (composer.grade && weather) { const TINT = { varsha: [0.93, 0.98, 1.06], shishira: [0.95, 0.99, 1.06], hemanta: [0.97, 0.99, 1.02], grishma: [1.06, 1.01, 0.92], sharad: [1.05, 1.0, 0.93] }, w = TINT[weather.state.season] || [1, 1, 1], u = composer.grade.uTint.value, k = 1 - Math.exp(-0.6 * Math.min(0.05, t - lastT)); u.r += (w[0] - u.r) * k; u.g += (w[1] - u.g) * k; u.b += (w[2] - u.b) * k; }
     lastT = t;
@@ -1019,7 +1023,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
     free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null, get moved() { return Y?.moved || 0; },
-    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather, ruins: real?.ruins || [], jump: () => jump(),
+    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather, ruins: real?.ruins || [], jump: () => jump(), air: airFx,
     // a new life's birth, shown where the yatri stands (birth.js); resolves when it is over or skipped
     birth() {
       if (!Y) return Promise.resolve();

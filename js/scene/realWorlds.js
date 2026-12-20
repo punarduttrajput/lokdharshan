@@ -156,8 +156,11 @@ export function createReal(ctx) {
   // light the world, already turned so its sun stands where the world's sun does). It takes over from the
   // painted sky once both have arrived; if they cannot be fetched the painted sky simply stays.
   let skyMesh = null, loading = 0; // loading: the photographed sky and the models still on their way (lokaWorld's adapt() waits for them)
-  function photoSky(name, fog) {
-    loading++;
+  // gold: { dir, gold } warms the photograph toward the sun and along the horizon (Bhurloka's golden hour)
+  // (the warmth fades as the day and night dim the sun: update() below)
+  const goldU = { value: 0 }; let gold0 = 0;
+  function photoSky(name, fog, gold = null) {
+    loading++; gold0 = gold?.gold || 0; goldU.value = gold0;
     Promise.all([
       new THREE.TextureLoader().loadAsync(`img/sky/${name}.webp`),
       import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync(`img/sky/${name}_env.hdr`)),
@@ -169,11 +172,16 @@ export function createReal(ctx) {
       tex.generateMipmaps = mips; tex.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; tex.needsUpdate = true;
       // seen from the camera, as if infinitely far: the direction alone picks the texel. The image holds the
       // sky's light divided by 4 (to fit 8 bits); the world's tone mapping, applied last, treats it like everything else
-      const dome = new THREE.Mesh(own(new THREE.SphereGeometry(1850, 48, 24)), own(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { map: { value: tex } },
+      const dome = new THREE.Mesh(own(new THREE.SphereGeometry(1850, 48, 24)), own(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+        uniforms: { map: { value: tex }, uSun: { value: (gold?.dir || new THREE.Vector3(0, 1, 0)).clone() }, uGold: goldU },
         // (pinned to the far plane: from the island's edge the dome's far side lies beyond the camera's reach)
         vertexShader: 'varying vec3 vD; void main(){ vD = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',
-        fragmentShader: `uniform sampler2D map; varying vec3 vD; ${SKY_TEXEL}
-          void main(){ vec3 d = normalize(vD); gl_FragColor = skyTexel(map, d); gl_FragColor.rgb *= 4.;${SHADER_OUT}}` })));
+        fragmentShader: `uniform sampler2D map; uniform vec3 uSun; uniform float uGold; varying vec3 vD; ${SKY_TEXEL}
+          void main(){ vec3 d = normalize(vD); gl_FragColor = skyTexel(map, d); gl_FragColor.rgb *= 4.;
+            // the golden hour: warm low down and toward the sun, cooler high overhead; a glow round the sun itself
+            float sd = max(dot(d, uSun), 0.), lo = 1. - smoothstep(-.05, .5, d.y);
+            gl_FragColor.rgb *= mix(vec3(1.), mix(vec3(.94, .98, 1.06), vec3(1.24, 1.0, .72), lo * .7 + pow(sd, 3.) * .5), uGold);
+            gl_FragColor.rgb += vec3(1., .6, .28) * (pow(sd, 6.) * .5 + pow(sd, 60.) * 2.5) * uGold;${SHADER_OUT}}` })));
       scene.add(dome); if (skyMesh) skyMesh.visible = false;
       const pm = new THREE.PMREMGenerator(renderer), env = own(pm.fromEquirectangular(hdr)); pm.dispose(); hdr.dispose();
       scene.environment = env.texture;
@@ -207,7 +215,7 @@ export function createReal(ctx) {
       Object.assign(s.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, near: 10, far: extent * 5 }); s.shadow.camera.updateProjectionMatrix();
       s.shadow.bias = -0.0004; s.shadow.normalBias = 0.9;
     }
-    scene.add(s, s.target);
+    scene.add(s, s.target); return s;
   }
   // the ground: one large mesh, its height from the kind's shape and its colour from what lies there
   // `colour` may also fill w = [grass, earth, sand, rock] (what lies there, 0..1 each; what they leave is the
@@ -501,6 +509,7 @@ export function createReal(ctx) {
   }
 
   let lake = null, shape = () => 0, walkable = () => true, update = () => {}, bloom = null, waterLevel = -99, stone, build = () => {}, station = () => null, shadowsPending = false, stand = null;
+  let air = null; // the sunlit air of a world that has one (post.js): its sun, and its mist
   const anims = []; // per-frame animations of station scenes (waterfalls, fire, the Earth rising)
   const staticShadows = () => { if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; shadowsPending = true; } };
   scene.background = null;
@@ -511,12 +520,15 @@ export function createReal(ctx) {
     // mountains, four rivers falling from it to the four quarters, mountain ranges between the places of the yatra
     O.set(0, 0); SPREAD = 780;
     renderer.toneMappingExposure = 0.62;
-    // late light: the sun 8° up, where it stands in the photographed sky (Kloppenheim 06)
+    // late light: the sun 8° up, where it stands in the photographed sky (Kloppenheim 06). The golden hour: the
+    // sky warmed toward the sun and along the horizon, the sun's light gold, the shade cooler and bluer for contrast,
+    // the haze warm; and (with a composer: post.js) shafts of sun and mist low in the valleys (air, below)
     const sunDir = sky({ el: 8, az: -1.52, turb: 6, ray: 1.5 });
-    scene.fog = new THREE.FogExp2(C('#c9bba0'), 0.0014);
-    photoSky('bhur', '#c3bdb4');
-    lights({ sunDir, extent: 400, map: low ? 2048 : 4096 });
+    scene.fog = new THREE.FogExp2(C('#cdb796'), 0.0014);
+    photoSky('bhur', '#cdb796', { dir: sunDir, gold: 1 });
+    const sunL = lights({ sunDir, sun: '#ffbc72', sunI: 3.3, sky: '#a3b9e2', hemiI: 0.5, extent: 400, map: low ? 2048 : 4096 });
     const WL = -0.9; waterLevel = WL;
+    air = { dir: sunDir, light: sunL, i0: sunL.intensity, mist: { y: WL + 0.9, h: 7, k: 0.002 } };
     const coast = (x, z) => { const a = Math.atan2(z, x); return 352 + Math.sin(a * 3 + 0.7) * 16 + Math.sin(a * 7) * 7 + (fbm(Math.cos(a) * 3 + 9, Math.sin(a) * 3) - 0.5) * 26; };
     // the Alakananda south, the Sita east, the Chakshu west and the Bhadra north (SB 5.17.5–9)
     const RIVERS = [
@@ -1020,7 +1032,7 @@ export function createReal(ctx) {
 
   const baseUpdate = update;
   return {
-    kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; },
+    kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air,
     // where the yatri's feet are: the ground, or a bridge deck over a river
     // (or a ruin's platform the yatri stands over: its top, an oriented box; lokaWorld's walk asks a jump or a climb
     // for one higher than a step)
@@ -1035,6 +1047,7 @@ export function createReal(ctx) {
     build: (curve) => build(curve), station: (s, g, kit) => station(s, g, kit),
     update(t) {
       baseUpdate(t); anims.forEach((a) => a(t));
+      if (air && gold0) { const lit = Math.max(0, Math.min(1, air.light.intensity / air.i0)); goldU.value = gold0 * lit * lit; }
       // the shadows are drawn once, with every tree in full; after that the far ones are simple again
       if (shadowsPending) { shadowsPending = false; renderer.shadowMap.needsUpdate = true; lod?.(true); } else lod?.();
     },

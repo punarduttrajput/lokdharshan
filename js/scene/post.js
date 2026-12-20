@@ -40,7 +40,7 @@ const GRADE = {
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain; uniform vec3 uTint; varying vec2 vUv;
   void main() {
     vec4 s = texture2D(tDiffuse, vUv); vec3 c = s.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c *= mix(vec3(0.93, 1.0, 1.05), vec3(1.06, 1.0, 0.91), smoothstep(0.15, 0.85, l));
+    c *= mix(vec3(0.92, 0.99, 1.06), vec3(1.08, 1.0, 0.88), smoothstep(0.15, 0.85, l));
     c = (c - 0.5) * 1.08 + 0.5; c = mix(vec3(l), c, 0.92); c *= uTint;
     vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.5;
     float n = fract(sin(dot(vUv * 1000.0 + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453); c += (n - 0.5) * uGrain;
