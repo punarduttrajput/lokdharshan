@@ -21,6 +21,7 @@ import { createSound } from './sound.js';
 import { gfxChoice, gfxLow, gfxLite, gfxPR, frameGate } from './gfx.js';
 import { t } from '../i18n/index.js';
 import { ICON } from './icons.js';
+import { createWorldMap } from './worldMap.js';
 
 // ---- small helpers ----
 const C = (h) => new THREE.Color(h);
@@ -46,7 +47,7 @@ export const CAM = { back: 9, up: 4.2, up0: 2.7, shoulder: 1.1, fight: 11.5 };
 const STEP = 0.8, REACH = 2.8, JUMP = 8, GRAVITY = 22;
 // weather: a life in Bhurloka has seasons (weather.js); reduceFlash() tells whether the player asked for less flashing
 // relics: { found(i), onFind(i, ruin) } for the palm-leaf manuscripts the ruins keep (realWorlds.js ruins)
-export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, life, startAt = 0, nextPlace, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, life, startAt = 0, nextPlace, mapMarks, mapPanel, onDiscover, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(gfxPR()); // Graphics: Low draws no extra pixels, a phone at most 1.5 a pixel (gfx.js)
@@ -619,7 +620,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   function hold() { if (Y.auto) Y.held = Y.auto; Y.auto = null; }
   let wasBusy = false;
   function walk(dt, t) {
-    if (Y.frozen) { Y.keys.clear(); hold(); Y.joy.x = Y.joy.y = 0; } // a life ending, or a choice being made
+    if (Y.frozen || Y.mapOpen) { Y.keys.clear(); hold(); Y.joy.x = Y.joy.y = 0; } // a life ending, a choice being made, or the map open
     const busy = !!Y.busy?.(); if (busy && !wasBusy) hold(); wasBusy = busy; // (a click on Go while hunted still walks: to flee)
     if (Y.held && !Y.auto && !Y.frozen && !Y.dead && !busy) { Y.auto = Y.held; Y.held = null; }
     const k = Y.keys, ix = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0) + Y.joy.x, iy = (k.has('f') ? 1 : 0) - (k.has('b') ? 1 : 0) + Y.joy.y;
@@ -754,60 +755,13 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     else if (near < 0 && current >= 0 && !(Y.auto && Y.auto.i === current)) { /* not while still on the way to it */ const s = Y.spots[current]; if (Math.hypot(Y.pos.x - s.x, Y.pos.z - s.z) > s.open + 5) { current = -1; stations.forEach((st) => st.label.element.classList.remove('here')); onLeave?.(); } }
   }
 
-  // ---- the way on: a compass to the next place not yet found, a line of small diyas on the path toward it,
-  // and E (or the compass's button) to walk there ----
-  const DIYAS = 12, diyas = [], camDir = new THREE.Vector3();
-  let guideI = -1, guideT = -1, guideEl = null, guideSaid = '';
-  if (Y && nextPlace) {
-    // drawn over, not added to, the scene's light: an additive glow vanishes on a sunlit path
-    // a flame: a teardrop of orange round a white-gold heart, with a soft halo
-    const flameTex = own(canvasTex(128, (g, s) => {
-      const halo = g.createRadialGradient(s / 2, s * 0.6, 0, s / 2, s * 0.6, s / 2); halo.addColorStop(0, 'rgba(255,170,60,.55)'); halo.addColorStop(1, 'rgba(255,140,40,0)');
-      g.fillStyle = halo; g.fillRect(0, 0, s, s);
-      const drop = (w, h, col) => { g.beginPath(); g.moveTo(s / 2, s * 0.6 - h); g.bezierCurveTo(s / 2 + w, s * 0.6 - h * 0.35, s / 2 + w, s * 0.6 + w * 0.9, s / 2, s * 0.6 + w * 0.9); g.bezierCurveTo(s / 2 - w, s * 0.6 + w * 0.9, s / 2 - w, s * 0.6 - h * 0.35, s / 2, s * 0.6 - h); g.fillStyle = col; g.fill(); };
-      drop(s * 0.16, s * 0.42, '#ff8a1c'); drop(s * 0.1, s * 0.28, '#ffd36a'); drop(s * 0.05, s * 0.14, '#fffbe8');
-    }));
-    // (tone mapped: the composer always did, and a world drawn without it must look the same)
-    const diyaMat = own(new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, fog: false }));
-    for (let k = 0; k < DIYAS; k++) { const d = new THREE.Sprite(own(diyaMat.clone())); d.scale.set(1.6, 1.6, 1); d.visible = false; scene.add(d); diyas.push(d); }
-    guideEl = document.createElement('div'); guideEl.className = 'yatri-guide';
-    guideEl.innerHTML = `<span class="yg-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 16-7-4-7 4z"/></svg></span><span class="yg-text"><small>${t('Next place')}</small><b></b></span><button type="button" class="yg-go" aria-label="${t('Walk there')}" data-go="${t('Go ›')}"><span>${t('Walk there')}</span> <kbd>E</kbd></button>`;
-    guideEl.querySelector('.yg-go').addEventListener('click', (e) => { e.stopPropagation(); if (guideI >= 0) go(guideI); });
-    container.appendChild(guideEl);
-  }
-  const onGuideKey = (e) => {
-    if (e.repeat || e.key.toLowerCase() !== 'e' || guideI < 0 || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
-    go(guideI);
-  };
-  if (guideEl) addEventListener('keydown', onGuideKey);
-  function guide(t) {
-    if (!guideEl) return;
-    // the diyas flicker every frame; the way itself is worked out four times a second
-    diyas.forEach((d, k) => { if (d.visible) d.material.opacity = 0.8 + 0.2 * Math.sin(t * 5 + k * 1.3); });
-    if (t - guideT < 0.25) return; guideT = t;
-    const aim = (Y.auto || Y.held)?.i, want = aim != null && aim >= 0 ? aim : nextPlace(), show = want >= 0 && want !== current;
-    guideI = show ? want : -1;
-    guideEl.classList.toggle('show', show);
-    if (!show) { diyas.forEach((d) => { d.visible = false; }); return; }
-    const s = Y.spots[want], dx = s.x - Y.pos.x, dz = s.z - Y.pos.z, dist = Math.hypot(dx, dz);
-    // the arrow turns with the camera: straight up means straight ahead on screen
-    camera.getWorldDirection(camDir);
-    let rel = Math.atan2(dx, dz) - Math.atan2(camDir.x, camDir.z); rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-    guideEl.querySelector('.yg-arrow').style.transform = `rotate(${-rel}rad)`;
-    const title = stations[want].s.title;
-    // to the nearest 5 m, and written only when it changes (each write is a mutation the translator reads)
-    const say = `${title.length > 30 ? title.slice(0, 28) + '…' : title} · ${dist < 1000 ? Math.round(dist / 5) * 5 + ' m' : (dist / 1000).toFixed(1) + ' km'}`;
-    if (say !== guideSaid) { guideSaid = say; guideEl.querySelector('b').textContent = say; }
-    // the diyas: every few metres along the path, from where the yatri stands toward the place
-    const from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), step = s.at >= from ? 1 : -1;
-    diyas.forEach((d, k) => {
-      const at = from + step * (4 + k * 4);
-      const past = step > 0 ? at >= s.at - 3 : at <= s.at + 3;
-      if (past || at < 0 || at >= Y.trail.length) { d.visible = false; return; }
-      const [x, z] = Y.trail[at]; d.position.set(x, real.standHeight(x, z) + 1, z); d.visible = true;
-    });
-  }
-
+  // ---- the map (worldMap.js): a small one in the corner, the whole land when opened; no guide walks the yatri ----
+  // the land it shows: the world's own, or a circle round its stations
+  const mapBounds = !Y ? null : real?.bounds || (() => { const xs = Y.spots.map((s) => s.x), zs = Y.spots.map((s) => s.z), x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2;
+    return { x, z, r: Math.max(...Y.spots.map((s) => Math.hypot(s.x - x, s.z - z))) + 80 }; })();
+  const map = Y ? createWorldMap({ container, world, real, bounds: mapBounds, Y, titles: stations.map((st) => st.s.title),
+    spots: Y.spots.map((sp, i) => ({ x: sp.x, z: sp.z, r: sp.r, id: stations[i].s.id })),
+    nextPlace: nextPlace || (() => -1), marks: mapMarks || (() => []), onDiscover: onDiscover, extraPanel: mapPanel }) : null;
   // ---- post-processing: a soft bloom on everything that glows ----
   // in daylight only the brightest highlights (gold, lamps, the sun's glints) bloom
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), real ? 0.32 : 0.75, real ? 0.4 : 0.55, real ? 0.92 : 0.78);
@@ -864,30 +818,10 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // the camera comes too: behind the way the yatri faces, at its usual distance and height
     const h = Y.heading; camera.position.set(x - Math.sin(h) * CAM.back, Y.pos.y + CAM.up, z - Math.cos(h) * CAM.back); controls.target.set(Y.pos.x, Y.pos.y + CAM.up0, Y.pos.z); Y.shx = Y.shz = 0; Y.sh = 0;
   }
-  function walkTo(x, z) {
-    if (!Y) return;
-    const from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), to = Y.nearestOnTrail(x, z), step = to >= from ? 2 : -2, way = [];
-    for (let k = from; step > 0 ? k <= to : k >= to; k += step) { const [px, pz] = Y.trail[k]; if (!Y.spots.some((o) => o.r && Math.hypot(px - o.x, pz - o.z) < o.r + 1.5)) way.push([px, pz]); }
-    Y.auto = { i: null, way, x, z, far: way.length > 30 }; Y.held = null;
-  }
   function go(i) {
     i = Math.max(0, Math.min(stations.length - 1, i));
-    // walking freely: the yatri sets off toward the station and it opens on arrival
-    if (Y) {
-      // along the path: waypoints from where the yatri stands toward the station, ending at its edge
-      const s = Y.spots[i], from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), step = s.at >= from ? 2 : -2, way = [];
-      for (let k = from; step > 0 ? k <= s.at : k >= s.at; k += step) {
-        const [x, z] = Y.trail[k]; if (Math.hypot(x - s.x, z - s.z) < s.r + 3) break;
-        // the path runs through other stations' centres: skip points inside their cores, the walk slides round them
-        if (!Y.spots.some((o) => o.r && Math.hypot(x - o.x, z - o.z) < o.r + 1.5)) way.push([x, z]);
-      }
-      // the walk ends at the station's edge, on the side the path arrives from
-      const [lx, lz] = way.length ? way[way.length - 1] : [Y.pos.x, Y.pos.z];
-      let ax = lx - s.x, az = lz - s.z; const ad = Math.hypot(ax, az) || 1;
-      const fx = s.x + (ax / ad) * (s.r + 3), fz = s.z + (az / ad) * (s.r + 3);
-      Y.auto = { i, way, x: fx, z: fz, far: way.length > 30 }; Y.held = null; lastAim = i;
-      return;
-    }
+    // walking freely, no guide walks the yatri there: the map opens on the place, and the walk is theirs
+    if (Y) { map?.open({ x: Y.spots[i].x, z: Y.spots[i].z }); return; }
     current = i; currentPit = -1; pits.forEach((p) => p.group.scale.setScalar(1));
     container.classList.toggle('show-pits', stations[i].s.kind === 'narakas');
     stations.forEach((st, k) => st.label.element.classList.toggle('here', k === i));
@@ -960,7 +894,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       controls.target.lerpVectors(flight.t0, flight.t1, e);
       if (k >= 1) { const f = flight; flight = null; f.then?.(); }
     }
-    if (Y) { walk(Math.min(0.05, t - lastT), t); guide(t); lifeSys?.update(Math.min(0.05, t - lastT), t); }
+    if (Y) { walk(Math.min(0.05, t - lastT), t); map?.update(t); lifeSys?.update(Math.min(0.05, t - lastT), t); }
     for (const f of tickers) f(Math.min(0.05, t - lastT), t); // (a birth being shown, the weather: things that play over the world)
     if (weather && Y) weather.update(Math.min(0.05, t - lastT), Y.pos);
     airFx?.update(t, camera);
@@ -1042,11 +976,11 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         tickers.add(tick); addEventListener('keydown', skipKey); renderer.domElement.addEventListener('pointerdown', skip);
       });
     },
-    go, walkTo, place, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
+    go, place, showMap: (mark) => map?.open(mark), next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
       disposed = true; renderer.setAnimationLoop(null); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
-      removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('blur', onBlur); removeEventListener('keydown', onGuideKey);
+      removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('blur', onBlur); map?.dispose();
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);
       disposables.forEach((x) => x.dispose?.()); composer.dispose();

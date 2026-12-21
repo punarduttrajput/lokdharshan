@@ -511,19 +511,6 @@ body.in-world { overflow: hidden; }
 /* inside a world the site's menu steps aside: the game's own head (Leave, the counts, settings) is all that shows */
 body.in-world { --top: 0px; }
 body.in-world .topbar { display: none; }
-/* the way on: a compass to the next place not yet found */
-.yatri-guide { position: absolute; left: 50%; bottom: 112px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; border-radius: 999px;
-  background: rgba(7, 11, 26, .74); border: 1px solid rgba(242, 181, 68, .45); box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 24px rgba(242, 181, 68, .12); backdrop-filter: blur(10px);
-  transform: translate(-50%, 10px); opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; }
-.yatri-guide.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.yg-arrow { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, rgba(242, 181, 68, .3), transparent 70%); transition: transform .25s; }
-.yg-arrow svg { width: 20px; height: 20px; fill: var(--gold-hi); filter: drop-shadow(0 0 6px var(--gold)); }
-.yg-text { display: grid; line-height: 1.2; min-width: 0; }
-.yg-text small { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
-.yg-text b { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
-.yg-go { font: 600 13px var(--sans); color: #1a1000; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
-.yg-go kbd { font: 600 10.5px var(--sans); margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: rgba(0, 0, 0, .18); }
-@media (pointer: coarse) { .yg-go kbd { display: none; } }
 .world-card h2 { font-size: 34px; margin: 8px 0 2px; }
 .world-card .sa { color: var(--gold); font-size: 19px; }
 .world-card p { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
@@ -586,12 +573,6 @@ body:has(.world-loading:not(.done)) .coach { visibility: hidden; }
   .world-tools { margin-top: 4px; flex-wrap: wrap; gap: 6px; }
   .world-strip .kicker { display: none; }
   .world-hint { display: none; }
-  .yatri-guide { left: auto; right: 10px; bottom: 16px; transform: translateY(10px); max-width: calc(100vw - 150px); gap: 8px; padding: 6px 6px 6px 8px; }
-  .yatri-guide.show { transform: none; }
-  .yg-text b { font-size: 12.5px; max-width: 100%; }
-  .yg-text small { display: none; }
-  .yg-go span, .yg-go kbd { display: none; } .yg-go::after { content: attr(data-go); }
-  .yg-go { padding: 7px 11px; }
   .pit-grid { grid-template-columns: repeat(7, 1fr); }
 }
 .world-label.far { opacity: 0; pointer-events: none !important; }
@@ -1500,11 +1481,6 @@ body.life-dying .fx-panel { display: none; }
   .life-siddhis.life-siddhis2, .life-siddhis.life-astras { bottom: 114px; }
   .life-rise { right: 12px; bottom: 158px; padding: 8px 14px; font-size: 13px; }
   .fx-combo { right: 76px; bottom: 150px; } .fx-combo b { font-size: 30px; }
-  /* the bottom middle, between the thumbs: the guide, and the place's strip above it */
-  .yatri-guide { left: 50%; right: auto; bottom: 10px; max-width: calc(100vw - 2 * 186px); transform: translate(-50%, 10px); gap: 6px; padding: 4px 4px 4px 8px; }
-  .yatri-guide.show { transform: translate(-50%, 0); }
-  .yg-text small { display: none; } .yg-text b { font-size: 12px; max-width: 100%; } .yg-go { padding: 6px 10px; font-size: 12px; }
-  .yg-arrow { width: 24px; height: 24px; } .yg-arrow svg { width: 15px; height: 15px; }
   .life-ui .world-strip, .life-ui .world-card.show ~ .world-strip { top: auto; bottom: 56px; left: 50%; width: calc(100vw - 2 * 186px); padding: 6px 6px 6px 12px; gap: 8px; transform: translate(-50%, 0); }
   .life-ui .world-strip h2 { font-size: 15px; } .life-ui .world-strip .btn { padding: 6px 11px; font-size: 12px; } .life-ui .world-strip .ws-act { gap: 6px; flex-wrap: nowrap; }
   .life-ui .world-strip .ws-x { width: 28px; height: 28px; }
@@ -1539,7 +1515,7 @@ body.life-dying .fx-panel { display: none; }
 body.birth-on .life-ui > *:not(.world-loading) { opacity: 0 !important; pointer-events: none !important; transition: opacity .4s; }
 body.birth-on .yatri-joy, body.birth-on .yatri-run, body.birth-on .life-pad, body.birth-on .life-siddhis { opacity: 0 !important; pointer-events: none !important; }
 .birth-skip { position: fixed; right: 16px; bottom: 14px; z-index: 50; font: 500 13px var(--sans); color: rgba(255,255,255,.7); letter-spacing: .06em; pointer-events: none; text-shadow: 0 1px 4px #000; animation: fxRise 1s ease-out reverse; }
-body.birth-on .yatri-guide, body.birth-on .world-strip { opacity: 0 !important; pointer-events: none !important; }
+body.birth-on .wmap-mini, body.birth-on .world-strip { opacity: 0 !important; pointer-events: none !important; }
 /* lightning in the monsoon (weather.js): a soft white wash, never a strobe */ .wx-flash { position: absolute; inset: 0; z-index: 2; background: #eef3ff; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
 .fx-banner.season { border-color: #9fd8a8; box-shadow: 0 0 40px rgba(120,210,150,.3); background: linear-gradient(180deg, rgba(14,40,26,.92), rgba(12,18,30,.92)); } .fx-banner.season small, .fx-banner.season b { color: #d8f5dc; }
 
@@ -1564,3 +1540,39 @@ body.life-dying .yatri-jump, body.birth-on .yatri-jump { display: none; }
 /* the quiet HUD (live.js quiet): after a while unchanged, only the realm's name and the prana stay */
 .life-ui .world-head .life-hud > *, .life-ui .world-back, .life-ui .fx-panel { transition: opacity .8s; }
 .life-ui.quiet .world-head .life-hud > :not(.lh-prana), .life-ui.quiet .world-back, .life-ui.quiet .fx-panel { opacity: 0; pointer-events: none; }
+
+/* ---------- the map (worldMap.js): a small round one in the top-right corner, the whole land when opened ---------- */
+.wmap-mini { --mm: 132px; position: absolute; right: 18px; top: 18px; z-index: 7; width: var(--mm); height: var(--mm); padding: 0; border: 0; border-radius: 50%;
+  background: #0e101a; box-shadow: 0 8px 24px rgba(0, 0, 0, .5), 0 0 0 1px rgba(242, 181, 68, .35); cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.wmap-mini canvas { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.wmap-mini:hover { box-shadow: 0 8px 24px rgba(0, 0, 0, .5), 0 0 0 2px var(--gold-hi); }
+.wmap-mini:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+body.in-world .fx-panel { top: 166px; }
+body.in-world .world-hint { right: 164px; }
+body.life-dying .wmap-mini { display: none; }
+.wmap-full { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(4, 6, 14, .62); backdrop-filter: blur(4px); pointer-events: auto; }
+.wmap-full[hidden] { display: none; }
+.wmap-card { width: min(1100px, calc(100vw - 32px)); max-height: calc(100vh - 32px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 16px 18px;
+  background: var(--panel); border: 1px solid var(--line2); border-radius: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); overflow: hidden; }
+.wmap-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.wmap-head .kicker { margin: 0; }
+.wmap-head h2 { margin: 2px 0 0; font-size: 26px; } .wmap-head .sa { color: var(--gold); font-size: 17px; }
+.wmap-x { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line2); background: rgba(255, 255, 255, .04); color: var(--ink); font-size: 16px; cursor: pointer; }
+.wmap-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; min-height: 0; }
+.wmap-canvas { width: min(100%, calc(100vh - 170px)); aspect-ratio: 1; border-radius: 12px; display: block; justify-self: center; }
+.wmap-side { overflow: auto; min-height: 0; font-size: 14px; }
+.wmap-found { margin: 0 0 8px; color: var(--gold-hi); font-weight: 600; }
+.wmap-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 5px; }
+.wmap-list li { color: var(--ink); line-height: 1.3; } .wmap-list li.next { color: var(--gold-hi); }
+.wmap-list small { color: var(--muted); text-transform: uppercase; letter-spacing: .12em; font-size: 10px; }
+.wmap-hint { margin: 0; font-size: 12px; }
+@media (max-width: 720px), (max-height: 520px) {
+  .wmap-mini { --mm: 84px; right: 10px; top: 10px; }
+  body.in-world .fx-panel { top: 102px; }
+  body.in-world .world-hint { right: 104px; }
+  .wmap-card { padding: 10px 12px; gap: 6px; width: calc(100vw - 16px); max-height: calc(100vh - 16px); border-radius: 14px; }
+  .wmap-head h2 { font-size: 20px; } .wmap-hint { display: none; }
+  .wmap-x { width: 34px; height: 34px; }
+}
+@media (max-width: 720px) { body.in-world .world-head { right: 104px; } .wmap-body { grid-template-columns: 1fr; overflow: auto; } .wmap-canvas { width: 100%; } .wmap-side { overflow: visible; } }
+@media (max-height: 520px) and (min-width: 721px) { .wmap-body { grid-template-columns: minmax(0, 1fr) 220px; } .wmap-canvas { width: min(100%, calc(100vh - 80px)); } }

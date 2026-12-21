@@ -1114,4 +1114,10 @@ export default {
   "Find {0} palm-leaf manuscripts": "{0} ताड़पत्र पांडुलिपियाँ खोजें",
   "Old verses, kept in the ruin for one who would climb to them · +30 merit": "पुराने श्लोक, खंडहर में उसके लिए रखे जो चढ़कर पहुँचे · +30 योग्यता",
   "Jump or climb": "कूदें या चढ़ें",
+  // ---- the map (worldMap.js) ----
+  "A new place on your map": "आपके नक्शे पर एक नया स्थान",
+  "Go home to the village to eat (it is marked on your map), or take prasad at a shrine": "खाने के लिए गाँव में घर जाएँ (यह आपके नक्शे पर अंकित है), या किसी मंदिर में प्रसाद लें",
+  "No monster hunts you until you are {0}. Open your map (M) to find the shrines": "{0} वर्ष के होने तक कोई राक्षस आपका पीछा नहीं करता। मंदिर खोजने के लिए अपना नक्शा (M) खोलें",
+  "Show on the map": "नक्शे पर दिखाएँ",
+  "{0} · +5 merit": "{0} · +5 योग्यता",
 };

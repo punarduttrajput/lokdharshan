@@ -315,7 +315,7 @@ function live(q) {
       ${fest ? `<div class="life-fest"><b>Today is ${esc(fest.name)} <span class="sa">${fest.sa}</span></b><span>${esc(fest.text)}</span>${L.seen['v:' + fest.name] ? '<span class="muted">The vow is kept.</span>' : ''}<small>${esc(fest.source)}</small></div>` : ''}
       ${home ? '' : `<div class="life-fest"><b>You are in ${esc(R.name)} <span class="sa">${R.sa}</span></b><span>Bhurloka, the world of action, is where your life is lived. Its years pass here too.</span><button class="btn" data-lhome>${esc(R.home)}</button></div>`}
       <ul class="life-missions">${MISSIONS.filter((m) => shownMission(m, L)).map((m) => { const here = (m.realm || 'bhur') === realm, d = m.done(L);
-        return `<li class="${d ? 'done' : L.missions[m.id] === 'active' ? 'active' : ''}"><b>${d ? '✦' : '○'} ${esc(m.title)}</b><span>${esc(m.text)}</span>${d ? '' : !here ? `<small class="muted">In ${esc(REALMS[m.realm || 'bhur'].name)}</small>` : m.station ? `<button class="btn" data-lgo="${m.station}">Walk there</button>` : m.site ? `<button class="btn" data-lsite="${m.site}">Walk there</button>` : ''}</li>`; }).join('')}</ul>
+        return `<li class="${d ? 'done' : L.missions[m.id] === 'active' ? 'active' : ''}"><b>${d ? '✦' : '○'} ${esc(m.title)}</b><span>${esc(m.text)}</span>${d ? '' : !here ? `<small class="muted">In ${esc(REALMS[m.realm || 'bhur'].name)}</small>` : m.station ? `<button class="btn" data-lgo="${m.station}">Show on the map</button>` : m.site ? `<button class="btn" data-lsite="${m.site}">Show on the map</button>` : ''}</li>`; }).join('')}</ul>
       <h3>Chitragupta’s book so far</h3><ul class="life-ledger">${L.ledger.slice(-8).reverse().map((e) => `<li>${esc(e.note || e.type)}${e.punya ? ` <b>+${e.punya}</b>` : ''}${e.papa ? ` <b class="pp">+${e.papa} papa</b>` : ''}</li>`).join('') || '<li class="muted">Nothing yet.</li>'}</ul>`;
     card.classList.add('show'); card.scrollTop = 0;
   }
@@ -493,8 +493,9 @@ function live(q) {
     say({ kicker: `${s.name} · ${s.sa}`, title: 'Where will you be?', text: `${s.text} (${s.cost} tejas)`, src: 'Bhagavata Purana 11.15.4',
       buttons: [...places.map(({ st, i }) => [st.title, () => {
         if (!pay()) { toast('Too little tejas', `${s.name} needs ${s.cost}`); return; }
-        const sp = open.Y.spots[i], [x, z] = open.Y.trail[Math.max(0, sp.at - 6)];
-        w.place(x, z, Math.atan2(sp.x - x, sp.z - z)); w.go(i);
+        // set down at the place's edge, on the side the path comes from, facing it: it opens there
+        const sp = open.Y.spots[i], [x, z] = open.Y.trail[Math.max(0, sp.at - 6)], d = Math.hypot(x - sp.x, z - sp.z) || 1, k = (sp.r + 3) / d;
+        w.place(sp.x + (x - sp.x) * k, sp.z + (z - sp.z) * k, Math.atan2(sp.x - x, sp.z - z));
         if (L.missions.prapti !== 'done') { L.missions.prapti = 'done'; soul.save(); toast(`You are at ${st.title}`, 'Mission complete: Reach'); } else toast(`You are at ${st.title}`);
       }]), ['Not now', null]] });
   }
@@ -683,6 +684,9 @@ function live(q) {
       } } : null,
       nextPlace: () => { if (home && (L.hunger || 0) > 70) return W.stations.findIndex((s) => s.id === 'dwellers'); // hungry: home to eat
         const m = MISSIONS.find((x) => !x.done(L) && x.station && (x.realm || 'bhur') === realm && shownMission(x, L)) || (!home && { station: 'arrive' }); return m ? W.stations.findIndex((s) => s.id === m.station) : -1; },
+       // the map: the open missions' sites marked, and a new place found worth a little merit (never karma)
+      mapMarks: () => MISSIONS.filter((m) => m.site && !m.done(L) && (m.realm || 'bhur') === realm && shownMission(m, L)).map((m) => { const p = sys?.sites.at(m.site); return p && { kind: 'site', x: p.x, z: p.z, label: m.title }; }).filter(Boolean),
+      onDiscover: (i, title) => { gain(5); toast('A new place on your map', `${title} · +5 merit`); },
       onStation, onReady: () => lifeVeil.ready(),
       onLeave: () => { at = -1; strip.classList.remove('show'); card.classList.remove('show'); clearTimeout(darshanT); },
       life: (api) => { open.Y = api.Y; open.ground = api.ground; open.walkable = api.walkable; sys = lifeSystem(L, { fast, realm,
@@ -713,7 +717,7 @@ function live(q) {
         onTend: (a) => { soul.record('tend', { what: a.K.name.toLowerCase() }); toast('You feed the cow', '+3 punya · seva'); goal('tends'); if (today()?.id === 'purnima') vow('Purnima'); hud(); },
         onHarm: (a) => { if (a.harmed) return; a.harmed = true; soul.record('harm', { what: a.K.name.toLowerCase() }); toast(`You struck a ${a.K.name.toLowerCase()}`, '+4 papa · it did you no harm'); hud(); },
         onBitten: () => { toast('A naga bites you!', 'Venom burns: get away, and let it be'); hud(); },
-        onHungry: () => toast('You are hungry', 'Follow the diyas home to the village to eat, or take prasad at a shrine'),
+        onHungry: () => toast('You are hungry', 'Go home to the village to eat (it is marked on your map), or take prasad at a shrine'),
         onSpare: (a) => { soul.record('spare', { what: 'naga' }); toast('The naga goes its way', '+2 punya · you stood still'); hud(); },
         // the turning of the hours (the first call only says where the life begins, and is not announced)
         // (only the hours that change the play are told: night, when the bhutas come, and Brahma muhurta)
@@ -777,7 +781,7 @@ function live(q) {
     }
     if (home && L.from) { delete L.from; soul.save(); }
     // a child's first steps: watched over, and shown the way
-    if (home && L.age < SAFE_AGE && !seen(L, 'h:safe')) { L.seen['h:safe'] = 1; whenOpen(() => toast('You are a child, watched over', `No monster hunts you until you are ${SAFE_AGE}. Follow the diyas to the shrines`)); }
+    if (home && L.age < SAFE_AGE && !seen(L, 'h:safe')) { L.seen['h:safe'] = 1; whenOpen(() => toast('You are a child, watched over', `No monster hunts you until you are ${SAFE_AGE}. Open your map (M) to find the shrines`)); }
     if (!home && !L.seen['r:' + realm]) { L.seen['r:' + realm] = 1; whenOpen(() => toast(`${R.name} · ${R.sa}`, R.arrive)); }
     if (fast > 1) window.__life = { w, sys, L, onStation, Y: open.Y, ground: open.ground, walkable: open.walkable, realm, travel }; // ?fast is for testing: years pass 25× faster
   });
@@ -805,7 +809,8 @@ function live(q) {
       const nx = L.tags.renounced ? null : SIDDHIS.find((s) => (L.tapas || 0) < s.need), nv = VISIONS.find((v) => !seen(L, 'v:' + v.name));
       toast('You sit in tapas', nx ? `Be still. ${nx.name} comes at ${nx.need} tapas; you have ${Math.floor(L.tapas || 0)}` : nv ? `Be still. A vision of ${nv.name} comes at ${nv.need} tapas; you have ${Math.floor(L.tapas || 0)}` : 'Be still, and tejas gathers'); }
     else if (t.closest('[data-loffer]') && at >= 0) { const n = L.punya; soul.record('offer', { amount: n, where: W.stations[at].title }); toast('You offer the fruit of your deeds', `${n} punya given up · bhakti grows`); t.closest('[data-loffer]').remove(); if (today()?.id === 'purnima') vow('Purnima'); hud(); }
-    else if (t.closest('[data-lsite]')) { const p = sys?.sites.at(t.closest('[data-lsite]').dataset.lsite); card.classList.remove('show'); if (p) w?.walkTo(p.x, p.z); }
+    // (no guide walks the yatri: the map opens on the place, and the walk is theirs)
+    else if (t.closest('[data-lsite]')) { const p = sys?.sites.at(t.closest('[data-lsite]').dataset.lsite); card.classList.remove('show'); if (p) w?.showMap({ x: p.x, z: p.z }); }
     else if (t.closest('[data-lgo]')) { const i = W.stations.findIndex((s) => s.id === t.closest('[data-lgo]').dataset.lgo); card.classList.remove('show'); if (i >= 0) w?.go(i); }
   };
   document.addEventListener('click', onClick);

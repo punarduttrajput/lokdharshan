@@ -631,6 +631,7 @@ export function createReal(ctx) {
   let air = null; // the sunlit air of a world that has one (post.js): its sun, and its mist
   let waterFx = null; // its water's shallows, mirror and glitter (water.js; Bhurloka)
   let climate = null; // its climates' shares at a point (Bhurloka; weather.js's CLIMATES)
+  let bounds = null; // the land the map shows: a centre and a radius (Bhurloka; elsewhere the map fits the stations)
   const anims = []; // per-frame animations of station scenes (waterfalls, fire, the Earth rising)
   const staticShadows = () => { if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; shadowsPending = true; } };
   scene.background = null;
@@ -648,7 +649,7 @@ export function createReal(ctx) {
     scene.fog = new THREE.FogExp2(C('#cdb796'), 0.0014);
     photoSky('bhur', '#cdb796', { dir: sunDir, gold: 1 });
     const sunL = lights({ sunDir, sun: '#ffbc72', sunI: 3.3, sky: '#a3b9e2', hemiI: 0.5, extent: 400, map: low ? 2048 : 4096 });
-    const WL = -0.9; waterLevel = WL;
+    const WL = -0.9; waterLevel = WL; bounds = { x: 0, z: 0, r: 395 };
     air = { dir: sunDir, light: sunL, i0: sunL.intensity, mist: { y: WL + 0.9, h: 7, k: 0.002 } };
     // (the sea's sheet and the ground's heights are filled in by build: water.js reads them once the world is made)
     waterFx = { mat: null, mesh: null, level: WL, grid: () => grid, dir: sunDir, light: sunL, i0: sunL.intensity };
@@ -1935,7 +1936,7 @@ export function createReal(ctx) {
   return {
     kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air, get water() { return waterFx?.mesh ? waterFx : null; },
     // the climates' shares at a point (Bhurloka; null elsewhere): weather.js lets rain or snow fall by them
-    climate,
+    climate, bounds,
     // where the yatri's feet are: the ground, or a bridge deck over a river
     // (or a ruin's platform the yatri stands over: its top, an oriented box; lokaWorld's walk asks a jump or a climb
     // for one higher than a step)

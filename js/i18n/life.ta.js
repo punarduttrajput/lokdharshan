@@ -1113,4 +1113,10 @@ export default {
   "Find {0} palm-leaf manuscripts": "{0} ஓலைச்சுவடிகளைக் கண்டுபிடியுங்கள்",
   "Old verses, kept in the ruin for one who would climb to them · +30 merit": "பழைய பாடல்கள், ஏறிச் செல்பவருக்காக இடிபாட்டில் காக்கப்பட்டவை · +30 தகுதி",
   "Jump or climb": "தாவு அல்லது ஏறு",
+  // ---- the map (worldMap.js) ----
+  "A new place on your map": "உங்கள் வரைபடத்தில் ஒரு புதிய இடம்",
+  "Go home to the village to eat (it is marked on your map), or take prasad at a shrine": "சாப்பிட கிராமத்தில் வீட்டுக்குச் செல்லுங்கள் (அது உங்கள் வரைபடத்தில் குறிக்கப்பட்டுள்ளது), அல்லது ஒரு சன்னதியில் பிரசாதம் பெறுங்கள்",
+  "No monster hunts you until you are {0}. Open your map (M) to find the shrines": "{0} வயது ஆகும் வரை எந்த அரக்கனும் உங்களைத் துரத்தாது. சன்னதிகளைக் கண்டறிய உங்கள் வரைபடத்தை (M) திறங்கள்",
+  "Show on the map": "வரைபடத்தில் காட்டு",
+  "{0} · +5 merit": "{0} · +5 தகுதி",
 };

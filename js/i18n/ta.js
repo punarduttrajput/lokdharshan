@@ -238,4 +238,18 @@ export default {
   // ---- the account button ----
   "Guest · sign in": "விருந்தினர் · உள்நுழைக",
   "Signed in": "உள்நுழைந்துள்ளீர்கள்",
+  // ---- the map (worldMap.js) ----
+  "Open the map": "வரைபடத்தைத் திற",
+  "Map (M)": "வரைபடம் (M)",
+  "Map of {name}": "{name} வரைபடம்",
+  "Map": "வரைபடம்",
+  "Close the map": "வரைபடத்தை மூடு",
+  "The map fills in as you walk. M or Esc closes it.": "நீங்கள் நடக்க நடக்க வரைபடம் நிரம்புகிறது. M அல்லது Esc அதை மூடும்.",
+  "N": "வ",
+  "A place not yet found": "இன்னும் கண்டறியப்படாத இடம்",
+  "next": "அடுத்து",
+  "Your full yatra: darshans, and saving your progress ›": "உங்கள் முழு யாத்திரை: தரிசனங்கள், மற்றும் முன்னேற்றத்தைச் சேமித்தல் ›",
+  "Good. The small map at the top shows where you are. Press M, or click it, to open the whole map and find the next place.": "நல்லது. மேலே உள்ள சிறிய வரைபடம் நீங்கள் எங்கே இருக்கிறீர்கள் என்று காட்டுகிறது. முழு வரைபடத்தைத் திறந்து அடுத்த இடத்தைக் கண்டறிய M அழுத்துங்கள், அல்லது அதைச் சொடுக்குங்கள்.",
+  "Good. The small map at the top shows where you are. Tap it to open the whole map and find the next place.": "நல்லது. மேலே உள்ள சிறிய வரைபடம் நீங்கள் எங்கே இருக்கிறீர்கள் என்று காட்டுகிறது. முழு வரைபடத்தைத் திறந்து அடுத்த இடத்தைக் கண்டறிய அதைத் தொடுங்கள்.",
+  "Every world holds more than its path shows. Look for what glints off the path, and climb where you can. Go well, yatri!": "ஒவ்வொரு உலகிலும் அதன் பாதை காட்டுவதைவிட அதிகம் உள்ளது. பாதைக்கு அப்பால் மின்னுவதைத் தேடுங்கள், முடிந்த இடத்தில் ஏறுங்கள். நலமாகச் செல்லுங்கள், யாத்ரீகரே!",
 };

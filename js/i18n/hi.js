@@ -236,4 +236,18 @@ export default {
   // ---- the account button ----
   "Guest · sign in": "अतिथि · साइन इन",
   "Signed in": "साइन इन हैं",
+  // ---- the map (worldMap.js) ----
+  "Open the map": "नक्शा खोलें",
+  "Map (M)": "नक्शा (M)",
+  "Map of {name}": "{name} का नक्शा",
+  "Map": "नक्शा",
+  "Close the map": "नक्शा बंद करें",
+  "The map fills in as you walk. M or Esc closes it.": "जैसे-जैसे आप चलते हैं, नक्शा भरता जाता है। M या Esc से यह बंद होता है।",
+  "N": "उ",
+  "A place not yet found": "एक स्थान जो अभी मिला नहीं",
+  "next": "अगला",
+  "Your full yatra: darshans, and saving your progress ›": "आपकी पूरी यात्रा: दर्शन, और प्रगति सहेजना ›",
+  "Good. The small map at the top shows where you are. Press M, or click it, to open the whole map and find the next place.": "बहुत अच्छे। ऊपर का छोटा नक्शा दिखाता है कि आप कहाँ हैं। पूरा नक्शा खोलने और अगला स्थान खोजने के लिए M दबाएँ, या उस पर क्लिक करें।",
+  "Good. The small map at the top shows where you are. Tap it to open the whole map and find the next place.": "बहुत अच्छे। ऊपर का छोटा नक्शा दिखाता है कि आप कहाँ हैं। पूरा नक्शा खोलने और अगला स्थान खोजने के लिए उसे छुएँ।",
+  "Every world holds more than its path shows. Look for what glints off the path, and climb where you can. Go well, yatri!": "हर लोक में उसके मार्ग से कहीं अधिक है। मार्ग से हटकर जो चमके उसे खोजें, और जहाँ चढ़ सकें वहाँ चढ़ें। शुभ यात्रा, यात्री!",
 };
