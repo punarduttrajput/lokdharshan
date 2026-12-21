@@ -4,7 +4,7 @@
 // browser first, so play never waits on the network; when the player is signed in, cloud.js sends the same events to
 // the server, which gives the verdict and chooses the birth (Phase C).
 import { rule, birthOf, seeded, AGE0 } from './karma.js';
-import { defending, toEvents } from './judge.js';
+import { defending, toEvents, OFTEN, PER_YEAR, FIRST } from './judge.js';
 import { tithiOf } from './tithi.js';
 
 const KEY = 'lokdharshan.soul.v1', REV = KEY + '.rev', VERSION = 2;
@@ -48,7 +48,8 @@ const storedRev = () => { try { return +(store()?.getItem(REV)) || 0; } catch { 
 // open on one life do not take up each other's saves in turn for ever (each taking-up redraws, and a redraw saves)
 let lastBody = '';
 const body = () => { const { rev, savedAt, ...rest } = S; return JSON.stringify(rest); };
-export const save = () => {
+// quiet: the cloud's own bookkeeping (cloud.js), which is not news to send again (onSave would schedule another sync)
+export const save = (quiet = false) => {
   // another tab has taken up this soul's newer save: this tab's world is out of date, and writes nothing
   if (stale) return;
   // another tab saved since this one last read: its save stands, and is taken up here instead of written over
@@ -56,7 +57,7 @@ export const save = () => {
   const b = body(); if (b === lastBody && storage.ok) return;
   S.rev = Math.max(S.rev || 0, storedRev()) + 1; S.savedAt = Date.now();
   if (write(KEY, S)) { lastBody = b; try { store()?.setItem(REV, String(S.rev)); } catch { /* the save itself holds rev */ } }
-  hooks.forEach((f) => f(S));
+  if (!quiet) hooks.forEach((f) => f(S));
 };
 // another tab's save: the soul in memory follows it, and the page is drawn again ('soul-adopted', main.js). A hidden
 // tab waits until it is looked at, and a run of saves is drawn once, so a tab does not rebuild its world at each save
@@ -73,7 +74,11 @@ globalThis.addEventListener?.('storage', (e) => {
 });
 globalThis.document?.addEventListener?.('visibilitychange', () => { if (stale && document.visibilityState === 'visible') taken(); });
 // another device's save, taken up whole (cloud.js); cloudAt: the cloud row's updated_at it came with
-export const adopt = (state, owner, cloudAt = null) => { const rev = S.rev; S = migrate({ ...state, owner, cloudAt, rev }); S.synced = S.rev + 1; save(); };
+// (cloudAt is set after migrate: a copy of the old shape, without v, would have it cleared, and be pulled again and again)
+export const adopt = (state, owner, cloudAt = null) => { const rev = S.rev; S = migrate({ ...state, owner, rev }); S.cloudAt = cloudAt; S.synced = S.rev + 1; save(); };
+// the soul here, kept aside under its own key before another is taken up in its place (cloud.js: a guest soul replaced
+// by the account's); false when it could not be written
+export function keepAside(tag) { const k = KEY + '.' + tag; let had = null; try { had = store()?.getItem(k); } catch { /* none */ } return write(had == null ? k : k + '.' + Date.now(), S); }
 export const setOwner = (owner) => { S.owner = owner; save(); };
 // a different account signs in: the soul here is put aside under its owner's key (taken up again when they come
 // back), and this account's own, if it was put aside here before, comes in its place; else a blank soul, filled from
@@ -134,7 +139,9 @@ export function reborn(b) {
 }
 // the server's verdict: its numbers stand in place of this browser's
 // (the server's reading of a death defending others stands too, so the court's scenes agree with its verdict)
-export function judged(v) { const L = S.life; if (!L || !v?.end) return; L.judged = v; L.punya = v.punya; L.papa = v.papa; if (v.g) L.g = v.g; if (L.cause && typeof v.protecting === 'boolean') L.cause.protecting = v.protecting; save(); }
+// (once a verdict has been read, here or by the server, a late one is let be: Svarga may have spent the punya, a naraka
+// purified the papa, and the ending is already shown)
+export function judged(v) { const L = S.life; if (!L || !v?.end || L.judged || L.verdict) return; L.judged = v; L.punya = v.punya; L.papa = v.papa; L.atJudgement = { punya: v.punya, papa: v.papa }; if (v.g) L.g = v.g; if (L.cause && typeof v.protecting === 'boolean') L.cause.protecting = v.protecting; save(); }
 // the verdict this browser reads, once: decided at the first reading of the book and kept, so the punya spent in
 // Svarga or the papa purified in a naraka cannot change it when the court is shown again (a reload)
 export function verdictOnce(read) { const L = S.life; if (!L) return null; if (!L.verdict) { L.verdict = read(L); L.atJudgement = { punya: L.punya, papa: L.papa }; save(); } return L.verdict; }
@@ -142,8 +149,12 @@ export function verdictOnce(read) { const L = S.life; if (!L) return null; if (!
 // ---- Chitragupta's book: one event per act ----
 export function record(type, data = {}) {
   const L = S.life; if (!L || L.cause) return null;
-  const r = rule(type, data);
-  const e = { t: Math.round(L.age * 10) / 10, type, ...data, punya: r.punya || 0, papa: r.papa || 0, g: r.g || null, note: r.note };
+  let r = rule(type, data);
+  // the acts that can be done over and over count only so often, as the server's judge counts them (judge.js OFTEN,
+  // PER_YEAR, FIRST): beyond that they are written, with nothing to them (a creature fed again after a reload, say)
+  const kind = OFTEN[type], t = Math.round(L.age * 10) / 10;
+  if (kind) { L.often ??= {}; if ((L.often[kind] || 0) >= FIRST + PER_YEAR[kind] * Math.max(0, t - AGE0)) r = { note: r.note }; else L.often[kind] = (L.often[kind] || 0) + 1; }
+  const e = { t, type, ...data, punya: r.punya || 0, papa: r.papa || 0, g: r.g || null, note: r.note };
   L.ledger.push(e);
   L.punya += e.punya; L.papa += e.papa;
   if (r.g) for (const k in r.g) L.g[k] += r.g[k];

@@ -61,12 +61,12 @@ export const MISSIONS = [
   { id: 'ekachakra', title: 'Ekachakra’s cart', text: 'The village must send Baka a cart of food, and its driver, every week. Go with the cart and bring the carter home.', station: 'dwellers', from: 12, done: (L) => L.missions.ekachakra === 'done' },
   { id: 'yajna', title: 'The rishi’s fire', text: 'In the forest a rishi keeps a sacrificial fire, and rakshasas break it by night. Guard it through one night.', site: 'yajna', from: 12, done: (L) => L.missions.yajna === 'done' },
   { id: 'yaksha', title: 'The yaksha’s lake', text: 'A yaksha keeps a lake in the forest. Answer his questions before you drink.', site: 'lake', from: 12, done: (L) => L.missions.yaksha === 'done' },
-  { id: 'gajendra', title: 'Gajendra', text: 'An elephant has come to the yaksha’s lake to bathe. Something is wrong.', site: 'lake', from: 24, done: (L) => !!L.missions.gajendra },
+  { id: 'gajendra', title: 'Gajendra', text: 'An elephant has come to the yaksha’s lake to bathe. Something is wrong.', site: 'lake', from: 24, done: (L) => L.missions.gajendra === 'done' },
   { id: 'astras', title: 'The rishi’s astras', text: 'After each deed of protection, go back to the rishi: he teaches Agneya for his fire, Varuna for Gajendra, Vayavya for the yaksha’s answers.', site: 'yajna', from: 12, needs: 'yajna', done: (L) => (L.astras || []).length >= 3 },
   // Phase E: the last four siddhis, and the worlds they open (realm: the world a mission's place is in)
   { id: 'prapti', title: 'Reach', text: 'With prapti, be at once at a tirtha where you have had darshan.', after: 'prapti', done: (L) => L.missions.prapti === 'done' },
   { id: 'rise', title: 'The middle air', text: 'Your laghima runs deep now. Hold it anywhere under the open sky, and rise on the wind to Bhuvarloka.', after: 'prapti', done: (L) => L.missions.rise === 'done' },
-  { id: 'siddha', title: 'A siddha in the clouds', text: 'Among the beings of Bhuvarloka a siddha sits in meditation, and the pishachas of the middle air gather round him.', realm: 'bhuvar', station: 'dwellers', needs: 'rise', done: (L) => !!L.missions.siddha && L.missions.siddha !== 'active' },
+  { id: 'siddha', title: 'A siddha in the clouds', text: 'Among the beings of Bhuvarloka a siddha sits in meditation, and the pishachas of the middle air gather round him.', realm: 'bhuvar', station: 'dwellers', needs: 'rise', done: (L) => L.missions.siddha === 'done' },
   { id: 'descend', title: 'Into the earth', text: 'A cave opens in the cliffs of the west. Pass down through the rock with prakamya, or slip through it as small as an atom with anima.', site: 'cave', after: 'prakamya', done: (L) => L.missions.descend === 'done' },
   { id: 'bali', title: 'Bali’s court', text: 'In Sutala, richer than Svarga, Bali Maharaja receives guests, and the Lord himself keeps his door.', realm: 'sutala', station: 'bali', needs: 'descend', done: (L) => seen(L, 's:bali') },
   { id: 'nagas', title: 'Bhogavati', text: 'In Patala, see the city of the nagas, lit by the jewels on their hoods.', realm: 'patala', station: 'wonder1', needs: 'descend', done: (L) => seen(L, 's:bhogavati') },
@@ -408,13 +408,20 @@ function live(q) {
   function atLake() {
     if (L.age < 12) { toast('A still lake in the forest', 'Someone watches from the shore'); return; }
     if (L.missions.yaksha !== 'done') { yakshaAsks(); return; }
-    if (!L.missions.gajendra && L.age >= 24 && sys.sites.gajendra()) { gajendra(); return; }
-    if ((L.hunger || 0) > 30) { sys.eat(15); toast('You drink from the yaksha’s lake', 'He lets you drink · hunger eased'); }
+    // (Gajendra left to the water is still held there when the yatri comes back)
+    if (L.missions.gajendra !== 'done' && L.age >= 24 && sys.sites.gajendra()) { gajendra(); return; }
+    if ((L.hunger || 0) > 30 && drink()) { sys.eat(15); toast('You drink from the yaksha’s lake', 'He lets you drink · hunger eased'); }
+  }
+  // the lake's water is drunk once a day, and it is a meal: it breaks an Ekadashi fast
+  function drink() {
+    const day = sys?.hours.day ?? 0; if (L.drankDay === day) return false; L.drankDay = day;
+    if (L.vrata?.fest === 'Ekadashi' && !L.vrata.ate && !L.seen['v:Ekadashi']) toast('You break the Ekadashi fast', 'The vow is for another Ekadashi now');
+    if (L.vrata) L.vrata.ate = true; return true;
   }
   function yakshaAsks() {
     say({ kicker: 'A voice from the shore', title: 'The yaksha’s lake', text: '“Stop! This lake is mine. Answer my questions, then drink, and take water away.” A figure of light stands on the shore. Your throat is dry.', src: 'Mahabharata, Aranyaka Parva (the Yaksha Prashna)',
       buttons: [['Answer him', () => { quiz(); return true; }],
-        ['Drink first; it is only water', () => { sys.faint(45); L.hunger = 0; if (!L.seen.drank) { L.seen.drank = 1; soul.record('drink'); } toast('You fall senseless at the water’s edge', '+2 papa · as the yaksha warned'); }],
+        ['Drink first; it is only water', () => { sys.faint(45); if (drink()) L.hunger = 0; if (!L.seen.drank) { L.seen.drank = 1; soul.record('drink'); } toast('You fall senseless at the water’s edge', '+2 papa · as the yaksha warned'); }],
         ['Leave the lake', null]] });
   }
   function quiz() {
@@ -432,7 +439,7 @@ function live(q) {
       }]) });
     };
     const done = () => {
-      if (right >= 2) { L.missions.yaksha = 'done'; soul.save(); sys.eat(30); hud();
+      if (right >= 2) { L.missions.yaksha = 'done'; drink(); soul.save(); sys.eat(30); hud();
         say({ kicker: 'The yaksha', title: 'Drink, and be refreshed', text: `“${right === 3 ? 'All three' : 'Two of three'}. You have listened to the wise. Drink, and take water with you.” As you drink, the figure on the shore smiles like someone you have always known.`, buttons: [['Drink', () => toast('Mission complete: The yaksha’s lake', 'Hunger eased · prana returns')]] }); }
       else say({ kicker: 'The yaksha', title: 'Not yet', text: `“${['None', 'One'][right]} of three. Go, and come back when you know more. The water will wait.”`, buttons: [['Leave the lake', null]] });
     };
@@ -658,8 +665,9 @@ function live(q) {
   // ---- death ----
   // the death is written at once (so leaving the page in the moment before the card shows cannot undo it)
   function die(cause) {
-    // fallen while those sent against others are still near: the life ends protecting them (Gita 2.37)
-    if (open?.Y && sys?.monsters.list.some((m) => PROTECT[m.tag] && m.state !== 'gone' && m.state !== 'dying' && Math.hypot(m.pos.x - open.Y.pos.x, m.pos.z - open.Y.pos.z) < 60)) cause.protecting = true;
+    // fallen to a monster's blow while those sent against others are still near: the life ends protecting them (Gita 2.37)
+    // (a death of hunger, a naga's bite or old age is not a death in a fight, whoever is near)
+    if (cause?.kind === 'slain' && open?.Y && sys?.monsters.list.some((m) => PROTECT[m.tag] && m.state !== 'gone' && m.state !== 'dying' && Math.hypot(m.pos.x - open.Y.pos.x, m.pos.z - open.Y.pos.z) < 60)) cause.protecting = true;
     clearTimeout(darshanT); soul.die(cause);
   }
   function death(cause) {
@@ -674,8 +682,10 @@ function live(q) {
   // ---- the world, with the life running in it ----
   // the rakshasa's figure is asked for at once, so the veil waits for it too
   if (home) import('./rakshasaFigure.js').then(({ loadRakshasa }) => loadRakshasa()).catch(() => {});
+  // (travel while this world is still loading mounts another life in its place: this load, superseded, stands down)
+  const mine = open, current = () => stage.isConnected && open === mine;
   Promise.all([import('../scene/lokaWorld.js'), import('../scene/loadProgress.js')]).then(([{ mountLokaWorld }, { veil }]) => {
-    if (!stage.isConnected) return;
+    if (!current()) return;
     // until the veil lifts the life waits (its clock, and anything that would hunt the yatri)
     // (what is said on arriving waits for the veil to lift, so it is said over the world and not over the loading)
     // a new life is first seen being born (birth.js): the HUD waits, the life's clock waits, then its title is shown
@@ -692,16 +702,19 @@ function live(q) {
     } });
     // (the ruins' manuscripts, found before the sets were kept, count among the palm leaves)
     if (home) for (const k in L.seen || {}) if (k.startsWith('relic:')) (L.found ??= {})[k] = 1;
+    // (a set's boon was once kept on L.boons, the Svarga boons' array, and lost at a reload: a whole set gives it back;
+    // its prana and merit were given when it was made whole, and are not given again)
+    for (const set in FIND_SETS) if (haveOf(L, set) >= FIND_SETS[set].n) (L.setBoons ??= {})[set] = 1;
     // a thing found: merit, and the set's boon once it is whole
     const found = (id) => { const set = setOf(id), S = FIND_SETS[set]; if (!S || L.found?.[id]) return;
       (L.found ??= {})[id] = 1; merit.count('finds'); gain(S.merit); if (set === 'leaf') { merit.count('relics'); goal('relics'); }
       toast(S.title, S.line);
-      if (haveOf(L, set) >= S.n && !L.boons?.[set]) { (L.boons ??= {})[set] = 1; if (set === 'shalagrama') L.pranaMax += 20; if (set === 'leaf') gain(150);
+      if (haveOf(L, set) >= S.n && !L.setBoons?.[set]) { (L.setBoons ??= {})[set] = 1; if (set === 'shalagrama') L.pranaMax += 20; if (set === 'leaf') gain(150);
         setTimeout(() => toast(S.name, S.boon), 2600); }
       soul.save(); };
     // the collection, in the map
     const collection = () => `<h4 class="wmap-h">${'Things found'}</h4><ul class="wmap-sets">${Object.entries(FIND_SETS).map(([k, S]) =>
-      `<li class="${L.boons?.[k] ? 'done' : ''}"><b>${S.name}</b><span>${haveOf(L, k)} / ${S.n}</span><small>${L.boons?.[k] ? S.boon : S.where}</small></li>`).join('')}</ul>`;
+      `<li class="${L.setBoons?.[k] ? 'done' : ''}"><b>${S.name}</b><span>${haveOf(L, k)} / ${S.n}</span><small>${L.setBoons?.[k] ? S.boon : S.where}</small></li>`).join('')}</ul>`;
     w = mountLokaWorld(stage, W, {
       startAt: 0, weather: home, reduceFlash: () => !feel().flash, // (the seasons of Bhurloka: weather.js)
       // the palm-leaf manuscripts in the ruins: one to find in each, once a life (merit and the day's goal; never karma)
@@ -796,7 +809,7 @@ function live(q) {
         if (realm === 'bhuvar' && L.missions.siddha === 'active') pishachas();
         return sys; },
     });
-    if (!stage.isConnected) { w.dispose(); return; }
+    if (!current()) { w.dispose(); return; }
     open.world = w; document.body.classList.add('free-walk'); fx.setSound(w.sound); fx.setWorld(w); fx.drawPanel();
     // the life waits under the veil (its years, its hunger, and the monsters), as the comment above says it does
     sync(); hud();
@@ -904,7 +917,8 @@ function live(q) {
   addEventListener('keydown', wake); addEventListener('pointerdown', wake);
   open.off = () => { document.removeEventListener('click', onClick); removeEventListener('pagehide', onHide); removeEventListener('keydown', onKeys);
     removeEventListener('keydown', onPauseKey); removeEventListener('blur', onAway); document.removeEventListener('visibilitychange', onAway);
-    removeEventListener('keydown', wake); removeEventListener('pointerdown', wake); cardWatch.disconnect(); clearTimeout(darshanT); offRecord(); fx.dispose(); soul.save(); };
+    removeEventListener('keydown', wake); removeEventListener('pointerdown', wake); cardWatch.disconnect(); clearTimeout(darshanT); offRecord(); fx.dispose(); soul.save();
+    pauseEl.remove(); coach(); }; // (the page itself stays on a travel to another world: what this life added to it goes)
 
   // the monster on the hunt nearest the yatri: its name and the blows it can still take
   let foeWas = '';
@@ -960,7 +974,9 @@ function court(stage) {
       soul.setLast(o.id); if (o.ripu) L.yields[o.ripu] = (L.yields[o.ripu] || 0) + 1; soul.save(); court(stage); };
     return;
   }
-  if (!L.judged && cloud.enabled) {
+  // (a verdict this browser has already read stands: the afterlife it led to may be under way, punya spent or papa
+  // purified, and a server's verdict arriving late must not refill them or change the ending: soul.judged)
+  if (!L.judged && !L.verdict && cloud.enabled) {
     show(stage, `<div class="jm-card"><p class="kicker">The court of Yama</p><div class="sa">चित्रगुप्त</div><h2>Chitragupta opens his book…</h2></div>`, sky('pitriloka'), 'after');
     cloud.judge(L).then((v) => { if (v?.end) soul.judged(v); if (stage.isConnected && soul.life() === L) courtOf(stage, L); });
     return;
@@ -1068,6 +1084,8 @@ function courtOf(stage, L) {
       if (!box.isConnected) { stop(); return; }
       soul.purify(1); const p = box.querySelector('#lifePapa'); if (p) p.textContent = L.papa;
       if (!L.papa) { stop(); box.innerHTML = '<p class="jm-samskara">The papa is purified. The soul goes on to be born again.</p><div class="row"><button class="btn gold" data-lfin>Be born again</button></div>'; const f = box.querySelector('[data-lfin]'); f.addEventListener('click', () => finish()); f.focus({ preventScroll: true }); } }, 160); };
+    // (held by a finger: no scrolling, and no long-press menu, takes the hold away)
+    b.style.touchAction = 'none'; b.style.webkitTouchCallout = 'none'; b.style.userSelect = 'none'; b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('pointerdown', start);
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((k) => b.addEventListener(k, stop));
     // held from the keyboard too: Space or Enter held down endures, released stops

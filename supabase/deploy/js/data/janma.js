@@ -27,15 +27,15 @@ export const SITUATIONS = [
   {"id":"bhogavati","options":[{"text":"Bow to the city, and go back to the life that is yours","g":{"s":1},"tags":["jnana"],"note":"You saw Bhogavati and went back to your own life"},{"text":"Stay a while among its pleasures","g":{"r":2},"ripu":"kama","note":"You lost years among the pleasures of Bhogavati"},{"text":"Take a jewel from a sleeping naga’s hood","g":{"t":2},"wrong":0,"ripu":"lobha","note":"You took a jewel from a naga’s hood"}]},
 ];
 export const YAKSHA = [
-  {"id":"earth","a":["A mother"]},
-  {"id":"sky","a":["A father"]},
-  {"id":"wind","a":["The mind"]},
-  {"id":"grass","a":["Thoughts"]},
-  {"id":"wonder","a":["Every day beings go to Yama’s house, yet those left behind live as if they never will"]},
-  {"id":"path","a":["The way the great ones have walked"]},
-  {"id":"pride","a":["Pride"]},
-  {"id":"anger","a":["Anger"]},
-  {"id":"friend","a":["The gifts they gave"]},
+  {"id":"earth","a":["A mother","A mountain of gold","The ocean"]},
+  {"id":"sky","a":["A father","Mount Meru","The pole star"]},
+  {"id":"wind","a":["The mind","Garuda","Lightning"]},
+  {"id":"grass","a":["Thoughts","The stars","Grains of sand"]},
+  {"id":"wonder","a":["Every day beings go to Yama’s house, yet those left behind live as if they never will","The sun rising each morning","The Ganga falling from Vishnu’s foot"]},
+  {"id":"path","a":["The way the great ones have walked","The way that brings the most wealth","Whatever way one’s mind likes"]},
+  {"id":"pride","a":["Pride","Wealth","Home"]},
+  {"id":"anger","a":["Anger","Food","Sleep"]},
+  {"id":"friend","a":["The gifts they gave","Their physician","Their enemies"]},
 ];
 export const LAST = { options: [
   {"id":"name"},

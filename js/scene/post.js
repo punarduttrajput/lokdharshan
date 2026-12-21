@@ -60,6 +60,8 @@ export function post(renderer, scene, camera, bloom, { grade = false } = {}) {
     render() { if (gp) gp.uniforms.uTime.value = performance.now() / 1000; if (bloom.enabled) composer.render(); else renderer.render(scene, camera); },
     setSize(w, h) { composer.setSize(w, h); },
     setPixelRatio(pr) { composer.setPixelRatio(pr); },
+    // frees the composer's and the bloom's GPU targets while the scene sleeps; three remakes them on the next draw
+    release() { composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); [bloom.renderTargetBright, ...(bloom.renderTargetsHorizontal || []), ...(bloom.renderTargetsVertical || [])].forEach((t) => t?.dispose()); },
     dispose() { composer.dispose(); bloom.dispose?.(); },
   };
 }

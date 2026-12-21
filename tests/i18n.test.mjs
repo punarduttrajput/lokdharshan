@@ -4,7 +4,7 @@
 import { pathToFileURL, fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { tx, normKey } = await import(pathToFileURL(root + '/js/i18n/index.js'));
-const { lifeKeys } = await import(pathToFileURL(root + '/tools/i18n-keys.mjs'));
+const { lifeKeys, uiKeys } = await import(pathToFileURL(root + '/tools/i18n-keys.mjs'));
 const D = { hi: { ...(await import(pathToFileURL(root + '/js/i18n/life.hi.js'))).default, ...(await import(pathToFileURL(root + '/js/i18n/hi.js'))).default },
   ta: { ...(await import(pathToFileURL(root + '/js/i18n/life.ta.js'))).default, ...(await import(pathToFileURL(root + '/js/i18n/ta.js'))).default } };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -17,6 +17,8 @@ for (const l of ['hi', 'ta']) {
   const bad = Object.entries(D[l]).filter(([k, v]) => holes(k) !== holes(v));
   ok(!bad.length, `${l}: every entry keeps its holes${bad.length ? ` (${bad.slice(0, 5).map(([k]) => JSON.stringify(k)).join(', ')})` : ''}`);
   const latin = Object.entries(D[l]).filter(([, v]) => !/[ऀ-ॿ஀-௿]/.test(v) && /[a-z]{4}/.test(v.replace(/\{\d+\}/g, '')));
+  const ui = [...uiKeys()].filter(([k]) => !D[l][k]);
+  ok(!ui.length, `${l}: every t('…') of the interface has an entry${ui.length ? ` (missing ${ui.length}: ${ui.slice(0, 5).map(([k, f]) => `${JSON.stringify(k)} in ${f}`).join(', ')})` : ''}`);
   ok(latin.length < 15, `${l}: entries are in ${l === 'hi' ? 'Devanagari' : 'Tamil script'} (${latin.length} in Latin letters only${latin.length ? `: ${latin.slice(0, 4).map(([k]) => k).join(', ')}` : ''})`);
 }
 

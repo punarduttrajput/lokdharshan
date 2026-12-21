@@ -80,7 +80,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
       const a = Y.heading + (back ? Math.PI : 0); Y.dash = { x: Math.sin(a), z: Math.cos(a), t: 0.25 };
     }
     const onKey = (e) => {
-      if (e.repeat || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
       const k = e.key.toLowerCase(); if (k === 'f') strike(); else if (k === 'q') dodge(); else if (k === 'g') tend();
     };
     addEventListener('keydown', onKey);
@@ -105,7 +105,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     const shrine = stations.find((s) => s.s.id === 'shiva');
     const nearShrine = () => !!shrine && Math.hypot(Y.pos.x - shrine.x, Y.pos.z - shrine.z) < (shrine.r || 8) + 9;
     // Phase D: the places of the story missions, and the astras
-    const St = earth ? createSites(api, L, M, A, siteHooks || {})
+    // (the raiders of the fire and the cart wait too, until the soul's first fight has been taught: stir())
+    const St = earth ? createSites(api, L, { ...M, add: (...a) => { const m = M.add(...a); if (!taught()) m.dormant = true; return m; } }, A, siteHooks || {})
       : { at: () => null, update() {}, nightfall() {}, daybreak() {}, guard() {}, startCart: () => false, gajendra: () => false, freeGajendra() {}, dispose() {}, route: null, lake: null, guarding: false, cartOn: false };
     // prakamya has need at the cave's mouth, where the way down is through the rock
     Sd.state.rock = () => { const c = St.at('cave'); return !!c && Math.hypot(Y.pos.x - c.x, Y.pos.z - c.z) < c.r + 6; };
@@ -205,7 +206,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         const part = DN.update(L.played, t); M.setNight(DN.night());
         if (part) { if (part.id === 'night') nightfall(); else if (part.id === 'dawn') daybreak(); onHour?.(part); }
         const years = (dt / 60) * YEARS_PER_MINUTE * fast;
-        L.hunger = Math.min(100, L.hunger + years * HUNGER_PER_YEAR * (L.boons?.cow ? 0.75 : 1)); // (Sarama's cows all home: slower)
+        L.hunger = Math.min(100, L.hunger + years * HUNGER_PER_YEAR * (L.setBoons?.cow ? 0.75 : 1)); // (Sarama's cows all home: slower)
         if (L.hunger > 70 && !hungerWarned) { hungerWarned = true; onHungry?.(); } else if (L.hunger < 50) hungerWarned = false;
         if (venom > 0) { venom -= dt; hurt(null, dt * 4, { kind: 'snakebite' }, false); }
         if (L.hunger >= 100) hurt(null, dt * 1.6, { kind: 'starvation' }, false);
@@ -214,7 +215,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         if (t - hudT > 0.2) { hudT = t; onHUD?.({ near: M.active().length }); }
       },
       // a mission can wake monsters at a place: they come for the yatri from there
-      raid(x, z, n = 2, tag, kinds = ['rakshasa']) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; let px = x + Math.sin(a) * 14, pz = z + Math.cos(a) * 14; if (!walkable(px, pz)) { px = x + Math.sin(a) * 7; pz = z + Math.cos(a) * 7; } made.push(M.add(kinds[k % kinds.length], px, pz, { tag })); } return made; },
+      raid(x, z, n = 2, tag, kinds = ['rakshasa']) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; let px = x + Math.sin(a) * 14, pz = z + Math.cos(a) * 14; if (!walkable(px, pz)) { px = x + Math.sin(a) * 7; pz = z + Math.cos(a) * 7; } made.push(M.add(kinds[k % kinds.length], px, pz, { tag, dormant: !taught() })); } return made; },
       revive() { Y.dead = false; Y.frozen = false; },
       // the yaksha's water drunk unasked: the yatri falls senseless at the shore (never to death)
       faint(n) { L.prana = Math.max(8, L.prana - n); calmT = 0; },

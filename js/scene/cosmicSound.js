@@ -6,7 +6,7 @@
 //   now and then a singing bowl, pitched low and left to ring out in a long made reverb
 // It follows the Sound setting (lokdharshan.sound), and like all sound in a browser it waits for a first
 // tap or key press, then fades in.
-import { soundOn } from './sound.js';
+import { soundOn, UNLOCK } from './sound.js';
 
 // Kept between visits to the title screen: the recordings, fetched and decoded once (in a context of their own, so
 // closing a sound never cuts a decoding short), and the reverb, made once for the device's sample rate.
@@ -32,7 +32,7 @@ export function createCosmicSound() {
   let closed = false, began = false, shut = false;
   const LEVEL = 0.8;
   // stop everything to come, and let the context go (now, or after the fade)
-  const quiet = () => { if (closed) return; closed = true; clearTimeout(bowlT); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
+  const quiet = () => { if (closed) return; closed = true; clearTimeout(bowlT); UNLOCK.forEach((ev) => removeEventListener(ev, unlock)); };
   const close = () => { quiet(); if (live === close) live = null; if (shut) return; shut = true; ctx.close().catch(() => {}); };
   live = close;
 
@@ -86,7 +86,7 @@ export function createCosmicSound() {
     });
   }
   const unlock = () => { if (ctx.state === 'suspended') ctx.resume().then(begin); else begin(); };
-  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+  UNLOCK.forEach((ev) => addEventListener(ev, unlock));
   if (ctx.state === 'running') begin();
 
   return {

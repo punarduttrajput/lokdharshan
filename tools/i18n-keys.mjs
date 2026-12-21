@@ -3,7 +3,8 @@
 // splits it at HTML tags (each piece is one text node on the page), and normalises it as js/i18n does at run time.
 //   node tools/i18n-keys.mjs            → prints the keys as JSON
 //   import { lifeKeys } from here       → the same list (tests/i18n.test.mjs checks the dictionaries against it)
-import { readFileSync } from 'node:fs';
+//   import { uiKeys } from here         → the t('…') literals of the rest of js/, checked the same way
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { normKey } from '../js/i18n/index.js';
 
@@ -85,6 +86,19 @@ export async function lifeKeys() {
   for (const k of await dataKeys()) if (!keys.has(k)) keys.set(k, 'data');
   return [...keys.keys()].sort();
 }
+// the interface outside a life: every literal passed to t('…') in js/ (the dictionaries themselves aside), looked up
+// whole as t() does, so each needs an entry of its own in hi.js / ta.js (or the life's dictionaries)
+export function uiKeys() {
+  const walk = (d) => readdirSync(new URL(d, ROOT), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}${e.name}/`) : e.name.endsWith('.js') ? [d + e.name] : []));
+  const keys = new Map();
+  for (const f of walk('js/').filter((f) => !f.startsWith('js/i18n/'))) {
+    for (const m of readFileSync(new URL(f, ROOT), 'utf8').matchAll(/(?<![\w.$])t\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)) {
+      const k = m[2].replace(/\\(.)/g, '$1'); if (/[A-Za-z]/.test(k) && !keys.has(k)) keys.set(k, f);
+    }
+  }
+  return keys; // key → the first file that uses it
+}
+
 // the names that fill a sentence's holes (a devata, a world, an inner enemy and its virtue), and the narakas the
 // court names, from the data files the life reads
 async function dataKeys() {

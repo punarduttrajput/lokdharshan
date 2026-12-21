@@ -105,7 +105,7 @@ export function createWeather({ scene, renderer, camera, own = (x) => x, quality
     uWind: { value: new THREE.Vector2() }, uCenter: { value: new THREE.Vector3() }, uBox: { value: BOX.clone() }, uMap: { value: texture('dot') }, uColor: { value: new THREE.Color('#fff') }, uOpacity: { value: 0 } };
   const mat = own(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: false }));
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
-  const dbs = new THREE.Vector2();
+  const dbs = new THREE.Vector2(), ST = { season: null, kind: null, k: 0, zone: null, fade: 1, sound: null }, SND = {}, NONE = Object.freeze({});
 
   // the ritu; what falls now (kind) and how strongly (k, eased toward the place's own); what should fall here
   let ritu = 0, R = RITUS[0], kind = null, k = 0, want = { kind: null, k: 0, zone: null }, fogK = 1, nextFlash = 6, t = 0, look = 0;
@@ -121,7 +121,9 @@ export function createWeather({ scene, renderer, camera, own = (x) => x, quality
     set(season) { const i = typeof season === 'number' ? ((season % 6) + 6) % 6 : RITUS.findIndex((x) => x.id === season); if (i < 0) return; ritu = i; R = RITUS[i]; look = 0; },
     // season: the ritu; kind and k: what is falling, how strongly; zone: the climate the place mostly is;
     // sound: what is heard of it (at its strength already); fade: 1 (the strength is in sound)
-    get state() { const K = kind && KINDS[kind]; return { season: R.id, kind: k > 0.02 ? kind : null, k, zone: want.zone, fade: 1, sound: K ? Object.fromEntries(Object.entries(K.sound).map(([n, v]) => [n, v * k])) : {} }; },
+    // (one object, filled in place: the world reads it every frame)
+    get state() { const K = kind && KINDS[kind]; ST.season = R.id; ST.kind = k > 0.02 ? kind : null; ST.k = k; ST.zone = want.zone;
+      if (K) { const o = (SND[kind] ??= {}); for (const n in K.sound) o[n] = K.sound[n] * k; ST.sound = o; } else ST.sound = NONE; return ST; },
     update(dt, center) {
       t += dt; U.uTime.value = t;
       if (center) U.uCenter.value.copy(center);

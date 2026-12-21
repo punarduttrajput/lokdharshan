@@ -24,6 +24,11 @@ export const verseBlock = (v) => `<figure class="verse" id="${v.id}">
 export const versesSection = (key, title = 'In the scriptures') => { const vs = versesFor(key); return vs.length ? `<section class="verses"><h2>${title}</h2>${vs.map(verseBlock).join('')}</section>` : ''; };
 const tierName = { urdhva: 'Upper world', bhu: 'The middle world', adho: 'Lower world (bila-svarga)', beyond: 'Beyond the egg', between: 'Between the worlds', beneath: 'Beneath the worlds' };
 const orbBg = ([a, b]) => `radial-gradient(circle at 35% 30%, ${a}, ${b} 75%)`;
+// a shape on a map that is pressed like a button (main.js gives it Enter and Space)
+const pick = (name) => `tabindex="0" role="button" aria-label="${esc(name)}"`;
+// with reduced motion asked for, the SVG's own (SMIL) animations are left out: CSS cannot stop them
+const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vName = (id) => VARSHAS.find((v) => v.id === id)?.name || id;
 const devataCard = (d) => `<a class="card" href="${d.link || '#/devata/' + d.id}">${emblem(d.emblem)}<h3>${esc(d.name)}</h3><span class="sa">${d.sa}</span><p>${esc(d.role)}</p></a>`;
 
 // ---------------------------------------------------------------- Lokas (list)
@@ -47,7 +52,9 @@ export function lokasView() {
 export function lokaView(id) {
   const L = lokaById(id); if (!L) return notFound();
   const i = LOKAS.indexOf(L), up = i > 0 ? LOKAS[i - 1] : null, down = i >= 0 && i < LOKAS.length - 1 ? LOKAS[i + 1] : null;
-  const rulers = (L.rulers || []).map(devataById).filter(Boolean);
+  // a ruler may be a graha (Rahu in Bhuvarloka): it is shown as one, linking to its own page
+  const asCard = (g) => g && { name: g.name, sa: g.sa, emblem: g.emblem, role: g.kind, link: '#/graha/' + g.id };
+  const rulers = (L.rulers || []).map((r) => devataById(r) || asCard(grahaById(r))).filter(Boolean);
   const also = DEVATAS.filter((d) => d.abode.includes(L.id) && !L.rulers?.includes(d.id));
   const links = { bhur: ['#/bhumandala', 'Explore Bhu-mandala and Mount Meru'], bhuvar: ['#/grahas', 'See the Sun, Moon and grahas'], svar: ['#/grahas', 'See the heavenly bodies and Dhruva'], dhruvaloka: ['#/graha/dhruva', 'Dhruva among the grahas'] }[L.id];
   const mini = `<nav class="minimap" aria-label="All worlds"><h3>Journey</h3>${LOKAS.map((l) => `${l.id === 'bhur' ? '<div class="earth-line"></div>' : ''}<a href="#/loka/${l.id}" class="${l.id === L.id ? 'on' : ''}" style="--c:${l.colors[0]}"><i style="width:${l.tier === 'bhu' ? 40 : 26 + Math.abs(l.level) * 2}px;background:${orbBg(l.colors)}"></i>${esc(l.name)}</a>${l.id === 'bhur' ? '<div class="earth-line"></div>' : ''}`).join('')}
@@ -110,7 +117,7 @@ export function devatasView(filter = 'all') {
   const list = DEVATAS.filter((d) => filter === 'all' || d.group === filter);
   return `${celestialBg(5, ['#4A2A7A', '#1A3A7A', '#8A5A1A'])}<div class="page fade-in"><header class="page-head"><p class="kicker">Devatas and beings of the worlds</p><h1>Devatas</h1>
     <p>The gods, guardians, sages, nagas and asuras who live in each realm. Each is shown by a traditional emblem: the weapon, instrument or sign they carry.</p></header>
-    <div class="filters" role="tablist">${groups.map((g) => `<button role="tab" data-filter="${g}" class="${g === filter ? 'on' : ''}" aria-selected="${g === filter}">${g === 'all' ? 'All' : GROUPS[g]}</button>`).join('')}</div>
+    <div class="filters" role="group" aria-label="Show">${groups.map((g) => `<button type="button" data-filter="${g}" class="${g === filter ? 'on' : ''}" aria-pressed="${g === filter}">${g === 'all' ? 'All' : GROUPS[g]}</button>`).join('')}</div>
     <div class="cards">${list.map((d) => `<a class="card devata-card" href="${d.link || '#/devata/' + d.id}"><span class="em-halo">${halo(92, '#F2B544')}${emblem(d.emblem)}</span><h3>${esc(d.name)}</h3><span class="sa">${d.sa}</span><p>${esc(d.role)}</p>
       <div class="meta">${d.abode.map(lokaById).filter(Boolean).slice(0, 3).map((l) => `<span class="chip gold">${esc(l.name)}</span>`).join('')}</div></a>`).join('')}</div></div>`;
 }
@@ -132,7 +139,7 @@ export function devataView(id) {
 export function bhumandalaView(tab = 'dvipas') {
   return `${celestialBg(61, ['#1A4A6A', '#2A2A7A', '#8A6A1A'])}<div class="page fade-in"><header class="page-head"><p class="kicker">Bhu-mandala · the earthly disc</p><h1>Seven islands, seven seas</h1>
     <p>Mount Meru stands at the centre of Jambudvipa. Around it, island-continents and oceans alternate in rings, each dvipa twice as wide as the last, out to a land of gold and the Lokaloka mountain at the edge of light (SB 5.16–5.20). Click any ring.</p></header>
-    <div class="tabs" role="tablist"><button data-tab="dvipas" class="${tab === 'dvipas' ? 'on' : ''}">Seven dvipas</button><button data-tab="jambu" class="${tab === 'jambu' ? 'on' : ''}">Jambudvipa &amp; Meru</button></div>
+    <div class="tabs" role="group" aria-label="Map"><button type="button" data-tab="dvipas" class="${tab === 'dvipas' ? 'on' : ''}" aria-pressed="${tab === 'dvipas'}">Seven dvipas</button><button type="button" data-tab="jambu" class="${tab === 'jambu' ? 'on' : ''}" aria-pressed="${tab === 'jambu'}">Jambudvipa &amp; Meru</button></div>
     <div class="bm-wrap"><div>${tab === 'dvipas' ? dvipaMap() : jambuMap()}</div><div class="bm-panel" id="bmPanel">${tab === 'dvipas' ? dvipaInfo('jambu') : varshaInfo('ilavrita')}</div></div>
     <p class="note" style="margin-top:28px">Rings are drawn wider than true scale so that the inner dvipas stay visible. In the texts each dvipa is twice as wide as the one inside it, so Pushkara is 64 times the width of Jambudvipa.</p>
     <div class="loka-main" style="max-width:820px;margin-top:40px">${versesSection('bhumandala')}</div></div>`;
@@ -146,7 +153,8 @@ function dvipaMap() {
   });
   rings.push({ id: 'kanchani', kind: 'beyond', r0: r, r1: r + 16, fill: '#E8C25A' }); r += 16;
   rings.push({ id: 'lokaloka', kind: 'beyond', r0: r, r1: r + 12, fill: '#6B5A45' }); r += 12;
-  const arc = (x) => `<circle class="ring" data-ring="${x.id}" data-kind="${x.kind}" cx="${C}" cy="${C}" r="${((x.r0 + x.r1) / 2).toFixed(1)}" fill="none" stroke="${x.fill}" stroke-width="${(x.r1 - x.r0).toFixed(1)}"><title>${x.kind === 'ocean' ? 'Ocean of ' + DVIPAS.find((d) => d.id === x.id).ocean : (DVIPAS.find((d) => d.id === x.id) || BEYOND.find((b) => b.id === x.id)).name}</title></circle>`;
+  const ringName = (x) => (x.kind === 'ocean' ? 'Ocean of ' + DVIPAS.find((d) => d.id === x.id).ocean : (DVIPAS.find((d) => d.id === x.id) || BEYOND.find((b) => b.id === x.id)).name);
+  const arc = (x) => `<circle class="ring" ${pick(ringName(x))} data-ring="${x.id}" data-kind="${x.kind}" cx="${C}" cy="${C}" r="${((x.r0 + x.r1) / 2).toFixed(1)}" fill="none" stroke="${x.fill}" stroke-width="${(x.r1 - x.r0).toFixed(1)}"><title>${esc(ringName(x))}</title></circle>`;
   // celestial layers: stars in the unlit region beyond Lokaloka, shimmering seas, a radiant Meru,
   // and the Sun's chariot running along the Manasottara mountain in Pushkaradvipa (SB 5.21.13)
   let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -154,7 +162,7 @@ function dvipaMap() {
   const glints = rings.filter((x) => x.kind === 'ocean').map((x, i) => `<circle class="sea-glint" style="animation-duration:${14 + i * 4}s" cx="${C}" cy="${C}" r="${((x.r0 + x.r1) / 2).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-width="${((x.r1 - x.r0) * 0.3).toFixed(1)}" stroke-dasharray="2 ${(9 + i * 2)}" stroke-linecap="round" opacity=".35" pointer-events="none"/>`).join('');
   const push = rings.find((x) => x.id === 'pushkara' && x.kind === 'land'), mr = (push.r0 + push.r1) / 2;
   const lok = rings.find((x) => x.id === 'lokaloka');
-  return `<svg class="bm-map" viewBox="0 0 800 800" role="img" aria-label="Map of the seven dvipas">
+  return `<svg class="bm-map" viewBox="0 0 800 800" role="group" aria-label="Map of the seven dvipas">
     <defs><radialGradient id="bmMeru"><stop offset="0" stop-color="#FFF8E1"/><stop offset=".25" stop-color="#FFE7A8" stop-opacity=".8"/><stop offset="1" stop-color="#F2B544" stop-opacity="0"/></radialGradient>
       <radialGradient id="bmSun"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".3" stop-color="#FFD27A"/><stop offset="1" stop-color="#FF9A3A" stop-opacity="0"/></radialGradient>
       <filter id="bmGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
@@ -162,14 +170,14 @@ function dvipaMap() {
     <circle cx="${C}" cy="${C}" r="${r + 30}" fill="#05081a" opacity=".55"/>${rings.slice(1).reverse().map(arc).join('')}
     <circle cx="${C}" cy="${C}" r="${lok.r0.toFixed(1)}" fill="none" stroke="#FFE7A8" stroke-width="2" opacity=".55" filter="url(#bmGlow)" pointer-events="none"/>
     ${glints}
-    <circle class="ring" data-ring="jambu" data-kind="land" cx="${C}" cy="${C}" r="34" fill="${DVIPAS[0].land}"/>
+    <circle class="ring" ${pick(DVIPAS[0].name)} data-ring="jambu" data-kind="land" cx="${C}" cy="${C}" r="34" fill="${DVIPAS[0].land}"/>
     <g pointer-events="none"><circle class="ch-pulse" cx="${C}" cy="${C - 4}" r="30" fill="url(#bmMeru)"/>
       <g class="bm-rays" opacity=".5">${Array.from({ length: 16 }, (_, i) => `<path d="M${C} ${C - 4} l0 -24" stroke="#FFE7A8" stroke-width=".8" transform="rotate(${i * 22.5} ${C} ${C - 4})"/>`).join('')}</g>
       <path d="M${C - 7} ${C + 6} L${C - 11} ${C - 14} H${C + 11} L${C + 7} ${C + 6}Z" fill="#F2B544" filter="url(#bmGlow)"/>
       <path d="M${C} ${C - 6 - 8} V${C - r - 34}" stroke="#F2B544" stroke-width=".6" stroke-dasharray="3 4" opacity=".5"/>
       <text x="${C}" y="${C - 20}" fill="#FFE7A8" font-size="11" text-anchor="middle" font-family="Inter">Meru</text>
       <circle cx="${C}" cy="${C}" r="${mr.toFixed(1)}" fill="none" stroke="#FFD27A" stroke-width="1.2" stroke-dasharray="1 5" opacity=".7"/>
-      <g><animateMotion dur="36s" repeatCount="indefinite" path="M${C + mr} ${C} a${mr} ${mr} 0 1 1 ${-2 * mr} 0 a${mr} ${mr} 0 1 1 ${2 * mr} 0"/>
+      <g${still() ? ` transform="translate(${(C + mr).toFixed(1)} ${C})"` : ''}>${still() ? '' : `<animateMotion dur="36s" repeatCount="indefinite" path="M${C + mr} ${C} a${mr} ${mr} 0 1 1 ${-2 * mr} 0 a${mr} ${mr} 0 1 1 ${2 * mr} 0"/>`}
         <circle r="16" fill="url(#bmSun)"/><circle r="5" fill="#FFF8E1"/><text y="-12" fill="#FFE7A8" font-size="10" text-anchor="middle" font-family="Inter" class="ch-label">Surya</text></g>
       <text x="${C}" y="${(C + lok.r1 + 14).toFixed(0)}" class="ch-label ch-faint" style="text-anchor:middle">beyond Lokaloka: the unlit (aloka)</text></g></svg>`;
 }
@@ -195,13 +203,13 @@ function jambuMap() {
   order.forEach((id, i) => {
     const h = id === 'mid' ? midH : heights[i];
     if (id === 'mid') {
-      rows += `<rect class="ring" data-varsha="ketumala" x="${C - R}" y="${y}" width="${R * 0.62}" height="${h}" fill="#7BAF8E"/><rect class="ring" data-varsha="bhadrashva" x="${C + R * 0.38}" y="${y}" width="${R * 0.62}" height="${h}" fill="#7BAF8E"/>
-        <rect class="ring" data-varsha="ilavrita" x="${C - R * 0.38}" y="${y}" width="${R * 0.76}" height="${h}" fill="#A8D08A"/>`;
-    } else rows += `<rect class="ring" data-varsha="${id}" x="${C - R}" y="${y}" width="${2 * R}" height="${h}" fill="${fills[i]}"/>`;
+      rows += `<rect class="ring" ${pick(vName('ketumala'))} data-varsha="ketumala" x="${C - R}" y="${y}" width="${R * 0.62}" height="${h}" fill="#7BAF8E"/><rect class="ring" ${pick(vName('bhadrashva'))} data-varsha="bhadrashva" x="${C + R * 0.38}" y="${y}" width="${R * 0.62}" height="${h}" fill="#7BAF8E"/>
+        <rect class="ring" ${pick(vName('ilavrita'))} data-varsha="ilavrita" x="${C - R * 0.38}" y="${y}" width="${R * 0.76}" height="${h}" fill="#A8D08A"/>`;
+    } else rows += `<rect class="ring" ${pick(vName(id))} data-varsha="${id}" x="${C - R}" y="${y}" width="${2 * R}" height="${h}" fill="${fills[i]}"/>`;
     if (i < order.length - 1) rows += `<rect x="${C - R}" y="${y + h - 3}" width="${2 * R}" height="6" fill="#4B3A22" opacity=".8" pointer-events="none"/>`;
     y += h;
   });
-  const name = (id, x, yy) => `<text x="${x}" y="${yy}" fill="#0B1A0E" font-size="15" font-weight="600" text-anchor="middle" font-family="Inter" pointer-events="none">${esc(VARSHAS.find((v) => v.id === id).name)}</text>`;
+  const name = (id, x, yy) => `<text x="${x}" y="${yy}" fill="#0B1A0E" font-size="15" font-weight="600" text-anchor="middle" font-family="Inter" pointer-events="none" aria-hidden="true">${esc(vName(id))}</text>`;
   let ly = C - R, labels = '';
   order.forEach((id, i) => { const h = id === 'mid' ? midH : heights[i]; if (id !== 'mid') labels += name(id, C, ly + h / 2 + (id === 'uttarakuru' ? 14 : id === 'bharata' ? -8 : 5)); ly += h; });
   labels += name('ketumala', C - R * 0.72, C + 5) + name('bhadrashva', C + R * 0.72, C + 5);
@@ -217,7 +225,7 @@ function jambuMap() {
   const stars = Array.from({ length: 90 }, () => { let x, y; do { x = rnd() * 800; y = rnd() * 800; } while (Math.hypot(x - C, y - C) < R + 40); return `<circle class="cel-tw" style="animation-delay:${(rnd() * 4).toFixed(1)}s" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(0.5 + rnd() * 1.4).toFixed(1)}" fill="#fff"/>`; }).join('');
   const glow = `<g pointer-events="none"><circle class="ch-pulse" cx="${C}" cy="${C}" r="90" fill="url(#jMeru)"/>
     <g class="bm-rays" opacity=".45">${Array.from({ length: 24 }, (_, i) => `<path d="M${C} ${C - 44} l0 -46" stroke="#FFF4D6" stroke-width="1" transform="rotate(${i * 15} ${C} ${C})"/>`).join('')}</g></g>`;
-  return `<svg class="bm-map" viewBox="0 0 800 800" role="img" aria-label="Map of Jambudvipa"><defs>${clip}
+  return `<svg class="bm-map" viewBox="0 0 800 800" role="group" aria-label="Map of Jambudvipa"><defs>${clip}
     <radialGradient id="jMeru"><stop offset="0" stop-color="#FFF8E1" stop-opacity=".9"/><stop offset=".45" stop-color="#FFE7A8" stop-opacity=".35"/><stop offset="1" stop-color="#F2B544" stop-opacity="0"/></radialGradient>
     <filter id="jGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
     <g pointer-events="none">${stars}<g transform="translate(${C} ${C})" opacity=".22">${mandalaSvg(R + 62, '#FFE2A8')}</g></g>
@@ -238,20 +246,20 @@ export function kalaView(sel = 'kali') {
   const total = YUGAS.reduce((a, y) => a + y.years, 0), C = 220, R = 170, w = 46;
   let a0 = -90;
   const segs = YUGAS.map((y) => { const a1 = a0 + (y.years / total) * 360, p = (a) => [C + R * Math.cos(a * Math.PI / 180), C + R * Math.sin(a * Math.PI / 180)], s = p(a0 + 0.8), e = p(a1 - 0.8), large = a1 - a0 > 180 ? 1 : 0, mid = (a0 + a1) / 2;
-    const out = `<path class="seg ${y.id === sel ? 'on' : ''}" data-yuga="${y.id}" d="M${s[0].toFixed(1)} ${s[1].toFixed(1)} A${R} ${R} 0 ${large} 1 ${e[0].toFixed(1)} ${e[1].toFixed(1)}" stroke="${y.color}" stroke-width="${w}" fill="none"><title>${y.name}</title></path>
+    const out = `<path class="seg ${y.id === sel ? 'on' : ''}" ${pick(y.name)} data-yuga="${y.id}" d="M${s[0].toFixed(1)} ${s[1].toFixed(1)} A${R} ${R} 0 ${large} 1 ${e[0].toFixed(1)} ${e[1].toFixed(1)}" stroke="${y.color}" stroke-width="${w}" fill="none"><title>${y.name}</title></path>
       <text x="${(C + (R + w / 2 + 22) * Math.cos(mid * Math.PI / 180)).toFixed(1)}" y="${(C + (R + w / 2 + 22) * Math.sin(mid * Math.PI / 180) + 4).toFixed(1)}" fill="#DDE6FF" font-size="13" text-anchor="middle" font-family="Inter" pointer-events="none">${y.name.split(' ')[0]}</text>`;
     a0 = a1; return out; }).join('');
   const Y = YUGAS.find((y) => y.id === sel), el = kaliElapsed();
   // Around the wheel: the 27 nakshatras and the 12 rashis turn in opposite directions, and a hand of
   // light sweeps the ages, the way the Bhagavata pictures time as a wheel that never stops (SB 5.22.2).
-  const spin = (dur, rev) => `<animateTransform attributeName="transform" type="rotate" from="${rev ? 360 : 0} ${C} ${C}" to="${rev ? 0 : 360} ${C} ${C}" dur="${dur}s" repeatCount="indefinite"/>`;
+  const spin = (dur, rev) => still() ? '' : `<animateTransform attributeName="transform" type="rotate" from="${rev ? 360 : 0} ${C} ${C}" to="${rev ? 0 : 360} ${C} ${C}" dur="${dur}s" repeatCount="indefinite"/>`;
   const nak = Array.from({ length: 27 }, (_, i) => { const a = (i / 27) * Math.PI * 2; return `<circle class="cel-tw" style="animation-delay:${(i * 0.21).toFixed(2)}s" cx="${(C + Math.cos(a) * 252).toFixed(1)}" cy="${(C + Math.sin(a) * 252).toFixed(1)}" r="${i % 9 ? 1.8 : 3}" fill="#DDE6FF" filter="url(#kGlow)"/>`; }).join('');
   const rashi = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2, x1 = C + Math.cos(a) * 232, y1 = C + Math.sin(a) * 232, x2 = C + Math.cos(a) * 244, y2 = C + Math.sin(a) * 244, am = a + Math.PI / 12;
     return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="#F2B544" stroke-width="1.4"/><circle cx="${(C + Math.cos(am) * 238).toFixed(1)}" cy="${(C + Math.sin(am) * 238).toFixed(1)}" r="2" fill="#F2B544" opacity=".7"/>`; }).join('');
   const maxLog = Math.log10(SCALE[SCALE.length - 1].years), minLog = Math.log10(SCALE[0].years) - 0.8;
   return `${celestialBg(71, ['#3A2A7A', '#4A1A5A', '#8A5A1A'])}<div class="page fade-in"><header class="page-head"><p class="kicker">Kala · cosmic time</p><h1>The wheel of ages</h1>
     <p>Time in the Puranas turns in cycles within cycles. Four yugas make a mahayuga; a thousand mahayugas make one day of Brahma; Brahma lives a hundred years of such days. Click a yuga.</p></header>
-    <div class="kala-wrap"><svg class="yuga-wheel" viewBox="-44 -44 528 528" role="img" aria-label="Yuga wheel">
+    <div class="kala-wrap"><svg class="yuga-wheel" viewBox="-44 -44 528 528" role="group" aria-label="Yuga wheel">
       <defs><filter id="kGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
         <radialGradient id="kCore"><stop offset="0" stop-color="#2A2A6A"/><stop offset="1" stop-color="#0B1030"/></radialGradient>
         <linearGradient id="kHand" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFE7A8" stop-opacity="0"/><stop offset="1" stop-color="#FFF8E1"/></linearGradient></defs>

@@ -38,7 +38,9 @@ export function openAccount() {
     if (msg) d.insertAdjacentHTML('beforeend', `<p class="acct-msg" role="status">${esc(msg)}</p>`);
   };
   d.onclick = async (e) => {
-    if (e.target === d || e.target.closest('[data-acct-close]')) { d.close(); return; }
+    // the backdrop closes it, but not a click on the dialog's own padding (the target is the dialog for both)
+    const r = d.getBoundingClientRect(), out = e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    if (out || e.target.closest('[data-acct-close]')) { d.close(); return; }
     if (e.target.closest('[data-acct-sync]')) { await cloud.sync(true); draw(); }
     if (e.target.closest('[data-acct-out]')) { await cloud.signOut(); draw(t('Signed out. Your soul stays in this browser too.')); }
   };

@@ -218,4 +218,20 @@ const a = '00000000-0000-4000-8000-00000000000a', bId = '00000000-0000-4000-8000
 s3.setOwner(a); s3.soul().lives = 9; s3.save();
 ok(s3.swap(bId) && s3.soul().owner === bId && s3.soul().lives === 0 && JSON.parse(mem.get(KEY + '.' + a)).lives === 9, 'another account signs in: the soul here is put aside under its owner');
 ok(s3.swap(a) && s3.soul().owner === a && s3.soul().lives === 9 && !mem.has(KEY + '.' + a), 'and is taken up again when its owner comes back');
+// the cloud's bookkeeping saves quietly: a sync's own mark does not set the next sync going
+let saves = 0; const offSave = s3.onSave(() => saves++);
+s3.soul().codex.q1 = 1; s3.save(true); s3.soul().codex.q2 = 1; s3.save(); offSave();
+ok(saves === 1, 'a quiet save does not tell onSave (a signed-in tab left idle stops syncing)');
+// a cloud copy of the old shape (no v) keeps the updated_at it came with, so it is not pulled again and again
+s3.adopt({ lives: 2, life: null, last: { n: 2 } }, a, '2026-12-13T00:00:09.000Z');
+ok(s3.soul().cloudAt === '2026-12-13T00:00:09.000Z' && s3.soul().synced === s3.soul().rev && s3.soul().v === 2, 'an old cloud copy taken up keeps its cloudAt, and counts as synced');
+ok(s3.keepAside('guest') && JSON.parse(mem.get(KEY + '.guest')).lives === 2, 'the soul here can be kept aside before another is taken up (a guest soul replaced by the account\'s)');
+// tending a cow over and over counts only as often as the server's judge counts it (judge.js PER_YEAR, FIRST)
+const L3 = s3.birth(); for (let i = 0; i < 7; i++) s3.record('tend', { what: 'cow' });
+ok(L3.punya === 12 && L3.ledger.length === 7, 'acts done over and over are capped as the judge caps them (four at once, then four a year)');
+// a server's verdict that comes after this browser's has been read changes nothing
+s3.verdictOnce(() => 'svarga'); s3.spend(L3.punya); s3.judged({ end: 'naraka', punya: 99, papa: 9 });
+ok(L3.punya === 0 && !L3.judged && L3.verdict === 'svarga', 'a late server verdict does not refill punya or change the ending');
+const L4 = s3.birth(); s3.judged({ end: 'bhur', punya: 7, papa: 2 }); s3.spend(7); s3.close('bhur', null);
+ok(s3.soul().last.punya === 7 && s3.soul().last.papa === 2 && L4.atJudgement?.punya === 7, 'a server-judged life reports its punya as judged on the next birth\'s card');
 process.exit(fails ? 1 : 0);

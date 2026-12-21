@@ -8,8 +8,9 @@ const N = { steal: 0, harm: 2, abandon: 6, noshare: 9, hunt: 15, show: 16, lie: 
 export const NARAKA_FOR = N;
 
 const RULES = {
-  // the monsters: defending yourself costs nothing; protecting others is punya, and rajas turns toward sattva
-  slay: (d) => d.protecting ? { punya: 8, g: { r: 1 }, note: `You protected ${d.whom || 'others'} from a ${d.what}` } : { punya: 2, g: { r: 1 }, note: `You overcame a ${d.what} that attacked you` },
+  // the monsters: protecting others is punya, and rajas turns toward sattva; killing one that attacked you, in
+  // defence, is nothing either way (GAME_PLAN 3.3)
+  slay: (d) => d.protecting ? { punya: 8, g: { r: 1 }, note: `You protected ${d.whom || 'others'} from a ${d.what}` } : { note: `You overcame a ${d.what} that attacked you` },
   // darshan at a shrine, and the places of the land met with attention
   // in the hour before dawn, Brahma muhurta, worship bears more fruit
   darshan: (d) => ({ punya: d.dawn ? 7 : 4, g: { s: d.dawn ? 2 : 1 }, tags: ['bhakti'], note: d.dawn ? `You had darshan of ${d.name} at Brahma muhurta` : `You had darshan of ${d.name}` }),

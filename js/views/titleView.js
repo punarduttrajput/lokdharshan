@@ -70,7 +70,7 @@ export function titleView() {
       </div>
       <nav class="ts-menu" aria-label="${t('Main menu')}"><ul>
         ${first}
-        ${S.lives || L ? item('#/', t('Begin again as a new soul'), t('Forget every life so far, and start from the first birth'), 'data-newsoul') : ''}
+        ${S.lives || L ? item('#/', t('Begin again as a new soul'), t('Forget every life so far, and start from the first birth'), 'data-newsoul role="button"') : ''}
       </ul></nav>
       <div class="ts-set${settingsOpen ? ' open' : ''}">
       <button type="button" class="ts-gear" data-tsgear aria-expanded="${settingsOpen}" aria-controls="tsSettings" aria-label="${t('Settings')}" title="${t('Settings')}">${GEAR}</button>
@@ -130,6 +130,7 @@ export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () =>
     if (e.key === 'Escape' && settingsOpen) { openSettings(false); gear.focus({ preventScroll: true }); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(at + (e.key === 'ArrowDown' ? 1 : -1)); }
     else if (e.key === 'Enter' && !e.target.closest?.('a, button')) { e.preventDefault(); items[at].click(); }
+    else if (e.key === ' ' && e.target.matches?.('a.tm-item[role="button"]')) { e.preventDefault(); e.target.click(); } // a link acting as a button presses with Space too
   };
   addEventListener('keydown', onKey);
   const unwatch = watchChip(root);

@@ -50,15 +50,15 @@ function suite(J, label) {
   ok(late.counted === 1 && late.punya === 3, `an act dated before the one before it, or after the span, is ignored (${late.counted})`);
   // the repeatable acts: a busy honest fighter (one every twelve seconds of play) keeps every slaying; a flood does not
   const busy = Array.from({ length: 60 }, (_, k) => ({ seq: k, t: 8 + k * 0.2, type: 'slay', data: { what: 'bhuta' } }));
-  ok(judgeLife(busy).punya === 120, `sixty slayings over twelve years all count (${judgeLife(busy).punya})`);
+  ok(judgeLife(busy).counted === 60 && judgeLife(busy).punya === 0, `sixty slayings over twelve years all count, and a monster slain in defence is nothing either way (GAME_PLAN 3.3) (${judgeLife(busy).counted})`);
   const flood = Array.from({ length: 500 }, (_, k) => ({ seq: k, t: 10, type: 'slay', data: { what: 'bhuta' } }));
-  ok(judgeLife(flood).punya === 2 * (4 + 6 * 5), `five hundred at once count only as many as five years allow (${judgeLife(flood).punya})`);
+  ok(judgeLife(flood).counted === 4 + 6 * 5, `five hundred at once count only as many as five years allow (${judgeLife(flood).counted})`);
   const spam = Array.from({ length: 500 }, (_, k) => ({ seq: k, t: 5 + k * 0.17, type: 'tend', data: { what: 'cow' } }));
   ok(judgeLife(spam).punya <= 3 * (4 + 4 * 85), `a cow fed every ten seconds counts at most four times a year (${judgeLife(spam).punya})`);
   // done for others: only for those the errands protect, and no more than their raids bring
   const forOthers = [...Array.from({ length: 20 }, (_, k) => ({ seq: k, t: 20, type: 'slay', data: { what: 'rakshasa', protecting: true, whom: 'the village' } })),
     { seq: 20, t: 20, type: 'slay', data: { what: 'rakshasa', protecting: true, whom: 'everyone' } }];
-  ok(judgeLife(forOthers).punya === 8 * 8 + 2 * 13, `eight slayings for the village count as protecting, the rest and a made-up “whom” as plain (${judgeLife(forOthers).punya})`);
+  ok(judgeLife(forOthers).punya === 8 * 8 && judgeLife(forOthers).counted === 21, `eight slayings for the village count as protecting, the rest and a made-up “whom” as plain (${judgeLife(forOthers).punya})`);
 
   // the siddhis: in order, no deeper than sitting could have gone by then
   const jump = judgeLife([{ seq: 0, t: 6, type: 'siddhi', data: { name: 'Vashitva' } }]);
@@ -82,7 +82,7 @@ function suite(J, label) {
   ok(judgeLife(guard, { cause: { kind: 'slain', protecting: true, t: 40 } }).end !== 'svarga', 'twenty years later, “protecting” is not believed');
   ok(judgeLife([], { cause: { kind: 'slain', protecting: true } }).end === 'bhur', 'a claim of dying for others with nothing in the book: no Svarga');
   ok(judgeLife([{ seq: 0, t: 30, type: 'choice', data: { id: 'yajna', k: 0 } }], { cause: { kind: 'slain', protecting: true, t: 35 } }).protecting, 'five years after taking up the rishi’s fire, defending it is believed');
-  ok(defending(guard, { protecting: true, t: 21 }) && !defending(guard, { protecting: false, t: 21 }), 'the browser reads the same: defending()');
+  ok(defending(guard, { kind: 'slain', protecting: true, t: 21 }) && !defending(guard, { kind: 'slain', protecting: false, t: 21 }), 'the browser reads the same: defending()');
   const plain = judgeLife([{ seq: 0, t: 6, type: 'tend', data: { what: 'cow' } }], { cause: { kind: 'age' }, last: 'name' });
   ok(plain.end === 'bhur' && plain.last === null, `the Lord's name claimed with no bhakti, darshan or arpana counts as no last thought (${plain.end})`);
   const self = judgeLife([], { cause: { kind: 'age' }, last: 'self', tapas0: 20 });
@@ -128,6 +128,41 @@ function suite(J, label) {
   const f = judgeLife(F, { cause: { kind: 'age' }, last: 'name' });
   ok(f.punya === 2 + 4 * 4 + 3 && f.tags.bhakti === 2 + 3 + 4 && f.tags.jnana === 1 && f.tags.arpana === 1 && f.tags.renounced === 1, `arpana and renouncing count once; unknown visions are ignored (punya ${f.punya}, ${JSON.stringify(f.tags)})`);
   ok(f.end === 'vaikuntha', `with the name at the end, a life given to the Lord reaches Vaikuntha (${f.end})`);
+
+  // ---- the 2026-12-20 hardening ----
+  // only a monster's blow is a death defending others: a snakebite, hunger or old age on an errand is not
+  for (const kind of ['snakebite', 'starvation', 'age', 'drowning', undefined]) ok(!judgeLife(guard, { cause: { kind, protecting: true, t: 21 } }).protecting && !defending(guard, { kind, protecting: true, t: 21 }), `a death by ${kind ?? 'no named cause'} on an errand is not one defending others`);
+  // an errand counts once a life: errands sent again late in the life do not make a late death look like one on an errand
+  const errands = [{ seq: 0, t: 10, type: 'errand', data: { name: 'the village' } }, ...Array.from({ length: 5 }, (_, k) => ({ seq: k + 1, t: 60 + k, type: 'errand', data: { name: 'the village' } }))];
+  const er = judgeLife(errands, { cause: { kind: 'slain', protecting: true, t: 65 } });
+  ok(er.counted === 1 && er.end !== 'svarga', `an errand counts once; the first, fifty years before the death, is not believed (${er.counted}, ${er.end})`);
+  // the yaksha: the right answer's index comes from the data (the first, unless a question names its own)
+  const Y = YAKSHA[2], R = J.rightOf(Y);
+  ok(R === (Number.isInteger(Y.right) ? Y.right : 0), `the right answer to “${Y.id}” is index ${R}`);
+  ok(J.rightOf({ a: ['x', 'y', 'z'], right: 2 }) === 2 && J.rightOf({ a: ['x'], right: 5 }) === 0 && J.rightOf({ a: ['x', 'y'] }) === 0, 'rightOf: a named index within the answers, else the first');
+  const ans = (k) => judgeLife([{ seq: 0, t: 30, type: 'answer', data: { q: Y.id, k, right: true } }]);
+  ok(ans(R).punya === 3 && [0, 1, 2].filter((k) => k !== R).every((k) => ans(k).punya === 0) && ans(String(R)).punya === 0 && ans(null).punya === 0, 'only the right index is right (not its text, null, or the browser’s “right”)');
+  // slaying in defence is nothing either way (GAME_PLAN 3.3); protecting is punya
+  ok(JSON.stringify([rule('slay', { what: 'bhuta' }).punya ?? 0, rule('slay', { what: 'bhuta' }).g ?? null]) === '[0,null]' && rule('slay', { what: 'bhuta', protecting: true }).punya === 8, 'a monster slain in defence: no punya, no rajas; protecting: +8');
+  // the server's clocks: from a life's start, no act can claim more years than the time since allows
+  const t0 = Date.parse('2026-12-20T00:00:00Z'), at = (min) => new Date(t0 + min * 60000).toISOString();
+  const forged = SIDDHIS.map((s, k) => ({ seq: k, t: 94, type: 'siddhi', data: { name: s.name }, created_at: at(1) }));
+  const held = J.boundAges(forged, t0, 1.2);
+  ok(held.every((e) => e.t <= 5 + 1.2 * 1.5 + 8 + 1e-9), `acts claiming age 94 a minute after the start are taken at ${held[0].t}`);
+  const hj = judgeLife(held, { cause: J.boundCause({ kind: 'slain', t: 94 }, t0, t0 + 60000, 1.2) });
+  ok(J.practiceAfter(0, hj.practice, false) === 15, `and the soul's practice from such a life, begun where the server did not see, rises only to laghima (${hj.practice} claimed)`);
+  const honest = [{ seq: 0, t: 40, type: 'tend', data: { what: 'cow' }, created_at: at(40) }];
+  ok(J.boundAges(honest, t0, 1.2)[0].t === 40 && J.boundAges(honest, NaN, 1.2)[0].t === 40, 'an act at the honest pace stands; with no clock to bound it, as dated');
+  ok(J.boundCause({ kind: 'age', t: 90 }, t0, t0 + 10 * 60000, 1.2).t < 40 && J.boundCause({ kind: 'age', t: 30 }, t0, t0 + 60 * 60000, 1.2).t === 30, 'the age at death is held by the time the end arrived');
+  // a life begun offline: its span no longer than its id could have drawn, its gunas from the judged life before
+  const lid = '0b9f8c1e-7d2a-4f3b-8e61-5a4c3d2e1f00', S0 = J.offlineStart(lid, null);
+  ok(S0.span >= 62 && S0.span <= 82 && JSON.stringify(S0.g) === '{"s":0,"r":0,"t":0}', `with no judged life before: span at most ${S0.span}, no gunas`);
+  const sv = J.offlineStart(lid, { verdict: 'svarga', punya: 40, samskara: { lean: 't', g: { t: 1 } } });
+  ok(sv.span === S0.span + 12 || sv.span > S0.span, `after Svarga with the punya for it, the long life's twelve years (${sv.span})`);
+  ok(sv.g.t === 1 && sv.g.s === 0, 'and the gunas the life before carried');
+  for (let k = 0; k < 40; k++) { const id = 'life-' + k, B = birthOf({}, seeded(id)), Bs = birthOf({ samskara: { lean: 'r' }, boons: ['ashram'] }, seeded(id)); if (Math.max(B.span, Bs.span) > J.offlineStart(id, null).span) { ok(false, 'an honest offline span is never cut: ' + id); break; } }
+  // practice from a life the server did not see begin: at most one siddhi further
+  ok(J.practiceAfter(0, 280, true) === 280 && J.practiceAfter(0, 280, false) === 15 && J.practiceAfter(90, 280, false) === 130 && J.practiceAfter(130, 60, false) === 130, 'practice: a verified life keeps its best; an unverified one rises one siddhi at most, and never lowers it');
 }
 suite(game, 'the game’s files');
 const n0 = asked.length;

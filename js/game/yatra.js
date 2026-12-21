@@ -334,16 +334,16 @@ export function mountYatra(root, rerender) {
   root.addEventListener('click', (e) => {
     const sh = e.target.closest('[data-yshare]');
     if (sh) { msg(t('Drawing…')); share(yatraCard()).then((how) => msg(t({ shared: 'Your yatra card was shared.', saved: 'Your yatra card was saved to your downloads.', cancelled: '', failed: 'The card could not be drawn in this browser.' }[how]))); return; }
-    const t = e.target.closest('[data-ysave],[data-yload],[data-yreset],[data-yreset-yes],[data-yreset-no]'); if (!t) return;
-    if (t.hasAttribute('data-ysave')) {
+    const btn = e.target.closest('[data-ysave],[data-yload],[data-yreset],[data-yreset-yes],[data-yreset-no]'); if (!btn) return;
+    if (btn.hasAttribute('data-ysave')) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'lokdharshan', kind: 'yatra', version: 1, saved: new Date().toISOString(), yatra: S }, null, 1)], { type: 'application/json' }));
       a.download = `lokdharshan-yatra-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       msg('A copy of your yatra has been saved to your downloads.');
-    } else if (t.hasAttribute('data-yload')) file.click();
-    else if (t.hasAttribute('data-yreset')) { $('[data-yreset-row]').hidden = true; $('.yreset-confirm').hidden = false; $('[data-yreset-no]').focus(); }
-    else if (t.hasAttribute('data-yreset-no')) { $('[data-yreset-row]').hidden = false; $('.yreset-confirm').hidden = true; }
-    else if (t.hasAttribute('data-yreset-yes')) { S = blank(); save(); rerender(); }
+    } else if (btn.hasAttribute('data-yload')) file.click();
+    else if (btn.hasAttribute('data-yreset')) { $('[data-yreset-row]').hidden = true; $('.yreset-confirm').hidden = false; $('[data-yreset-no]').focus(); }
+    else if (btn.hasAttribute('data-yreset-no')) { $('[data-yreset-row]').hidden = false; $('.yreset-confirm').hidden = true; }
+    else if (btn.hasAttribute('data-yreset-yes')) { S = blank(); save(); rerender(); }
   });
   file.addEventListener('change', async () => {
     const f = file.files[0]; if (!f) return;

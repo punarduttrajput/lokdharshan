@@ -169,6 +169,8 @@ export function createReal(ctx) {
         transformed.x += sin(uTime * 1.3 + ip.x * .27 + ip.z * .19) * sway;
         transformed.z += cos(uTime * 1.07 + ip.z * .31) * sway * .6;`);
     };
+    // (the same code with other numbers is another program: without a key of its own every sway shared the first one's)
+    m.customProgramCacheKey = () => 'wind' + amount.toFixed(3) + from.toFixed(2);
     return own(m);
   };
   const glowTex = own(new THREE.CanvasTexture((() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -286,10 +288,11 @@ export function createReal(ctx) {
   // field or a dim cavern floor stays dark close up instead of turning into sunlit earth
   function terrainTextures(match = false) {
     const L = new THREE.TextureLoader(), U = { on: { value: 0 }, uMatch: { value: match ? 1 : 0 } }, names = ['grass', 'ground', 'sand', 'rock'];
-    let left = 8;
+    // (lighter graphics or a phone: the colours alone, one scale, no relief maps fetched: splatShader's lite path)
+    let left = low ? 4 : 8;
     const load = (n, srgb) => { const t = own(L.load(`img/terrain/${n}.webp`, () => { if (--left === 0) U.on.value = 1; }, undefined, () => { /* without it the painted ground stays */ }));
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-    names.forEach((n) => { U['d_' + n] = { value: load(n + '_diff', true) }; U['n_' + n] = { value: load(n + '_nor', false) }; });
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(low ? 2 : 8, renderer.capabilities.getMaxAnisotropy()); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    names.forEach((n) => { U['d_' + n] = { value: load(n + '_diff', true) }; U['n_' + n] = { value: low ? null : load(n + '_nor', false) }; });
     return U;
   }
   function splatShader(m, U) {
@@ -297,7 +300,7 @@ export function createReal(ctx) {
       Object.assign(sh.uniforms, U, { uTexOn: U.on });
       sh.vertexShader = 'attribute vec4 splat; varying vec4 vSplat; varying vec3 vWP, vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);`);
-      const S = `uniform sampler2D d_grass, d_ground, d_sand, d_rock, n_grass, n_ground, n_sand, n_rock; uniform float uTexOn, uMatch;
+      const S = (low ? '#define SPLAT_LITE\n' : '') + `uniform sampler2D d_grass, d_ground, d_sand, d_rock, n_grass, n_ground, n_sand, n_rock; uniform float uTexOn, uMatch;
         varying vec4 vSplat; varying vec3 vWP, vWN;
         // two scales of a surface, the larger turned, so its repeats do not line up. Read with the gradients worked
         // out beforehand, so each surface can be read only where it lies (a read inside a branch cannot find its own)
@@ -308,10 +311,16 @@ export function createReal(ctx) {
           return texture2D(t, p);
         #endif
         }
-        vec4 two(sampler2D t, vec2 p, vec2 dx, vec2 dy){ mat2 r = mat2(.8, -.6, .6, .8); return mix(tg(t, p, dx, dy), tg(t, r * p * .29 + .37, r * dx * .29, r * dy * .29), .38); }
+        vec4 two(sampler2D t, vec2 p, vec2 dx, vec2 dy){
+        #ifdef SPLAT_LITE
+          return tg(t, p, dx, dy);
+        #else
+          mat2 r = mat2(.8, -.6, .6, .8); return mix(tg(t, p, dx, dy), tg(t, r * p * .29 + .37, r * dx * .29, r * dy * .29), .38);
+        #endif
+        }
         float near(){ return (1. - smoothstep(60., 210., distance(vWP, cameraPosition))) * uTexOn; }
         `;
-      sh.fragmentShader = S + sh.fragmentShader
+      const F = S + sh.fragmentShader
         // the colour: the photographed surfaces where they lie, toned a little toward the painted colour (dry
         // grass, wet banks), and the painted colour alone far off and where nothing is laid (snow, river beds).
         // Only the surfaces present are read (most of the ground is one or two), and none beyond where they show;
@@ -338,13 +347,16 @@ export function createReal(ctx) {
           tex *= mix(1., dot(vColor, vec3(.3, .59, .11)) / .16, uMatch);
           tex += vColor * (1. - wsum);
           diffuseColor.rgb *= mix(vColor, tex, NR);`)
-        .replace('#include <color_fragment>', '')
+        .replace('#include <color_fragment>', '');
+      // the lite path reads no relief: the surfaces' normal maps are neither fetched nor read
+      if (low) { sh.fragmentShader = F.replace(/tnS \+= two\(n_\w+, [^;]*;/g, ''); return; }
+      sh.fragmentShader = F
         // the surface relief: the same blend of the surfaces' normal maps (the painted grain far off)
         .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
           vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
           if (NR > 0.) mapN = normalize(mix(mapN, tnS * 2. - wn + vec3(0., 0., 1. - min(1., wn)), NR * .9));`);
     };
-    m.customProgramCacheKey = () => 'splat';
+    m.customProgramCacheKey = () => (low ? 'splat-lite' : 'splat');
   }
   function sheet(level, mat, repeat = 16, size = 1400) {
     const wg = own(new THREE.PlaneGeometry(size, size)); wg.rotateX(-Math.PI / 2); wg.translate(O.x, level, O.y);
@@ -2201,7 +2213,8 @@ export function createReal(ctx) {
 
   const baseUpdate = update;
   return {
-    kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air, get water() { return waterFx?.mesh ? waterFx : null; },
+    // heightFast: the same land read off the ground's cached triangles (the shape itself off the ground): the map's picture
+    kind, height: (x, z) => shape(x, z), heightFast: (x, z) => field(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air, get water() { return waterFx?.mesh ? waterFx : null; },
     // the climates' shares at a point (Bhurloka; null elsewhere): weather.js lets rain or snow fall by them
     climate, bounds, get brahmapuri() { return brahmapuri; },
     // where the yatri's feet are: the ground, or a bridge deck over a river

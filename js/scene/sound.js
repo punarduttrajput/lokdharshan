@@ -4,15 +4,18 @@
 // single sound is fetched the first time it is played.
 // Browsers start audio only after a tap or key press: until then the sounds wait, then fade in.
 const KEY = 'lokdharshan.sound';
+// the gestures a browser counts as the visitor's leave to start sound (Safari wants the touch's end or the click)
+export const UNLOCK = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 export const soundOn = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
 
 // decoded once for the visit: an AudioBuffer plays in any AudioContext, so a world entered again (or the next one)
-// decodes nothing twice. (A failure is not kept: the next world tries again.)
+// decodes nothing twice. (A failure is not kept: the next world tries again.) Decoded in a context of its own, as
+// cosmicSound.js does, so a world closing its context mid-decode never leaves the next one silent
 const decoded = new Map(); // url -> Promise<AudioBuffer | null>
 function decode(ctx, n) {
-  const url = `audio/${n}.mp3`;
+  const url = `audio/${n}.mp3`, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!decoded.has(url)) decoded.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); })
-    .then((a) => ctx.decodeAudioData(a)).catch(() => { decoded.delete(url); return null; })); // a missing sound is simply silent
+    .then((a) => (OAC ? new OAC(1, 1, ctx.sampleRate).decodeAudioData(a) : ctx.decodeAudioData(a))).catch(() => { decoded.delete(url); return null; })); // a missing sound is simply silent
   return decoded.get(url);
 }
 
@@ -33,7 +36,7 @@ export function createSound(loops) {
   const running = () => ctx.state === 'running';
   function flush() { if (running()) pending.splice(0).forEach(([n, v, o]) => start(n, v, o)); }
   const unlock = () => { if (ctx.state === 'suspended') ctx.resume().then(flush); };
-  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+  UNLOCK.forEach((ev) => addEventListener(ev, unlock));
 
   // one sound, optionally cut short with a fade (a long bell recording rings for a few seconds only)
   function start(n, v = 1, { rate = 1, dur = 0 } = {}) {
@@ -57,6 +60,6 @@ export function createSound(loops) {
     soon(n, v, o) { get(n).then(() => { if (!start(n, v, o) && buf[n]) pending.push([n, v, o]); }); },
     get on() { return soundOn(); },
     setOn(on) { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* fine for this visit */ } master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.15); if (on) unlock(); },
-    dispose() { closed = true; removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); ctx.close().catch(() => {}); },
+    dispose() { closed = true; UNLOCK.forEach((ev) => removeEventListener(ev, unlock)); ctx.close().catch(() => {}); },
   };
 }

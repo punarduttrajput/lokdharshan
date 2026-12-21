@@ -44,6 +44,8 @@ function stage(container, { fov = 50, bloom = 0.9, threshold = 0.2 } = {}) {
   renderer.setPixelRatio(gfxPR());
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
+  // a lost context (a GPU reset) is waited out: restored, three re-uploads everything on the next draw
+  renderer.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault());
   const labels = new CSS2DRenderer(); labels.domElement.className = 'lila-labels'; container.appendChild(labels.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 3000);
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom, 0.55, threshold); bloomPass.enabled = !low;
@@ -251,13 +253,14 @@ export function meru(container, hud) {
   let theta = START, best = 0, dir = 0, finished = false, warnT = 0;
   const seen = new Set();
   const want = new THREE.Vector3(), look = new THREE.Vector3(), lookNow = new THREE.Vector3(0, 6, 0);
+  const p = new THREE.Vector3(), f = new THREE.Vector3(), out = new THREE.Vector3(); // (scratch: place() runs every frame)
   const place = (snap) => {
-    const p = new THREE.Vector3(Math.cos(theta) * R, 0, Math.sin(theta) * R), f = new THREE.Vector3(-Math.sin(theta), 0, Math.cos(theta)), out = p.clone().setLength(1);
+    p.set(Math.cos(theta) * R, 0, Math.sin(theta) * R); f.set(-Math.sin(theta), 0, Math.cos(theta)); out.copy(p).setLength(1);
     walker.position.copy(p);
     // a portrait screen needs the camera further out, aimed nearer the mountain, to keep Meru in frame
     const n = THREE.MathUtils.clamp((1.3 - camera.aspect) / 0.8, 0, 1);
-    want.copy(p).addScaledVector(f, -14 - 6 * n).addScaledVector(out, 16 + 14 * n).add(new THREE.Vector3(0, 13 + 7 * n, 0));
-    look.copy(p).addScaledVector(f, 6 - 2 * n).addScaledVector(out, -9 - 9 * n).add(new THREE.Vector3(0, 7 + 2 * n, 0));
+    want.copy(p).addScaledVector(f, -14 - 6 * n).addScaledVector(out, 16 + 14 * n); want.y += 13 + 7 * n;
+    look.copy(p).addScaledVector(f, 6 - 2 * n).addScaledVector(out, -9 - 9 * n); look.y += 7 + 2 * n;
     if (snap) { camera.position.copy(want); lookNow.copy(look); }
   };
   place(true);

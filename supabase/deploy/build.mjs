@@ -16,12 +16,12 @@ const HEAD = (what) => `// Written by supabase/deploy/build.mjs from js/data/${w
 export async function copies() {
   const imp = (p) => import(new URL(p, ROOT));
   const [J, { worldFor }, { WALKED }] = await Promise.all(['js/data/janma.js', 'js/data/worlds.js', 'js/life/judge.js'].map(imp));
-  // every choice's option (its text too, for the oldest lives that name an option by its text), the yaksha's right
-  // answers, the last thoughts and the endings that return
+  // every choice's option (its text too, for the oldest lives that name an option by its text), the yaksha's answers
+  // (the judge reads the right one by its index, judge.js rightOf), the last thoughts and the endings that return
   const sits = J.SITUATIONS.map((s) => ({ id: s.id, options: s.options.map((o) => pick(o, ['text', 'g', 'tags', 'wrong', 'ripu', 'note'])) }));
   const janma = HEAD('janma.js')
     + `export const STAGES = [];\nexport const SITUATIONS = ${list(sits)};\n`
-    + `export const YAKSHA = ${list(J.YAKSHA.map((q) => ({ id: q.id, a: [q.a[0]] })))};\n`
+    + `export const YAKSHA = ${list(J.YAKSHA.map((q) => pick(q, ['id', 'a', 'right'])))};\n`
     + `export const LAST = { options: ${list(J.LAST.options.map((o) => pick(o, ['id', 'ripu'])))} };\n`
     + `export const ENDINGS = ${JSON.stringify(Object.fromEntries(Object.entries(J.ENDINGS).map(([k, v]) => [k, v.returns ? { returns: true } : {}])))};\n`;
   // the worlds a life walks: each station's id, kind and title (darshan and place are checked against them)

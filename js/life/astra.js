@@ -20,7 +20,7 @@ export function createAstras({ Y, container, scene, own, glowTex, sfx }, L, M, {
   container.appendChild(bar);
   // each button found once, and its state written only when it changes (update() runs every frame)
   const btns = ASTRAS.map((a) => [a, bar.querySelector(`[data-aid="${a.id}"]`), '']);
-  const onKey = (e) => { if (e.repeat || /input|textarea|select/i.test(document.activeElement?.tagName)) return; const a = ASTRAS.find((x) => x.key === e.key); if (a) use(a.id); };
+  const onKey = (e) => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(document.activeElement?.tagName)) return; const a = ASTRAS.find((x) => x.key === e.key); if (a) use(a.id); };
   addEventListener('keydown', onKey);
 
   // what is seen: a bolt of fire flying ahead, or a ring of water or wind going out across the ground

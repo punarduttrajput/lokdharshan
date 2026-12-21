@@ -99,7 +99,8 @@ export function createSiddhis(api, L, M, { onGain, onUse, onShow, onBroken, onBl
       else if (M.active().length) stopSitting(true);
       else {
         const before = SIDDHIS.filter(has).length;
-        L.tapas += dt * (L.pride >= 3 ? 0.5 : 1) * (L.boons?.veda ? 1.25 : 1); // (the four Vedas found: faster, within the judge's allowance) L.tejas = Math.min(TEJAS_MAX, L.tejas + dt * 6);
+        L.tapas += dt * (L.pride >= 3 ? 0.5 : 1) * (L.setBoons?.veda ? 1.25 : 1); // (the four Vedas found: faster, within the judge's allowance)
+        L.tejas = Math.min(TEJAS_MAX, L.tejas + dt * 6);
         const after = SIDDHIS.filter(has);
         if (after.length > before) { tfx.burst(); onGain?.(after[after.length - 1]); }
       }
@@ -107,7 +108,7 @@ export function createSiddhis(api, L, M, { onGain, onUse, onShow, onBroken, onBl
     // the siddhis that hold
     for (const id in active) { active[id] -= dt; if (active[id] <= 0) delete active[id]; }
     const lag = active.laghima > 0, gar = active.garima > 0, ani = active.anima > 0, mah = active.mahima > 0, pra = active.prakamya > 0, ish = active.ishitva > 0;
-    Y.light = lag; Y.ghost = pra; Y.speedMul = (lag ? 1.9 : gar ? 0.4 : ani ? 0.85 : 1) * (L.boons?.gold ? 1.1 : 1); // (the Jambunada gold all found)
+    Y.light = lag; Y.ghost = pra; Y.speedMul = (lag ? 1.9 : gar ? 0.4 : ani ? 0.85 : 1) * (L.setBoons?.gold ? 1.1 : 1); // (the Jambunada gold all found)
     // (sitting in tapas, the yatri rises a little as it deepens: tapasFx.js)
     const nx = SIDDHIS.find((s) => L.tapas < s.need), from = SIDDHIS[SIDDHIS.indexOf(nx) - 1]?.need || 0;
     tfx.update(dt, t, nx ? Math.max(0, Math.min(1, (L.tapas - from) / (nx.need - from))) : 1, L.tags?.renounced ? 0 : SIDDHIS.filter(has).length);

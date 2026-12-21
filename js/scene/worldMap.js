@@ -30,13 +30,15 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
   // ---- the land's picture, made a few rows at a time once the world is up ----
   const land = document.createElement('canvas'); land.width = land.height = TEX;
   const lc = land.getContext('2d'), img = lc.createImageData(TEX, TEX); let row = 0;
-  const WL = real.waterLevel ?? -1e9, H = (x, z) => real.height(x, z);
+  // (the ground's cached heights where the world has them: the full shape costs a dozen octaves of noise a point)
+  const WL = real.waterLevel ?? -1e9, H = real.heightFast || ((x, z) => real.height(x, z));
   const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   const sm = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
   const DEEP = [22, 48, 72], SHAL = [52, 104, 128], LOW = [74, 104, 52], MID = [118, 118, 76], ROCK = [128, 120, 108], SNOW = [236, 240, 244], STRAW = [160, 142, 92], LUSH = [46, 86, 40], FROST = [170, 182, 172];
-  function paintRows(n) {
-    const d = S / TEX, e = d * 0.8;
-    for (let k = 0; k < n && row < TEX; k++, row++) {
+  // rows painted until the frame's few milliseconds are spent (at most n), and only those rows sent to the canvas
+  function paintRows(n, ms = 3) {
+    const d = S / TEX, e = d * 0.8, r0 = row, end = performance.now() + ms;
+    for (let k = 0; k < n && row < TEX && (k === 0 || performance.now() < end); k++, row++) {
       const z = z0 + (row + 0.5) * d;
       for (let col = 0; col < TEX; col++) {
         const x = x0 + (col + 0.5) * d, h = H(x, z); let c;
@@ -54,7 +56,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
         const o = (row * TEX + col) * 4; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
       }
     }
-    lc.putImageData(img, 0, 0);
+    if (row > r0) lc.putImageData(img, 0, 0, 0, r0, TEX, row - r0);
   }
   // ---- the fog over it: a small picture, softened as it is drawn larger ----
   const fogC = document.createElement('canvas'); fogC.width = fogC.height = G; const fc = fogC.getContext('2d'), fimg = fc.createImageData(G, G);

@@ -6,7 +6,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { post } from './post.js';
-import { gfxPR, frameGate } from './gfx.js';
+import { gfxPR, gfxLow, frameGate } from './gfx.js';
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- procedural surfaces: smooth value noise painted onto canvases ----
 function noise2(seed) {
@@ -70,7 +71,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.07;
   controls.minDistance = 6; controls.maxDistance = 420; controls.target.copy(HOME.target);
-  controls.autoRotate = true; controls.autoRotateSpeed = 0.25;
+  controls.autoRotate = !reduceMotion(); controls.autoRotateSpeed = 0.25;
 
   scene.add(new THREE.AmbientLight(0x8090c0, 0.55));
   const key = new THREE.PointLight(0xffe2a0, 2.2, 0, 0); key.position.set(0, GY.surya, 0); scene.add(key);
@@ -96,7 +97,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   {
     const NOISE = 'float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}' +
       'float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}' +
-      'float fbm(vec3 p){float a=0.,s=.5;for(int i=0;i<6;i++){a+=s*n3(p);p*=2.03;s*=.5;}return a;}';
+      `float fbm(vec3 p){float a=0.,s=.5;for(int i=0;i<${gfxLow() ? 3 : 6};i++){` + 'a+=s*n3(p);p*=2.03;s*=.5;}return a;}';
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1800, 64, 32), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, uniforms: { uTime: timeU },
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -391,14 +392,17 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; controls.autoRotate = false; });
   renderer.domElement.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) { const id = pick(e); if (id) focus(id); } down = null; });
 
-  const worldPos = (id) => { const o = objects[id]; const v = new THREE.Vector3(); o.obj.getWorldPosition(v); return v; };
+  const worldPos = (id, v = new THREE.Vector3()) => objects[id].obj.getWorldPosition(v);
+  const followP = new THREE.Vector3(), followD = new THREE.Vector3(); // (scratch for the per-frame follow)
+  // with reduced motion asked for, the camera jumps instead of gliding
+  const go = (tw) => { if (reduceMotion()) { camera.position.copy(tw.to.pos); controls.target.copy(tw.to.target); tween = null; } else tween = tw; };
   function flyTo(target, dist, dir) {
     const from = { pos: camera.position.clone(), target: controls.target.clone() };
     const d = (dir || camera.position.clone().sub(controls.target)).normalize();
     // Keep the subject left of the info card on wide screens by aiming a little to its right.
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), d).normalize();
     const aim = innerWidth > 900 ? target.clone().add(right.multiplyScalar(dist * 0.3)) : target.clone();
-    tween = { from, to: { pos: aim.clone().add(d.multiplyScalar(dist)), target: aim }, t: 0, dur: 1.4 };
+    go({ from, to: { pos: aim.clone().add(d.multiplyScalar(dist)), target: aim }, t: 0, dur: 1.4 });
   }
   function focus(id) {
     if (!objects[id]) return;
@@ -415,22 +419,23 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
   function reset() {
     follow = null;
     if (focused && objects[focused]) { const f = focused; focused = null; setHot(f, false); }
-    tween = { from: { pos: camera.position.clone(), target: controls.target.clone() }, to: { pos: HOME.pos.clone(), target: HOME.target.clone() }, t: 0, dur: 1.4 };
+    go({ from: { pos: camera.position.clone(), target: controls.target.clone() }, to: { pos: HOME.pos.clone(), target: HOME.target.clone() }, t: 0, dur: 1.4 });
     onFocus?.(null);
   }
   const zoom = (k) => { const d = camera.position.clone().sub(controls.target); d.multiplyScalar(k); camera.position.copy(controls.target).add(d); };
 
   // ---- post-processing: a soft bloom makes the Sun, the stars, the jewels and the shell glow ----
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.7, 0.4, 0.82);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.7, 0.4, 0.82); bloom.enabled = !gfxLow(); // (Low: drawn straight, no composer: post.js)
   const composer = post(renderer, scene, camera, bloom);
   const sunMap = objects['g:surya']?.obj.material.map;
   // ---- loop ----
   const clock = new THREE.Clock();
   // On portrait screens the egg needs a longer view to fit its width.
   const HOME_BASE = HOME.pos.clone();
-  let sized = false;
+  let sized = false, active = true;
   function resize() {
-    const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); labels.setSize(w, h); composer.setSize(w, h); bloom.resolution.set(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    const w = container.clientWidth, h = container.clientHeight; if (!w || !h || !active) return; // (a hidden or sleeping cosmos: keep the last size)
+    bloom.enabled = !gfxLow(); renderer.setSize(w, h); labels.setSize(w, h); composer.setSize(w, h); bloom.resolution.set(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
     HOME.pos.copy(HOME_BASE).multiplyScalar(camera.aspect < 1 ? Math.min(1.5, 0.66 / camera.aspect) : 1);
     if (!sized && w) { camera.position.copy(HOME.pos); sized = true; }
   }
@@ -451,7 +456,7 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
     meru.rotation.y = t * 0.03; ananta.rotation.y = -t * 0.05; others.rotation.y = t * 0.004;
     waterSurf.material.emissiveIntensity = 0.6 + Math.sin(t * 0.8) * 0.1;
     if (follow) {
-      const p = worldPos(follow), dl = p.clone().sub(followLast); followLast.copy(p);
+      const p = worldPos(follow, followP), dl = followD.subVectors(p, followLast); followLast.copy(p);
       if (tween) { tween.to.pos.add(dl); tween.to.target.add(dl); } else { camera.position.add(dl); controls.target.add(dl); }
     }
     if (tween) {
@@ -459,11 +464,16 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
       camera.position.lerpVectors(tween.from.pos, tween.to.pos, k); controls.target.lerpVectors(tween.from.target, tween.to.target, k);
       if (tween.t >= 1) tween = null;
     }
+    // (the labels are measured before this frame writes their transforms, so the page is not laid out twice)
+    if (++frameN % 6 === 0) declutter();
     controls.update(); composer.render(); labels.render(scene, camera);
     labels.domElement.classList.toggle('far', camera.position.distanceTo(controls.target) > 70);
-    if (++frameN % 6 === 0) declutter();
   };
   renderer.setAnimationLoop(loop);
+  // A lost context (the GPU reset, or too many contexts) pauses the loop; once restored three re-uploads everything
+  // on the next draw, so the title screen comes back instead of staying black.
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); renderer.setAnimationLoop(null); });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { if (active) { renderer.setAnimationLoop(loop); clock.getDelta(); resize(); } });
 
   // Labels that would overlap one another, the page's own panels or the screen edge fade out.
   // The focused world keeps its label first, then the lokas, then minor labels.
@@ -507,7 +517,10 @@ export function mountCosmos(container, { onFocus, onHover } = {}) {
 
   return {
     focus, reset, zoom: (k) => zoom(k),
-    setActive(on) { container.classList.toggle('off', !on); labels.domElement.style.display = on ? '' : 'none'; renderer.setAnimationLoop(on ? loop : null); if (on) { clock.getDelta(); resize(); } },
+    setActive(on) { active = on; container.classList.toggle('off', !on); labels.domElement.style.display = on ? '' : 'none'; renderer.setAnimationLoop(on ? loop : null);
+      if (on) { clock.getDelta(); resize(); }
+      // asleep under a world: give back the composer's and bloom's targets and the big canvas (resize() restores them)
+      else { composer.release(); renderer.setSize(1, 1, false); } },
     get focused() { return focused; },
   };
 }

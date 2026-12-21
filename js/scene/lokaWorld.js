@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { post, SHADER_OUT } from './post.js';
 import { createAir } from './air.js';
 import { createWater } from './water.js';
-import { sample, loadImage, emblemImage } from './particles.js';
+import { sampleSoon, loadImage, emblemImage } from './particles.js';
 import { devataById } from '../data/devatas.js';
 import { NARAKAS } from '../data/worlds.js';
 import { emblem as emblemSvg } from '../art/emblems.js';
@@ -57,6 +57,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // the picture says nothing to a screen reader; the buttons, the guide and the enemy panel beside it in the stage do
   renderer.domElement.setAttribute('aria-hidden', 'true'); container.appendChild(renderer.domElement);
+  // a lost context (a GPU reset) is waited out; restored, three re-uploads everything, and the one-off shadow is redrawn
+  renderer.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  renderer.domElement.addEventListener('webglcontextrestored', () => { renderer.shadowMap.needsUpdate = true; });
   const labels = new CSS2DRenderer(); labels.domElement.className = 'world-labels'; container.appendChild(labels.domElement);
 
   const scene = new THREE.Scene();
@@ -375,7 +378,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       if (!img && s.optional) return;
       if (!img) { img = await emblemImage(emblemSvg(d?.emblem || 'lotus'), s.color); emb = true; }
       if (disposed) return;
-      const S = sample(img, { emblem: emb, step: emb ? 2 : 1, tint: s.color, maxH });
+      const S = await sampleSoon(img, { emblem: emb, step: emb ? 2 : 1, tint: s.color, maxH }); // (one statue at a time: particles.js)
+      if (disposed) return;
       const n = S.count, start = new Float32Array(n * 3), seed = new Float32Array(n);
       for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.283, r = 2.4 + Math.random() * 2.6, q = Math.sqrt(1 - u * u); start.set([r * q * Math.cos(a), r * u * 0.9 + 0.6, r * q * Math.sin(a)], i * 3); seed[i] = Math.random(); }
       // the points that stay on the statue as sparkles (seed < .085, as the shader has it) go first, so once the
@@ -570,7 +574,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const village = stations.find((st) => st.s.id === 'dwellers')?.g.position, herd = [];
     const lost = real.finds.filter((q) => q.set === 'cow');
     if (lost.length) Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js'), import('./coats.js')]).then(async ([{ GLTFLoader }, { clone }, { dressCoat }]) => {
-      const gl = await new GLTFLoader().loadAsync('models/animals/cow.glb'); if (!Y) return;
+      const gl = await new GLTFLoader().loadAsync('models/animals/cow.glb');
+      // (the world left while the cow loaded: let it go)
+      if (disposed) { gl.scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }); }); return; }
       dressCoat(gl.scene, 'cow'); gl.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(gl.scene, true), sc = 2.2 / Math.max(0.01, box.max.y - box.min.y);
       lost.forEach((q, i) => {
         const root = new THREE.Group(), m = clone(gl.scene); m.scale.setScalar(sc); m.position.y = -box.min.y * sc; m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); root.add(m); scene.add(root);
@@ -596,7 +602,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         if (c.state === 'lost') { if (Math.hypot(Y.pos.x - c.pos.x, Y.pos.y - Y.pos.y, Y.pos.z - c.pos.y) < 4) { c.state = 'follow'; if (c.shine) { c.root.remove(c.shine); c.shine = null; } sound?.play('found', 0.3, { rate: 0.6, dur: 3 }); finds.onFollow?.(c.q); } }
         else if (c.state === 'follow') {
           // (in a line behind the yatri; at the village, home)
-          const back = 3 + n++ * 2.4; to = new THREE.Vector2(Y.pos.x - Math.sin(Y.heading) * back, Y.pos.z - Math.cos(Y.heading) * back);
+          const back = 3 + n++ * 2.4; to = c.to || (c.to = new THREE.Vector2()); to.set(Y.pos.x - Math.sin(Y.heading) * back, Y.pos.z - Math.cos(Y.heading) * back);
           if (village && Math.hypot(c.pos.x - village.x, c.pos.y - village.z) < 26) { c.state = 'home'; finds.onFind(c.q); }
         }
         if (c.state === 'home') to = c.pen;
@@ -645,7 +651,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     sound.level('birds', MIX.birds * (1 - clamp(fall) * 0.5) * (1 - (isBhur ? coast : 0) * 0.6) * (wx.rain ? 1 - 0.8 * wk : 1) + (wx.birds || 0) * wk * 0.3);
     sound.level('wind', MIX.wind + (isBhur ? clamp((p.y - 4) / 30) * 0.45 + coast * 0.1 : 0) + (wx.wind || 0) * wk);
   }
-  const WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', shift: 'run' };
+  // (WASD by the key's place, e.code, so AZERTY and other layouts walk too; the arrows and Shift by name)
+  const WALK = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'run', ShiftRight: 'run' };
   // ---- a jump, or a climb onto a ledge in front (Space; the touch button beside run) ----
   function jump() {
     if (!Y || Y.dead || Y.frozen || Y.air || Y.mantle || Y.sit) return;
@@ -661,7 +668,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const onWalkKey = (e) => {
     if (!Y || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
     if (e.key === ' ' || e.code === 'Space') { if (e.type === 'keydown' && !e.repeat) { e.preventDefault(); jump(); } return; }
-    const k = WALK[e.key.toLowerCase()]; if (!k) return;
+    const k = WALK[e.code] || (e.key === 'Shift' ? 'run' : WALK[e.key]); if (!k) return;
     if (e.type === 'keydown') { Y.keys.add(k); if (k !== 'run') Y.auto = Y.held = null; if (e.key.startsWith('Arrow')) e.preventDefault(); } else Y.keys.delete(k);
   };
   // the window losing focus swallows the key-ups and pointer-ups: whatever was held is let go
@@ -841,14 +848,14 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // its water (water.js): clear shallows, the sun's glitter, and on a computer the world mirrored in it
   const waterFx = real?.water ? createWater({ renderer, scene, camera, own }, real.water, { lite: gfxLite() }) : null;
 
-  function resize() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
-    const narrow = w < 700; camera.fov = narrow ? 64 : 52; camera.updateProjectionMatrix(); statues.forEach((st) => st.U && (st.U.uScale.value = h / 420)); scaleNow = h / 420; }
+  function resize() { const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    const narrow = w < 700; camera.fov = narrow ? 64 : Y ? 55 : 52; /* (the free walk keeps its narrower lens: above) */ camera.updateProjectionMatrix(); statues.forEach((st) => st.U && (st.U.uScale.value = h / 420)); scaleNow = h / 420; }
   let scaleNow = 1;
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
 
   // ---- walking: fly the camera along a gentle arc to a station ----
   const clock = new THREE.Clock();
-  let flight = null, current = -1, currentPit = -1, disposed = false, lastAim = -1, lastT = 0;
+  let flight = null, current = -1, currentPit = -1, disposed = false, lastAim = -1, lastT = 0, endBirth = null;
   function viewFor(i) {
     const st = stations[i], v = st.view, p = st.g.position;
     const target = new THREE.Vector3(p.x, p.y + v.look, p.z);
@@ -926,6 +933,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
 
   // ---- the loop ----
   const FORM = 2.6, HOLD = 0.3, REVEAL = 1.7, wp = new THREE.Vector3(); let first = true;
+  const TINT = { rain: [0.93, 0.98, 1.06], snow: [0.95, 0.99, 1.06] }; // (the grade's cast in rain and snow, below)
   // the frame rate: at most 60 on a phone, and 30 while nothing moves (gfx.js). Still means: no touch, key or wheel
   // for a moment, no flight, the yatri standing with nothing hunting it, no inner enemy met, and no statue forming
   const gate = frameGate(); let touchedAt = 0;
@@ -961,7 +969,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (weather && Y) weather.update(Math.min(0.05, t - lastT), Y.pos);
     airFx?.update(t, camera);
     // rain and snow cast the grade a little cooler, as strongly as they fall; dry weather leaves it as it is
-    if (composer.grade && weather) { const TINT = { rain: [0.93, 0.98, 1.06], snow: [0.95, 0.99, 1.06] }, S = weather.state, c = TINT[S.kind], w = c ? c.map((v) => 1 + (v - 1) * S.k) : [1, 1, 1], u = composer.grade.uTint.value, k = 1 - Math.exp(-0.6 * Math.min(0.05, t - lastT)); u.r += (w[0] - u.r) * k; u.g += (w[1] - u.g) * k; u.b += (w[2] - u.b) * k; }
+    if (composer.grade && weather) { const S = weather.state, c = TINT[S.kind], sk = c ? S.k : 0, u = composer.grade.uTint.value, k = 1 - Math.exp(-0.6 * Math.min(0.05, t - lastT)); if (c) { u.r += (1 + (c[0] - 1) * sk - u.r) * k; u.g += (1 + (c[1] - 1) * sk - u.g) * k; u.b += (1 + (c[2] - 1) * sk - u.b) * k; } else { u.r += (1 - u.r) * k; u.g += (1 - u.g) * k; u.b += (1 - u.b) * k; } }
     lastT = t;
     controls.update();
     for (const st of statues) {
@@ -1033,7 +1041,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     birth() {
       if (!Y) return Promise.resolve();
       return new Promise((res) => {
-        const b = createBirth({ scene, camera, glowTex, Y, flyTo, sound, reduce, quality: gfxLow() ? 'low' : 'high' }, () => { tickers.delete(tick); removeEventListener('keydown', skipKey); renderer.domElement.removeEventListener('pointerdown', skip); res(); });
+        const end = () => { endBirth = null; tickers.delete(tick); removeEventListener('keydown', skipKey); renderer.domElement.removeEventListener('pointerdown', skip); res(); };
+        const b = createBirth({ scene, camera, glowTex, Y, flyTo, sound, reduce, quality: gfxLow() ? 'low' : 'high' }, end); endBirth = end; // (dispose() ends it too)
         const tick = (dt) => { b.update(dt); touched(); }, skip = () => b.skip(), skipKey = (e) => { if (!e.repeat) b.skip(); };
         tickers.add(tick); addEventListener('keydown', skipKey); renderer.domElement.addEventListener('pointerdown', skip);
       });
@@ -1041,7 +1050,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     go, place, showMap: (mark) => map?.open(mark), next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
-      disposed = true; renderer.setAnimationLoop(null); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
+      disposed = true; endBirth?.(); renderer.setAnimationLoop(null); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
       removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('blur', onBlur); map?.dispose();
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);

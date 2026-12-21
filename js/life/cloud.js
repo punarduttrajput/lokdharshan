@@ -35,9 +35,16 @@ const fail = (e) => { error = navigator.onLine === false ? 'Offline' : (e?.messa
 // settled once the kept session (if any) is loaded, so a page opened straight onto the court knows who is playing;
 // attachP, once the sign-in's own sync (which may take up another device's or account's soul) is done
 let readyP = Promise.resolve(), attachP = Promise.resolve();
+// (the client's library is fetched only for a player who has signed in here, or comes back from a sign-in link: a
+// guest's page asks nothing of the CDN until the sign-in is opened, signIn and verifyCode below)
+const signedInHere = () => {
+  try { if (/[?&]code=/.test(location.search)) return true; const st = globalThis.localStorage;
+    for (let i = 0; i < (st?.length || 0); i++) { const k = st.key(i) || ''; if (k.startsWith('sb-') || k.startsWith('lokdharshan.auth')) return true; } } catch { /* storage blocked */ }
+  return false;
+};
 export async function init() {
   if (!enabled) return;
-  readyP = withTimeout((async () => { await client(); emit(); })(), 6000).catch(fail);
+  if (signedInHere()) readyP = withTimeout((async () => { await client(); emit(); })(), 6000).catch(fail);
   await readyP;
   if (session) { attachP = attach().catch(fail); await attachP; }
   soul.onSave(() => { clearTimeout(timer); timer = setTimeout(() => sync().catch(fail), 30000); });
@@ -82,6 +89,8 @@ async function attachNow() {
   if (!row || (!row.lives && !lived(row.state))) { soul.setOwner(uid); return sync(true); }
   const freed = row.state?.freed?.length ? ', and freed' : '';
   if (blankHere || confirm(`This account already has a soul (${row.lives} ${row.lives === 1 ? 'life' : 'lives'} lived${freed}). Take it up on this device? This browser's soul (${S.lives} lived) will be replaced.\n\nCancel keeps this browser's soul and signs you out.`)) {
+    // (the guest soul is kept aside in this browser first, as swap keeps another account's: it is not lost)
+    if (!blankHere && !soul.keepAside('guest')) { await c.auth.signOut({ scope: 'local' }); session = null; error = 'This browser has no room to keep its own soul aside'; emit(); return; }
     soul.adopt({ ...row.state, pending: [] }, uid, row.updated_at); emit(); adopted(); return;
   }
   await c.auth.signOut({ scope: 'local' }); session = null; emit();
@@ -108,7 +117,8 @@ export async function sync(force = false) {
       if (r?.pull) { soul.adopt({ ...r.pull.state, pending: S.pending || [] }, uid, r.pull.updated_at); adopted(); }
       // the cloud holds the save as it was when the sync began: the save about to be made marks that, unless the
       // game saved while the sync was on the way, which leaves those saves still to send
-      else { S.synced = S.rev === rev ? rev + 1 : rev; soul.save(); }
+      // (saved quietly: the mark is not news, and would otherwise set the next sync going, and so on for ever)
+      else { S.synced = S.rev === rev ? rev + 1 : rev; soul.save(true); }
       lastSync = Date.now(); error = split || (soul.life()?.sync?.lost === 'split' ? SPLIT : ''); split = ''; return true;
     }
     catch (e) { fail(e); return false; }

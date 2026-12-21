@@ -19,7 +19,7 @@ import { soundOn } from './scene/sound.js';
 import { lilaView, mountLila, closeLila } from './game/lila.js';
 import { janmaView, mountJanma } from './game/janma.js';
 import { lifeView, mountLife, closeLife } from './life/live.js';
-import { t, applyLang, watchText, lang, speechLang, voiceFor } from './i18n/index.js';
+import { t, tx, applyLang, watchText, lang, speechLang, voiceFor } from './i18n/index.js';
 import { titleCard } from './views/titleCard.js';
 import * as cloud from './life/cloud.js';
 // the yatri's three figures, as the pilgrim button names them
@@ -143,11 +143,13 @@ function mountParticles(id) {
   }).catch((err) => console.error(err));
 }
 
+// leaving a focused world for the whole egg: the address forgets the focus, so a reload does not fly back to it
+const unfocusHash = () => { if (atHome() && parse().q.get('focus')) history.replaceState(null, '', '#/?explore'); };
 // ---- the 3D Brahmanda loads on first visit to the home route, so other pages work even offline ----
 function ensureCosmos() {
   if (cosmos) return Promise.resolve(cosmos);
   cosmosLoading ??= import('./scene/cosmos.js').then(({ mountCosmos }) => {
-    cosmos = mountCosmos(cosmosEl, { onFocus: (id) => { const c = document.getElementById('focusCard'); if (!c) return; c.innerHTML = focusCard(id); yatra.decorate(c); c.classList.toggle('show', !!id); document.body.classList.toggle('cosmos-focused', !!id); } });
+    cosmos = mountCosmos(cosmosEl, { onFocus: (id) => { if (!id) unfocusHash(); const c = document.getElementById('focusCard'); if (!c) return; c.innerHTML = focusCard(id); yatra.decorate(c); c.classList.toggle('show', !!id); document.body.classList.toggle('cosmos-focused', !!id); } });
     // the player may have left home while it loaded: then it waits, still, until they come back
     if (!atHome()) cosmos.setActive(false);
     return cosmos;
@@ -159,13 +161,15 @@ function ensureCosmos() {
 }
 
 // ---- router ----
+// only '#/…' is a route: a plain fragment ('#view', from the skip link) is a place on the page, not a page
+const isRoute = (h = location.hash) => !h || h === '#' || h.startsWith('#/');
 function parse() {
-  const raw = location.hash.replace(/^#/, '') || '/';
+  const raw = isRoute() ? location.hash.replace(/^#/, '') || '/' : '/';
   const [path, qs] = raw.split('?');
   return { parts: path.split('/').filter(Boolean), q: new URLSearchParams(qs || '') };
 }
 const atHome = () => !parse().parts[0];
-let cosmic = null;
+let cosmic = null, titleOff = null;
 function render() {
   const { parts, q } = parse();
   const [a, b] = parts;
@@ -185,6 +189,7 @@ function render() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   particles?.dispose(); particles = null;
   coach?.dispose(); coach = null;
+  titleOff?.(); titleOff = null;
   world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk');
   let html;
   try { switch (a) {
@@ -210,6 +215,8 @@ function render() {
   } } catch (err) { console.error(err); html = notFound(); } // a bad address (an unknown id in it) shows Not found
   const inWorld = (a === 'explore' && !!worldFor(b) && yatra.isOpen(b)) || (a === 'life' && (b === 'live' || b === 'beyond'));
   view.classList.toggle('over-world', inWorld); document.body.classList.toggle('in-world', inWorld);
+  // hook for scene/cosmos.js: a world is opening, so the paused Brahmanda may let go of what it holds (a no-op until it offers release)
+  if (inWorld) cosmos?.release?.();
   view.innerHTML = html;
   showSpeakButtons();
   if (a === 'devata') mountParticles(b);
@@ -221,8 +228,9 @@ function render() {
   if (a === 'cards') mountCards(view.querySelector('.cards-page'));
   if (a === 'yatra') yatra.mountYatra(view.querySelector('.yatra-page'), render);
   if (isHome && !titled) view.querySelector('.cosmos-ui')?.insertAdjacentHTML('beforeend', yatra.welcome());
-  if (titled) mountTitle(view.querySelector('.title-screen'), { onLang: render, onSound: (on) => cosmic?.setOn(on), onMove: () => cosmic?.tick(), onExplore: () => {
+  if (titled) titleOff = mountTitle(view.querySelector('.title-screen'), { onLang: render, onSound: (on) => cosmic?.setOn(on), onMove: () => cosmic?.tick(), onExplore: () => {
     // lift the title off the Brahmanda already turning behind it, without reloading anything
+    titleOff?.(); titleOff = null; // its keyboard menu goes with it
     history.replaceState(null, '', '#/?explore');
     const ts = view.querySelector('.title-screen'); ts?.classList.add('leaving');
     document.body.classList.remove('title-on');
@@ -234,7 +242,8 @@ function render() {
   trackVisit(a, b);
   yatra.decorate(view);
   document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === ({ undefined: 'cosmos', loka: 'lokas', explore: 'lokas', graha: 'grahas', devata: 'devatas', prashna: 'yatra', lila: 'yatra', janma: 'yatra', life: 'life', worlds: 'yatra', cards: 'yatra' }[a] ?? a)));
-  document.title = (a && b && a !== 'life' ? view.querySelector('h1')?.firstChild?.textContent.trim() : t(titleFor(a, b))) + ' — Lokdharshan';
+  // (the page's own heading is still English here: the text watcher translates it a moment later, so it is looked up now)
+  document.title = tx((a && b && a !== 'life' ? view.querySelector('h1')?.firstChild?.textContent.trim() : t(titleFor(a, b))) || '') + ' — Lokdharshan';
   if (isHome) {
     // (the route may have changed while the Brahmanda loaded: it starts turning only if home is still the page)
     ensureCosmos().then((c) => { if (!c || !atHome()) return; c.setActive(true); setTimeout(() => yatra.decorate(cosmosEl), 300); /* labels join the DOM on the first rendered frame */ const f = q.get('focus'); if (f) c.focus(f); else if (c.focused) c.reset(); });
@@ -258,7 +267,9 @@ function trackVisit(a, b) {
   if ((a === 'loka' && lokaById(b)) || (a === 'graha' && grahaById(b))) timers.push(setTimeout(() => yatra.read(`${a}:${b}`), 8000));
 }
 const titleFor = (a, b) => ({ undefined: 'Brahmanda', lokas: 'The fourteen lokas', grahas: 'Grahas', devatas: 'Devatas', bhumandala: 'Bhu-mandala', kala: 'Cosmic time', about: 'About', yatra: 'Yatra', worlds: 'Choose a world', cards: 'Darshan cards', prashna: 'Prashna', lila: 'Lila', janma: 'Janma', life: 'Your life' }[a] || (b ? b[0].toUpperCase() + b.slice(1) : a ? 'Not found' : 'Lokdharshan'));
-addEventListener('hashchange', render);
+addEventListener('hashchange', () => { if (isRoute()) render(); });
+// the skip link moves focus to the page without changing the route (its href stays for a page without script)
+document.querySelector('.skip')?.addEventListener('click', (e) => { e.preventDefault(); view.focus(); view.scrollIntoView(); });
 // the account (Phase C): a no-op unless js/config.js names a Supabase project; a soul taken up from the account is shown
 cloud.init();
 addEventListener('soul-adopted', render);
@@ -304,7 +315,7 @@ view.addEventListener('click', (e) => {
     p.hidden = !open; t.setAttribute('aria-expanded', String(open)); t.classList.toggle('on', open);
   } else if (t.dataset.speak) speak(t);
   else if (t.dataset.focus) ensureCosmos().then((c) => c?.focus(t.dataset.focus));
-  else if (t.hasAttribute('data-reset')) cosmos?.reset();
+  else if (t.hasAttribute('data-reset')) { cosmos?.reset(); unfocusHash(); }
   else if (t.dataset.zoom) cosmos?.zoom(+t.dataset.zoom);
   else if (t.dataset.filter) location.hash = '#/devatas' + (t.dataset.filter === 'all' ? '' : '?group=' + t.dataset.filter);
   else if (t.dataset.tab) location.hash = '#/bhumandala?tab=' + t.dataset.tab;
@@ -314,6 +325,12 @@ view.addEventListener('click', (e) => {
     document.getElementById('yugaInfo').innerHTML = yugaInfo(YUGAS.find((y) => y.id === t.dataset.yuga));
     document.querySelectorAll('.yuga-wheel .seg').forEach((s) => s.classList.toggle('on', s === t));
   }
+});
+// the maps' rings, varshas and yugas are role="button" shapes, not <button>s: Enter and Space press them too
+view.addEventListener('keydown', (e) => {
+  const b = e.target.closest?.('[role="button"]');
+  if (!b || b instanceof HTMLButtonElement || b instanceof HTMLAnchorElement || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 });
 
 // ---- recitation: read the Devanagari aloud with a Sanskrit or Hindi voice when the device has one ----
@@ -368,7 +385,8 @@ input.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter') { e.preventDefault(); location.hash = links[sel].getAttribute('href'); dlg.close(); }
 });
 results.addEventListener('click', (e) => { if (e.target.closest('a')) dlg.close(); });
-dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+// a click on the backdrop closes it; one on the dialog's own padding does not (both have the dialog as their target)
+dlg.addEventListener('click', (e) => { const r = dlg.getBoundingClientRect(); if (e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dlg.close(); });
 
 applyLang();
 watchText();

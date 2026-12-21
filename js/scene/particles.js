@@ -3,7 +3,7 @@
 // them forward to give the form relief. They gather from a drifting cloud, breathe with a slow
 // shimmer, and scatter away from the cursor before settling back.
 import * as THREE from 'three';
-import { gfxPR, frameGate } from './gfx.js';
+import { gfxPR, gfxLow, frameGate } from './gfx.js';
 
 export const loadImage = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 export async function emblemImage(svg, color) {
@@ -11,6 +11,12 @@ export async function emblemImage(svg, color) {
   const s = svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" color="${color}" `).replace(/stroke-width="2.4"/, 'stroke-width="3.2"').replace(/currentColor/g, color);
   return loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s));
 }
+
+// Statues sampled one at a time, each after a frame or an idle moment, so a world full of them never holds the page
+// still for long (sample() itself is one long pass over the image). Resolves to what sample() returns.
+let sampling = Promise.resolve();
+const breathe = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 250 }) : requestAnimationFrame(() => r())));
+export function sampleSoon(img, opts) { const p = sampling.then(breathe).then(() => sample(img, opts)); sampling = p.catch(() => {}); return p; }
 
 // Sample an image into particle targets. Returns { pos, col, size, count }.
 export function sample(img, { maxH = 340, step = 1, emblem = false, tint }) {
@@ -37,7 +43,7 @@ export function sample(img, { maxH = 340, step = 1, emblem = false, tint }) {
     }
   }
   let fg = 0; for (let i = 0; i < w * h; i++) if (!bgMask[i]) fg++;
-  const keep = emblem ? 1 : Math.min(1, 42000 / Math.max(1, fg)); // cap the count so large figures stay smooth
+  const keep = emblem ? 1 : Math.min(1, (gfxLow() ? 16000 : 42000) / Math.max(1, fg)); // cap the count so large figures stay smooth (fewer on Low)
   const T = new THREE.Color(tint || '#F2B544');
   // fit by height, or by width for wide figures (the four Kumaras, Ananta's hoods) so they stay inside the frame
   const fit = Math.max(h, w / 0.92);
@@ -117,16 +123,16 @@ export function sample(img, { maxH = 340, step = 1, emblem = false, tint }) {
 }
 
 export async function mountParticleDevata(container, { src, emblemSvg, color = '#F2B544' }) {
+  // the image first: a renderer made before it would be left holding a context if it never came
+  let img, emblem = false, used = null;
+  for (const s of [].concat(src || [])) { try { img = await loadImage(s); used = s; break; } catch { img = null; } }
+  if (!img) { img = await emblemImage(emblemSvg, color); emblem = true; }
+  const S = sample(img, { emblem, step: emblem ? 2 : 1, tint: color });
   const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
   renderer.setPixelRatio(gfxPR()); renderer.setClearColor(0x000000, 0);
   container.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50); camera.position.set(0, 0, 4.4);
-
-  let img, emblem = false, used = null;
-  for (const s of [].concat(src || [])) { try { img = await loadImage(s); used = s; break; } catch { img = null; } }
-  if (!img) { img = await emblemImage(emblemSvg, color); emblem = true; }
-  const S = sample(img, { emblem, step: emblem ? 2 : 1, tint: color });
   const n = S.count;
   // where each particle starts: a wide, slowly turning cloud
   const start = new Float32Array(n * 3), seed = new Float32Array(n);
