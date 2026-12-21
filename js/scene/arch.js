@@ -27,8 +27,13 @@ const AGE = {
   cliff: { base: 0, grime: 3, moss: 0.9, streak: 0.9, lichen: 0.2, top: 17 },
   // steps down into the sea (heights from the sea's surface): slimed and dark where the waves reach, worn above
   ghat: { base: -0.6, grime: 1.6, moss: 0.75, streak: 0.35, lichen: 0.45, top: 6, water: 0 },
+  // a boulder (its own unit height, scaled to each rock): damp only at its foot, moss and lichen on top
+  rock: { base: -0.6, grime: 0.55, moss: 0.7, streak: 0.45, lichen: 0.55, top: 1.2 },
 };
-const AGE_OF = { temple: 'temple', shrine: 'temple', torana: 'gate', temple_ruin: 'ruin', ruins_kit: 'ruin', bridge_span: 'bridge', cave_facade: 'cave', falls_cliff: 'cliff' };
+const AGE_OF = { temple: 'temple', shrine: 'temple', torana: 'gate', temple_ruin: 'ruin', ruins_kit: 'ruin', bridge_span: 'bridge', cave_facade: 'cave', falls_cliff: 'cliff', story_kit: 'temple', story_rocks: 'rock' };
+// what is not stone in a model of stone (a hut's thatch and door frame, a fire pit's ash, a cave's black depth):
+// left its own colour, never aged or textured
+const NOT_STONE = /^(wood|thatch|ash|shadow|terracotta|foliage|bloom|lantern|clay|husk|leaf)/;
 const f = (n) => n.toFixed(3);
 
 // ---- the stone itself: photographed surfaces (Poly Haven, CC0; img/stone/), laid on from the world's position
@@ -46,7 +51,7 @@ const STONE = {
 // what the picture is divided by: its mean, with `warm` of its hue left in (the brightness always divided out)
 for (const s of Object.values(STONE)) { const l = s.mean[0] * 0.2126 + s.mean[1] * 0.7152 + s.mean[2] * 0.0722; s.div = s.mean.map((c) => c + (l - c) * s.warm); }
 // for each kind: [the walls, the tops]
-const SURF = { ghat: ['sandstone', 'flagstone'], temple: ['sandstone', 'flagstone'], gate: ['sandstone', 'sandstone'], ruin: ['ruinwall', 'flagstone'], bridge: ['sandstone', 'flagstone'], cave: ['cliff', 'cliff'], cliff: ['cliff', 'cliff'] };
+const SURF = { ghat: ['sandstone', 'flagstone'], temple: ['sandstone', 'flagstone'], gate: ['sandstone', 'sandstone'], ruin: ['ruinwall', 'flagstone'], bridge: ['sandstone', 'flagstone'], cave: ['cliff', 'cliff'], cliff: ['cliff', 'cliff'], rock: ['cliff', 'cliff'] };
 const TEX = {};
 let stoneP = null;
 // every picture, loaded once; resolves to false if any failed (the stone is then the model's colour, aged)
@@ -152,7 +157,7 @@ function ageShader(p, lite) {
 }
 const AGED = new Map();
 function aged(mat, kind, tint) {
-  const p = AGE[kind]; if (!p || mat.metalness > 0.5) return tint ? tintOf(mat, tint) : mat;
+  const p = AGE[kind]; if (!p || mat.metalness > 0.5 || NOT_STONE.test(mat.name || '')) return tint ? tintOf(mat, tint) : mat;
   const lite = gfxLite(), stone = stoneOk && SURF[kind], key = `${mat.uuid}|${kind}|${tint ? tint.getHexString() : ''}|${lite}|${!!stone}`;
   if (AGED.has(key)) return AGED.get(key);
   const m = mat.clone(); if (tint) m.color.multiply(tint);

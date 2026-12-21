@@ -1,0 +1,90 @@
+# The stonework of the seven story places of Bhurloka (worlds.js story2–8), Z up, metres; each its own part,
+# exported with --scene and picked by name. A part's foot is at z = 0 where it stands on the ground (a little more
+# below it, to sit into a slope); its front toward -y (the game's +z). realWorlds.js sets them where the simple
+# shapes stood, so the heights the yatri stands on are the same.
+#   sagar_ghat   Gangasagar: three wide steps where the river meets the sea (tops 0.35, 0.7, 1.05), a moulded
+#                pedestal for Ganga at their head (top 2.15) and an arched frame of stone behind her
+#   lamp_pillar  a stone lamp pillar (deepastambha) 3.0 high: a stepped foot, a shaft with bands, arms of little
+#                lamp cups and a bowl at its top
+#   kapila_hut   Kapila's hermitage: a stone plinth, laterite walls with a doorway, a wooden door frame and a
+#                hipped thatch roof
+#   lotus_seat   a round seat of stone with a ring of lotus petals, 0.9 across the radius and 0.5 high
+#   race_terrace the race round the world: three round steps (tops 0.3, 0.6, 0.9) with a wheel of eight spokes
+#                inlaid in the top, and at its centre a pillar with a lotus cup at 3.5 for the fruit
+#   yajna_vedi   Bhrigu's fire altar: three square tiers (top 0.8) with the fire pit sunk into the top
+#   gauri_seat   Parvati's seat at Gaurikund: a moulded stone platform 3.0 by 2.4, top 0.8
+#   deepa        a small stone lamp 0.5 high, its bowl at the top
+
+# ---- Gangasagar ----
+_s0 = box(16, 10, 1.15, z0=-0.8) | bevel(top_rim, 0.05)
+_s1 = box(13, 8, 1.5, z0=-0.8, at=(0, 0.6, 0)) | bevel(top_rim, 0.05)
+_s2 = box(10, 6, 1.85, z0=-0.8, at=(0, 1.2, 0)) | bevel(top_rim, 0.05)
+_nose = [box(16.1, 0.12, 0.07, z0=0.27, at=(0, -5.0, 0)), box(13.1, 0.12, 0.07, z0=0.62, at=(0, -3.4, 0)), box(10.1, 0.12, 0.07, z0=0.97, at=(0, -1.8, 0))]
+_pb = box(2.9, 1.9, 0.18, z0=1.05, at=(0, 2.2, 0)) | bevel(top_rim, 0.05)
+_pd = box(2.5, 1.5, 0.72, z0=1.23, at=(0, 2.2, 0))
+_pm = box(2.66, 1.66, 0.1, z0=1.56, at=(0, 2.2, 0)) | bevel(all, 0.03)
+_pt = box(2.9, 1.9, 0.2, z0=1.95, at=(0, 2.2, 0)) | bevel(top_rim, 0.06)
+_waves = [sphere(0.13, segs=8, rings=5, at=(-1.05 + i * 0.35, 1.44, 1.42)) | scale(1, 0.6, 1) for i in range(7)]
+_posts = [box(0.5, 0.5, 4.3, z0=1.05, at=(sx * 2.55, 3.25, 0)) | bevel(vertical, 0.04) for sx in [-1, 1]]
+_caps = [box(0.7, 0.7, 0.18, z0=5.35, at=(sx * 2.55, 3.25, 0)) | bevel(top_rim, 0.04) for sx in [-1, 1]]
+_ring = extrude2d([(2.8 * cos(pi * k / 16), 5.53 + 2.8 * sin(pi * k / 16)) for k in range(17)] + [(2.3 * cos(pi * (16 - k) / 16), 5.53 + 2.3 * sin(pi * (16 - k) / 16)) for k in range(17)], -0.22, 0.22) | rot(90, 0, 0) | move(0, 3.25, 0)
+_boss = sphere(0.34, segs=12, rings=8, at=(0, 3.0, 8.33)) | scale(1, 0.7, 1)
+sagar_ghat = [_s0, _s1, _s2, _pb, _pd, _pm, _pt, _ring, _boss] + _nose + _waves + _posts + _caps | mat("stone", color=(0.8, 0.74, 0.64), roughness=0.88) | smooth(30)
+
+# ---- a lamp pillar ----
+_lf = box(0.8, 0.8, 0.55, z0=-0.25) | bevel(top_rim, 0.05)
+_lf2 = box(0.6, 0.6, 0.25, z0=0.3) | bevel(top_rim, 0.03)
+_lsh = cyl(0.19, 2.2, segs=8, at=(0, 0, 1.65))
+_lbd = [cyl(0.26, 0.09, segs=8, at=(0, 0, z)) for z in [0.95, 1.55, 2.15]]
+_larm = [box(1.0, 0.09, 0.07, z0=z, at=(0, 0, 0)) for z in [1.2, 1.85]] + [box(0.09, 1.0, 0.07, z0=z, at=(0, 0, 0)) for z in [1.2, 1.85]]
+_lcup = [cyl(0.07, 0.06, segs=8, at=(x, y, 1.3)) for (x, y) in [(0.47, 0), (-0.47, 0), (0, 0.47), (0, -0.47)]] + [cyl(0.07, 0.06, segs=8, at=(x, y, 1.95)) for (x, y) in [(0.47, 0), (-0.47, 0), (0, 0.47), (0, -0.47)]]
+_lbowl = revolve([(0, 2.72), (0.16, 2.72), (0.2, 2.8), (0.3, 2.9), (0.34, 3.0), (0.28, 3.0), (0.18, 2.94), (0, 2.94)], segs=12)
+lamp_pillar = [_lf, _lf2, _lsh, _lbowl] + _lbd + _larm + _lcup | mat("stone", color=(0.78, 0.72, 0.62), roughness=0.9) | smooth(35)
+
+# ---- Kapila's hermitage ----
+_hpl = box(4.9, 4.1, 0.6, z0=-0.3) | bevel(top_rim, 0.05)
+_hstep = box(1.5, 0.6, 0.45, z0=-0.3, at=(0, -2.3, 0)) | bevel(top_rim, 0.04)
+_hw = box(4.2, 3.4, 2.0, z0=0.3) | cut(box(3.8, 3.0, 2.0, z0=0.3)) | cut(box(1.0, 1.0, 1.6, z0=0.3, at=(0, -1.7, 0)))
+_hstone = [_hpl, _hstep] | mat("stone", color=(0.7, 0.64, 0.55), roughness=0.9)
+_hwall = _hw | mat("stone", color=(0.72, 0.52, 0.38), roughness=0.95)
+_hdoor = [box(0.14, 0.24, 1.7, z0=0.3, at=(sx * 0.57, -1.7, 0)) for sx in [-1, 1]] + [box(1.32, 0.26, 0.16, z0=1.9, at=(0, -1.7, 0))] | mat("wood", color=(0.32, 0.22, 0.13), roughness=0.9)
+_hroof = [cone(3.45, 0.14, 2.15, segs=4, rot=(0, 0, 45), z0=2.2), sphere(0.2, segs=8, rings=6, at=(0, 0, 4.4))] | mat("thatch", color=(0.55, 0.44, 0.25), roughness=1)
+kapila_hut = [_hstone, _hwall, _hdoor, _hroof] | smooth(25)
+
+# ---- a lotus seat ----
+_lsb = revolve([(0, -0.1), (0.9, -0.1), (0.9, 0.08), (0.8, 0.14), (0.64, 0.2), (0.62, 0.3), (0, 0.3)], segs=24)
+_lsp = sphere(0.2, segs=8, rings=5) | scale(1, 1, 0.55) | radial(14, r=0.68) | move(0, 0, 0.33)
+_lst = revolve([(0, 0.3), (0.8, 0.3), (0.86, 0.38), (0.84, 0.46), (0.78, 0.5), (0, 0.5)], segs=24)
+lotus_seat = [_lsb, _lsp, _lst] | mat("stone", color=(0.84, 0.76, 0.64), roughness=0.85) | smooth(35)
+
+# ---- the race round the world ----
+_tiers = [cyl(9.1 - k * 1.6, 0.9 + 0.3 * k, segs=48, at=(0, 0, (0.3 * (k + 1) - 0.6) / 2)) | bevel(top_rim, 0.05) for k in range(3)]
+_spokes = [box(3.6, 0.22, 0.04, z0=0.9) | move(2.7, 0, 0) | rot(0, 0, k * 45) for k in range(8)]
+_rim = pipe(4.75, 4.5, 0.04, at=(0, 0, 0.92))
+_hub = cyl(0.9, 0.04, segs=24, at=(0, 0, 0.92))
+_inlay = _spokes + [_rim, _hub] | mat("stone", color=(0.5, 0.45, 0.4), roughness=0.8)
+_cb = box(1.1, 1.1, 0.35, z0=0.9) | bevel(top_rim, 0.05)
+_cb2 = box(0.84, 0.84, 0.2, z0=1.25) | bevel(top_rim, 0.03)
+_cs = cyl(0.3, 1.6, segs=8, at=(0, 0, 2.25))
+_cbd = [cyl(0.37, 0.1, segs=8, at=(0, 0, z)) for z in [1.8, 2.5]]
+_cup = revolve([(0, 3.05), (0.32, 3.05), (0.36, 3.15), (0.5, 3.3), (0.58, 3.42), (0.52, 3.45), (0.3, 3.5), (0, 3.5)], segs=16)
+_cpet = sphere(0.14, segs=6, rings=4) | scale(1, 1, 0.6) | radial(10, r=0.5) | move(0, 0, 3.36)
+race_terrace = [_tiers | mat("stone", color=(0.82, 0.75, 0.64), roughness=0.85), _inlay, [_cb, _cb2, _cs, _cup, _cpet] + _cbd | mat("stone", color=(0.86, 0.79, 0.67), roughness=0.85)] | smooth(30)
+
+# ---- Bhrigu's fire altar ----
+_v0 = box(2.8, 2.8, 0.7, z0=-0.4) | bevel(top_rim, 0.04)
+_v1 = box(2.3, 2.3, 0.25, z0=0.3) | bevel(top_rim, 0.04)
+_v2 = box(1.9, 1.9, 0.25, z0=0.55) | bevel(top_rim, 0.04)
+_vstone = [_v0, _v1, _v2] | cut(box(1.0, 1.0, 0.3, z0=0.56)) | mat("stone", color=(0.74, 0.6, 0.48), roughness=0.9)
+_ash = box(1.0, 1.0, 0.06, z0=0.56) | mat("ash", color=(0.12, 0.1, 0.09), roughness=1)
+yajna_vedi = [_vstone, _ash] | smooth(30)
+
+# ---- Parvati's seat ----
+_g0 = box(3.3, 2.7, 0.55, z0=-0.4) | bevel(top_rim, 0.04)
+_g1 = box(2.9, 2.3, 0.5, z0=0.15)
+_gband = box(3.02, 2.42, 0.08, z0=0.36) | bevel(all, 0.03)
+_g2 = box(3.15, 2.55, 0.15, z0=0.65) | bevel(top_rim, 0.05)
+gauri_seat = [_g0, _g1, _gband, _g2] | mat("stone", color=(0.82, 0.76, 0.68), roughness=0.85) | smooth(30)
+
+# ---- a small stone lamp ----
+deepa = revolve([(0, -0.05), (0.22, -0.05), (0.22, 0.06), (0.12, 0.12), (0.07, 0.3), (0.12, 0.36), (0.2, 0.44), (0.22, 0.5), (0.17, 0.5), (0.1, 0.46), (0, 0.46)], segs=12) | mat("stone", color=(0.78, 0.72, 0.62), roughness=0.9) | smooth(40)

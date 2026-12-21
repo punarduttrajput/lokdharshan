@@ -1373,33 +1373,50 @@ export function createReal(ctx) {
         const yAt = (lx, lz) => { const [wx, wz] = toW(lx, lz); return shape(wx, wz) - gy; };
         // a figure from the devata art (optional: it stays away until its picture has come), on a holder at x, y, z
         const fig = (img, x, y, z, H, delay = 0, color = s.color) => { const h = new THREE.Group(); h.position.set(x, y, z); g.add(h); kit.statue({ ...s, image: `img/devatas/art/${img}.webp`, optional: true, color }, h, { H, delay }); };
-        // a round stone pedestal the yatri walks round (or climbs onto, when it is low)
-        const ped = (x, z, rad, h) => { cyl(g, rad * 0.92, rad, h, stone, x, h / 2, z, 20); const pg = { position: { x: 0, y: 0, z: 0 } }; solidG(g, x, z, 0, rad * 0.85, rad * 0.85, h); solidG(g, x, z, Math.PI / 4, rad * 0.85, rad * 0.85, h); return pg; };
+        // the stonework is modelled in Sculta (tools/models/story_kit.sculta and story_rocks.sculta) and laid with the
+        // photographed, weathered stone (arch.js); `simple` is drawn meanwhile, and stays if the model never comes
+        const sk = (part, simple, places, age) => arch(g, 'story_kit', simple, { part, places, age });
+        // a round lotus seat of stone the yatri walks round (or climbs onto, when it is low)
+        const ped = (x, z, rad, h) => { const sim = cyl(g, rad * 0.92, rad, h, stone, x, h / 2, z, 20); sk('lotus_seat', sim, [{ x, z, sx: rad / 0.9, sy: h / 0.5, sz: rad / 0.9 }]); solidG(g, x, z, 0, rad * 0.85, rad * 0.85, h); solidG(g, x, z, Math.PI / 4, rad * 0.85, rad * 0.85, h); };
         const fire = (x, y, z, size = 1) => { const fl = [0, 1, 2].map((k) => { const f = halo(k ? '#ffb04a' : '#ff5a14', (2.4 - k * 0.5) * size, 0.9); f.position.set(x, y + (0.5 + k * 0.45) * size, z); g.add(f); return f; });
           anims.push((t) => fl.forEach((f, k) => { f.scale.setScalar((2.4 - k * 0.5) * size * (1 + 0.12 * Math.sin(t * (9 + k * 3) + k))); })); };
         const leafMat = windMat({ vertexColors: true, roughness: 0.82 });
         const leafy = (x, z, sc, seed, leaf) => { const t = mesh(tree(3.6, BROAD, seed, leaf), leafMat); t.position.set(x, yAt(x, z) - 0.1, z); t.scale.setScalar(sc); t.rotation.y = seed; g.add(t); solidG(g, x, z, 0, 0.45 * sc, 0.45 * sc, 6 * sc); };
-        const rock = (x, z, sx, sy, sz, ry = 0) => { const m = mesh(new THREE.DodecahedronGeometry(1, 0), stone); m.scale.set(sx, sy, sz); m.rotation.set(0.2, ry, 0.1); m.position.set(x, yAt(x, z) + sy * 0.35, z); g.add(m); return m; };
+        // a rock: given `top` (the height the yatri stands on, in the station's frame), a boulder whose flat top is
+        // there; without, a lumpier one only to be looked at
+        // (or the lumpy one, given `part`, its highest point at `top`)
+        const rock = (x, z, sx, sy, sz, ry = 0, top = null, part = top != null ? 'boulder' : 'boulder2') => {
+          const m = mesh(new THREE.DodecahedronGeometry(1, 0), stone); m.scale.set(sx, sy, sz); m.rotation.set(0.2, ry, 0.1); m.position.set(x, yAt(x, z) + sy * 0.35, z); g.add(m);
+          const y0 = yAt(x, z), h = top != null ? Math.max(0.4, top - y0) : sy * 1.3;
+          arch(g, 'story_rocks', m, { part, places: [{ x, y: y0, z, ry, sx: sx * 0.95, sy: h / (part === 'boulder' ? 1 : 1.4), sz }] });
+          return m; };
 
         if (s.id === 'story8') {
           // Gangasagar: a ghat of three wide steps where the river reaches the sea; the Ganga on her makara at its head,
           // and before her the ashes of Sagara's sons rising as sparks into light, freed by her water (SB 9.9)
-          for (let k = 0; k < 3; k++) box(g, 16 - k * 3, 0.35, 10 - k * 2, stone, 0, 0.17 + k * 0.35, -k * 0.6); solidG(g, 0, 0, 0, 7.8, 4.8, 0.35); solidG(g, 0, -0.6, 0, 6.3, 3.8, 0.7); solidG(g, 0, -1.2, 0, 4.8, 2.8, 1.05);
-          box(g, 2.6, 1.1, 1.6, stone, 0, 1.6, -2.2); fig('ganga', 0, 2.15, -2.2, 5.2, 0, '#9fd4ff');
-          // the sage Kapila's hut a little way off: low walls, a thatch roof, a lamp at the door
-          const hut = new THREE.Group(); hut.position.set(-10, yAt(-10, -7), -7); g.add(hut);
-          box(hut, 4.2, 2.2, 3.4, stoneOf('#a88a62'), 0, 1.1, 0); const roof = mesh(new THREE.ConeGeometry(3.6, 2.2, 4), own(new THREE.MeshStandardMaterial({ color: C('#8a7442'), roughness: 1 }))); roof.position.y = 3.3; roof.rotation.y = Math.PI / 4; hut.add(roof);
-          solidG(g, -10, -7, 0, 2.2, 1.8, 2.2);
+          // (the steps, Ganga's pedestal and the arch of stone behind her: one model)
+          const sg = new THREE.Group(); g.add(sg);
+          for (let k = 0; k < 3; k++) box(sg, 16 - k * 3, 0.35, 10 - k * 2, stone, 0, 0.17 + k * 0.35, -k * 0.6); solidG(g, 0, 0, 0, 7.8, 4.8, 0.35); solidG(g, 0, -0.6, 0, 6.3, 3.8, 0.7); solidG(g, 0, -1.2, 0, 4.8, 2.8, 1.05);
+          box(sg, 2.6, 1.1, 1.6, stone, 0, 1.6, -2.2); sk('sagar_ghat', sg, [{}]); fig('ganga', 0, 2.15, -2.2, 5.2, 0, '#9fd4ff');
+          solidG(g, 0, -2.2, 0, 1.4, 0.9, 2.15); for (const x of [-2.55, 2.55]) solidG(g, x, -3.25, 0, 0.3, 0.3, 5.5);
+          // the sage Kapila's hut a little way off, its door toward the ghat: a stone plinth, laterite walls, a thatch roof
+          const hut = new THREE.Group(), hry = Math.atan2(10, 7); hut.position.set(-10, yAt(-10, -7), -7); hut.rotation.y = hry; g.add(hut);
+          const hs = new THREE.Group(); hut.add(hs);
+          box(hs, 4.2, 2.2, 3.4, stoneOf('#a88a62'), 0, 1.1, 0); const roof = mesh(new THREE.ConeGeometry(3.6, 2.2, 4), own(new THREE.MeshStandardMaterial({ color: C('#8a7442'), roughness: 1 }))); roof.position.y = 3.3; roof.rotation.y = Math.PI / 4; hs.add(roof);
+          arch(hut, 'story_kit', hs, { part: 'kapila_hut' });
+          solidG(g, -10, -7, hry, 2.45, 2.05, yAt(-10, -7) + 2.3);
           const sparks = Array.from({ length: low ? 12 : 26 }, (_, k) => { const sp = halo(k % 3 ? '#ffd27a' : '#bfe8ff', 0.35 + (k % 4) * 0.08, 0.85); g.add(sp); return { sp, a: k * 2.4, ph: k * 0.37 }; });
           anims.push((t) => { for (const q of sparks) { const u = (t * 0.12 + q.ph) % 1; q.sp.position.set(Math.sin(q.a) * (1.5 + u * 2.5), 1.2 + u * 9, 3.2 + Math.cos(q.a) * (1 + u * 2)); q.sp.material.opacity = 0.9 * Math.sin(u * Math.PI); } });
-          for (const x of [-6.5, 6.5]) { cyl(g, 0.22, 0.28, 3, stone, x, 1.5, 3.6, 10); const l = halo('#ffb54d', 1.4, 0.85); l.position.set(x, 3.2, 3.6); g.add(l); }
+          const lg = new THREE.Group(); g.add(lg);
+          for (const x of [-6.5, 6.5]) { cyl(lg, 0.22, 0.28, 3, stone, x, 1.5, 3.6, 10); const l = halo('#ffb54d', 1.4, 0.85); l.position.set(x, 3.2, 3.6); g.add(l); solidG(g, x, 3.6, 0, 0.4, 0.4, 3); }
+          sk('lamp_pillar', lg, [{ x: -6.5, z: 3.6 }, { x: 6.5, z: 3.6 }]);
           return { look: 3, dist: 22, height: 3, r: 0, open: 15 };
         }
         if (s.id === 'story2') {
           // Madhuvana: a clearing in the honey-forest by the Yamuna, a ring of trees round a flat rock where the boy Dhruva
           // stands on one foot; Narada, who sent him there, on a stone at its edge; and above, the light of Vishnu coming
           for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283 + 0.3, rr = 13 + (k % 3) * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - Math.PI / 2) < 0.5) continue; leafy(Math.cos(a) * rr, Math.sin(a) * rr - 2, 1 + (k % 3) * 0.18, k + 3, ['#1f4a1c', '#6a9a3a']); }
-          rock(0, -2, 2.6, 1.3, 2.2, 0.4); solidG(g, 0, -2, 0, 2.1, 1.8, 0.95); fig('dhruva', 0, 0.95, -2, 4.2, 0, '#ffe08a');
+          rock(0, -2, 2.6, 1.3, 2.2, 0.4, 0.95); solidG(g, 0, -2, 0, 2.1, 1.8, 0.95); fig('dhruva', 0, 0.95, -2, 4.2, 0, '#ffe08a');
           ped(5.5, 2.5, 0.9, 0.7); fig('narada', 5.5, 0.7, 2.5, 3.4, 0.6, '#c9e0ff');
           const light = halo('#fff0b0', 9, 0.5); light.position.set(0, 10, -2); g.add(light);
           anims.push((t) => { light.material.opacity = 0.35 + 0.2 * Math.sin(t * 0.7); light.scale.setScalar(9 + Math.sin(t * 0.5) * 1.2); });
@@ -1425,7 +1442,7 @@ export function createReal(ctx) {
           // (beside the branch, so a climb from its top reaches it: no more than 2.4 m below it, and its own top within reach
           // of the bank)
           const bx = tx + ux * 1.8 + uz * 2.1, bz = tz + uz * 1.8 - ux * 2.1, by = yAt(bx, bz), bTop = Math.max(by + 2.2, ty + 2.4);
-          rock(bx, bz, 1.3, (bTop - by) / 1.28, 1.2); solidG(g, bx, bz, 0, 0.95, 0.9, bTop);
+          rock(bx, bz, 1.3, (bTop - by) / 1.28, 1.2, 0, bTop); solidG(g, bx, bz, 0, 0.95, 0.9, bTop);
           for (let k = 0; k < 4; k++) solidG(g, tx + ux * (1.2 + k * 1.2), tz + uz * (1.2 + k * 1.2), Math.atan2(ux, uz), 0.95, 0.65, ty + 4.75);
           { const [lx, lz] = toW(tx + ux * 4.4, tz + uz * 4.4); finds.push({ id: 'leaf:7', set: 'leaf', x: lx, y: gy + ty + 4.75, z: lz }); } // (a manuscript out on the branch)
           const wy = WL + 0.15 - gy; fig('kaliya-krishna', px, wy, pz, 5.6, 0, '#8fd0ff');
@@ -1437,23 +1454,35 @@ export function createReal(ctx) {
           // she sits on a stone seat at its edge, a lamp before her
           const [px, pz] = toL(GAURI.x, GAURI.z), dl = Math.hypot(px, pz) || 1, ux = px / dl, uz = pz / dl;
           const sx = ux * (dl - GAURI.r - 17), sz = uz * (dl - GAURI.r - 17), sy = yAt(sx, sz); // (on the dry bank)
-          box(g, 3, 0.8, 2.4, stone, sx, sy + 0.4, sz); solidG(g, sx, sz, Math.atan2(ux, uz), 1.5, 1.2, sy + 0.8);
+          const sry = Math.atan2(ux, uz), seat = box(g, 3, 0.8, 2.4, stone, sx, sy + 0.4, sz); seat.rotation.y = sry; solidG(g, sx, sz, sry, 1.5, 1.2, sy + 0.8);
+          sk('gauri_seat', seat, [{ x: sx, y: sy, z: sz, ry: sry }]);
           fig('parvati', sx, sy + 0.8, sz, 4.4, 0, '#ffd0e0');
-          box(g, 0.5, 0.25, 0.5, stone, sx - ux * 2.2, yAt(sx - ux * 2.2, sz - uz * 2.2) + 0.12, sz - uz * 2.2); const lmp = halo('#ffb54d', 1, 0.9); lmp.position.set(sx - ux * 2.2, yAt(sx - ux * 2.2, sz - uz * 2.2) + 0.55, sz - uz * 2.2); g.add(lmp);
+          const lx = sx - ux * 2.2, lz = sz - uz * 2.2, ly = yAt(lx, lz);
+          sk('deepa', box(g, 0.5, 0.25, 0.5, stone, lx, ly + 0.12, lz), [{ x: lx, y: ly, z: lz }]); const lmp = halo('#ffb54d', 1, 0.9); lmp.position.set(lx, ly + 0.55, lz); g.add(lmp);
           const steam = Array.from({ length: low ? 6 : 14 }, (_, k) => { const st = halo('#f4f6ff', 3, 0.25); g.add(st); return { st, a: k * 2.1, ph: k / 14 }; });
           const wy = WL + 0.3 - gy; anims.push((t) => { lmp.scale.setScalar(1 + 0.12 * Math.sin(t * 11)); for (const q of steam) { const u = (t * 0.09 + q.ph) % 1; q.st.position.set(px + Math.sin(q.a) * (4 + q.ph * 9), wy + u * 7, pz + Math.cos(q.a) * (4 + q.ph * 9)); q.st.scale.setScalar(2.5 + u * 5); q.st.material.opacity = 0.28 * Math.sin(u * Math.PI); } });
-          for (const [a, d] of [[0.6, 4.5], [2.3, 5.5], [4.1, 4.8], [5.2, 6]]) rock(Math.cos(a) * d, Math.sin(a) * d, 1 + (a % 1), 0.8, 1.1, a);
+          // (rocks round about, pushed clear of her seat)
+          for (const [a, d] of [[0.6, 4.5], [2.3, 5.5], [4.1, 4.8], [5.2, 6]]) {
+            let x = Math.cos(a) * d, z = Math.sin(a) * d; const ex = x - sx, ez = z - sz, e = Math.hypot(ex, ez) || 1;
+            if (e < 3.6) { x = sx + ex / e * 3.6; z = sz + ez / e * 3.6; }
+            rock(x, z, 1 + (a % 1), 0.8, 1.1, a);
+          }
           return { look: 2.5, dist: 20, height: 2.5, r: 0, open: 15 };
         }
         if (s.id === 'story5') {
           // the race round the world: at Meru's eastern foot, a round terrace of three steps; on it the fruit of wisdom on a
           // pillar, Ganesha on one side, Kartikeya on the other, and a peacock-blue pennant (the race is run round Meru)
-          for (let k = 0; k < 3; k++) cyl(g, 9 - k * 1.6, 9.2 - k * 1.6, 0.3, stone, 0, 0.15 + k * 0.3, 0, 32);
+          // (the terrace and the pillar: one model; a lotus seat under each of the two brothers)
+          const tg = new THREE.Group(); g.add(tg);
+          for (let k = 0; k < 3; k++) cyl(tg, 9 - k * 1.6, 9.2 - k * 1.6, 0.3, stone, 0, 0.15 + k * 0.3, 0, 32);
           solidG(g, 0, 0, 0, 8.4, 8.4, 0.3); solidG(g, 0, 0, Math.PI / 4, 8.4, 8.4, 0.3); solidG(g, 0, 0, 0, 6.9, 6.9, 0.6); solidG(g, 0, 0, Math.PI / 4, 6.9, 6.9, 0.6); solidG(g, 0, 0, 0, 5.4, 5.4, 0.9); solidG(g, 0, 0, Math.PI / 4, 5.4, 5.4, 0.9);
-          cyl(g, 0.4, 0.5, 2.6, stone, 0, 2.2, 0, 16); solidG(g, 0, 0, 0, 0.5, 0.5, 3.5);
+          cyl(tg, 0.4, 0.5, 2.6, stone, 0, 2.2, 0, 16); solidG(g, 0, 0, 0, 0.55, 0.55, 3.5); sk('race_terrace', tg, [{}]);
+          const seats = new THREE.Group(); g.add(seats);
+          for (const x of [-4, 4]) { cyl(seats, 0.82, 0.9, 0.5, stone, x, 1.15, 1.5, 20); solidG(g, x, 1.5, 0, 0.78, 0.78, 1.4); solidG(g, x, 1.5, Math.PI / 4, 0.78, 0.78, 1.4); }
+          sk('lotus_seat', seats, [{ x: -4, y: 0.9, z: 1.5 }, { x: 4, y: 0.9, z: 1.5 }]);
           const fruit = mesh(new THREE.SphereGeometry(0.55, 20, 14), own(new THREE.MeshStandardMaterial({ color: C('#ffb23a'), emissive: C('#ff8a1a'), emissiveIntensity: 0.6, roughness: 0.4 }))); fruit.scale.y = 1.2; fruit.position.y = 4.1; g.add(fruit);
           const fg = halo('#ffd27a', 3.2, 0.7); fg.position.y = 4.1; g.add(fg); anims.push((t) => { fruit.rotation.y = t * 0.6; fg.material.opacity = 0.55 + 0.2 * Math.sin(t * 2); });
-          fig('ganesha', -4, 0.9, 1.5, 3.6, 0, '#ffcf8a'); fig('kartikeya', 4, 0.9, 1.5, 3.8, 0.5, '#9fd0ff');
+          fig('ganesha', -4, 1.4, 1.5, 3.6, 0, '#ffcf8a'); fig('kartikeya', 4, 1.4, 1.5, 3.8, 0.5, '#9fd0ff');
           cyl(g, 0.1, 0.12, 7, gold, 6.5, 4.4, -3, 8); const flag = new THREE.Mesh(own(new THREE.PlaneGeometry(2.2, 1.1).translate(1.1, 0, 0)), own(new THREE.MeshStandardMaterial({ color: C('#1c6f8f'), roughness: 0.9, side: THREE.DoubleSide }))); flag.position.set(6.5, 7.3, -3); g.add(flag);
           anims.push((t) => { flag.rotation.y = Math.sin(t * 1.7) * 0.35; });
           return { look: 3, dist: 22, height: 3, r: 0, open: 15 };
@@ -1461,16 +1490,21 @@ export function createReal(ctx) {
         if (s.id === 'story6') {
           // Sarama's search: a cave in a rock outcrop of the dry western hills, where the Panis hid the cows; the hound of
           // the gods stands at its mouth (the cows are to be found in the hills round it)
-          const rocks = [[-5, -6, 4, 5, 3.6], [5, -6, 4, 5.4, 3.6], [0, -8, 7, 4.2, 4], [-8, -4, 3, 3, 3], [8, -3.5, 3, 2.6, 3]];
-          for (const [x, z, sx, sy, sz] of rocks) { rock(x, z, sx, sy, sz, x * 0.3); solidG(g, x, z, 0, sx * 0.8, sz * 0.75, yAt(x, z) + sy * 1.1); }
-          const mouth = new THREE.Mesh(own(new THREE.CircleGeometry(2.2, 24, 0, Math.PI)), own(new THREE.MeshBasicMaterial({ color: C('#0a0806') }))); mouth.position.set(0, yAt(0, -4.2) + 0.05, -4.2); g.add(mouth);
+          // the cave itself: a mass of rock with an arched mouth and black depth (the half-disc of dark meanwhile)
+          const my = yAt(0, -4.2), mouth = new THREE.Mesh(own(new THREE.CircleGeometry(2.2, 24, 0, Math.PI)), own(new THREE.MeshBasicMaterial({ color: C('#0a0806') }))); mouth.position.set(0, my + 0.05, -4.2); g.add(mouth);
+          arch(g, 'story_rocks', mouth, { part: 'cave_mouth', places: [{ x: 0, y: my, z: -4.2 }] });
+          for (const x of [-3.1, 3.1]) solidG(g, x, -8.4, 0, 1.5, 3.6, my + 4); solidG(g, 0, -9.2, 0, 1.7, 3.0, my + 4);
+          // and broken rock at its flanks
+          const rocks = [[-6.6, -5.2, 2.4, 2.6, 2.2], [6.5, -4.8, 2.2, 2.3, 2], [-9, -2.6, 1.5, 1.4, 1.4], [8.9, -2.2, 1.3, 1.2, 1.2]];
+          for (const [x, z, sx, sy, sz] of rocks) { const top = yAt(x, z) + sy * 1.1; rock(x, z, sx, sy, sz, x * 0.3, top, 'boulder2'); solidG(g, x, z, 0, sx * 0.75, sz * 0.7, top); }
           ped(0, 1.5, 0.9, 0.5); fig('sarama', 0, 0.5, 1.5, 3, 0, '#e8d2a0');
           return { look: 2, dist: 18, height: 2, r: 0, open: 14 };
         }
         if (s.id === 'story7') {
           // Bhrigu's test, on the bank of the Sarasvati: the sages' square fire altar, their grass mats in a half circle
           // round it, and Bhrigu standing, come back to tell them which god is greatest
-          box(g, 2.6, 0.4, 2.6, stone, 0, 0.2, 0); box(g, 1.9, 0.4, 1.9, stone, 0, 0.6, 0); solidG(g, 0, 0, 0, 1.3, 1.3, 0.8); fire(0, 0.8, 0, 1.1);
+          const vg = new THREE.Group(); g.add(vg); box(vg, 2.6, 0.4, 2.6, stone, 0, 0.2, 0); box(vg, 1.9, 0.4, 1.9, stone, 0, 0.6, 0); sk('yajna_vedi', vg, [{}]);
+          solidG(g, 0, 0, 0, 1.4, 1.4, 0.8); fire(0, 0.8, 0, 1.1);
           const mat = own(new THREE.MeshStandardMaterial({ color: C('#b9a463'), roughness: 1 }));
           for (let k = 0; k < 7; k++) { const a = Math.PI * (0.15 + (k / 6) * 0.7), x = Math.cos(a) * 5, z = -Math.sin(a) * 5; const m = mesh(new THREE.BoxGeometry(1.4, 0.06, 1), mat); m.position.set(x, yAt(x, z) + 0.04, z); m.rotation.y = -a; g.add(m); }
           ped(0, 4.5, 0.8, 0.5); fig('bhrigu', 0, 0.5, 4.5, 3.8, 0, '#ffe3a0');
