@@ -101,7 +101,7 @@ function baseTheme(L) {
 // beside her. (+x east, +z south: Bharata and the landing are south of Meru, Uttarakuru north)
 const LAYOUT = {
   bhur: { arrive: [20, 305], vishnu: [8, 240], story0: [0, 196], shiva: [18, 140], dikpalas: [-62, 58],
-    wonder2: [-160, 85], wonder1: [-215, -55], wonder0: [-95, -95], dwellers: [70, -235], story1: [-15, -322], bhumi: [-60, -288], fate: [-130, -245],
+    wonder2: [-165, 77], wonder1: [-215, -55], wonder0: [-95, -95], dwellers: [70, -235], story1: [-15, -322], bhumi: [-60, -288], fate: [-130, -245],
     // the stories told of places in Jambudvipa: Gangasagar on the southern shore where the Ganga meets the sea;
     // Madhuvana and Vrindavana by the Yamuna in Bharata's east; Gaurikund below Kailasa; Bhrigu's Sarasvati and
     // Sarama's hills in the dry west; and the race round the world begun at Meru's eastern foot (a run round Meru)

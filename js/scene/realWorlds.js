@@ -123,7 +123,9 @@ export function createReal(ctx) {
   const line = [[0, ST[0][1] + 30], ...ST];
   const segD = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - t * dx, z - az - t * dz); };
   const pathD = (x, z) => { let m = 1e9; for (let i = 1; i < line.length; i++) m = Math.min(m, segD(x, z, line[i - 1], line[i])); return m; };
-  const stationD = (x, z) => { let m = 1e9; for (const [sx, sz] of ST) m = Math.min(m, Math.hypot(x - sx, z - sz)); return m; };
+  // (a station that spreads wide keeps its ground clear further out: Bhurloka's Brahmapuri and its eight cities)
+  const WIDE = world.id === 'bhur' ? { wonder2: 26 } : {};
+  const stationD = (x, z) => { let m = 1e9; for (const st of world.stations) m = Math.min(m, Math.hypot(x - st.pos[0], z - st.pos[1]) - (WIDE[st.id] || 0)); return m; };
   // the village's yard: its houses, lanes and well stand on ground kept clear of the wild plants and rocks
   const YARD = 24, YARDS = world.stations.filter((s) => s.kind === 'beings').map((s) => s.pos);
   const inYard = (x, z) => YARDS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < YARD);
@@ -631,6 +633,7 @@ export function createReal(ctx) {
   let air = null; // the sunlit air of a world that has one (post.js): its sun, and its mist
   let waterFx = null; // its water's shallows, mirror and glitter (water.js; Bhurloka)
   let climate = null; // its climates' shares at a point (Bhurloka; weather.js's CLIMATES)
+  let brahmapuri = null; // Brahmapuri's lecterns, where the four Vedas are found (collectibles.js)
   let bounds = null; // the land the map shows: a centre and a radius (Bhurloka; elsewhere the map fits the stations)
   const anims = []; // per-frame animations of station scenes (waterfalls, fire, the Earth rising)
   const staticShadows = () => { if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; shadowsPending = true; } };
@@ -1791,42 +1794,115 @@ export function createReal(ctx) {
         B.flush(g);
         return { look: 1.5, dist: 22, height: 11, r: 11.4 };
       }
-      // Brahmapuri on Meru's summit, the square city of gold, and round it the eight cities of the guardians, each in
-      // its own direction (SB 5.16.28–29); the Ganga coming down from the sky onto it and dividing into four (SB
-      // 5.17.4–5). A model on a stepped stone platform
+      // Brahmapuri on Meru's summit (SB 5.16.28–29, 5.17.4–5): the square city of gold, walked into up a flight of
+      // steps through a towered gate in each side. At its heart Brahma's sabha, where the Ganga, falling from the sky
+      // onto its dome, pours from the roof into four channels that run out through the gates and down the steps (the
+      // Sita east, the Alakananda south, the Chakshu west, the Bhadra north). Round it, each in its own direction, the
+      // eight guardians' cities: walled courts walked through, the guardian's shrine against one wall. Laid out on the
+      // true compass, in cg (+x east, +z south)
       if (/brahmapuri/i.test(s.title)) {
-        const B = binner(), drop = dropUnder(g, 8.2);
+        const B = binner(), gx = g.position.x, gz = g.position.z, gy = g.position.y;
+        const cg = new THREE.Group(); cg.rotation.y = -g.rotation.y; g.add(cg);
+        const hAt = (x, z) => shape(gx + x, gz + z) - gy;
+        // something solid, in cg's frame
+        const sol = (x, z, ry, hw, hd, top) => platforms.push({ x: gx + x, z: gz + z, c: Math.cos(ry), s: Math.sin(ry), hw, hd, top: gy + top });
+        // the point d out along the world angle a (its sine east, its cosine south), and o across it
+        const at = (a, d, o = 0) => [Math.sin(a) * d + Math.cos(a) * o, Math.cos(a) * d - Math.sin(a) * o];
         const ird = own(new THREE.MeshStandardMaterial({ color: C('#d9a23e'), metalness: 0.9, roughness: 0.3, emissive: C('#4a2e06'), emissiveIntensity: 0.3 })), pole = own(new THREE.MeshStandardMaterial({ color: C('#5a3f2a'), roughness: 0.8 }));
-        [[16.4, 0.5 + drop, (0.5 - drop) / 2], [14.6, 0.5, 0.75], [12.8, 0.4, 1.2]].forEach(([w, h, y]) => B.add(stone, P(new THREE.BoxGeometry(w, h, w), 0, y, 0)));
-        solidG(g, 0, 0, 0, 8.2, 8.2, 0.5); solidG(g, 0, 0, 0, 7.3, 7.3, 1); solidG(g, 0, 0, 0, 6.4, 6.4, 1.4);
-        const T = 1.4;
-        // the city: a wall with a gate in each side, a tower at each corner, and inside it the palace in tiers
-        const S = 2.4;
-        for (const [ry] of [[0], [Math.PI / 2], [Math.PI], [-Math.PI / 2]]) {
-          for (const sx of [-1, 1]) B.add(ird, P(new THREE.BoxGeometry(S * 0.8, 0.55, 0.16), sx * S * 0.6, T + 0.28, S, ry));
-          B.add(ird, P(new THREE.BoxGeometry(0.55, 0.85, 0.3), 0, T + 0.43, S, ry)); B.add(gold, P(new THREE.ConeGeometry(0.3, 0.5, 4).rotateY(Math.PI / 4), 0, T + 1.1, S, ry)); }
-        for (const [x, z] of [[-S, -S], [S, -S], [-S, S], [S, S]]) { B.add(ird, P(new THREE.CylinderGeometry(0.22, 0.26, 0.9, 8), x, T + 0.45, z)); B.add(gold, P(new THREE.ConeGeometry(0.28, 0.45, 8), x, T + 1.12, z)); }
-        [[3.4, 0.5], [2.5, 0.55], [1.7, 0.6], [1, 0.6]].reduce((y, [w, h]) => { B.add(ird, P(new THREE.BoxGeometry(w, h, w), 0, y + h / 2, 0)); return y + h; }, T);
-        B.add(gold, P(new THREE.SphereGeometry(0.42, 16, 10), 0, T + 2.5, 0)); kalasha(g, T + 3.05, 0.3);
-        // the eight guardians' cities, each a quarter the size, with its guardian's colour on a pennant
-        const COL = ['#e8b23a', '#e0482a', '#3b3f8f', '#3f5a3a', '#2f8fd1', '#9fb7c4', '#3e9b5c', '#f2eee4'];
-        const NAMES = [['अमरावती', 'Amaravati'], ['तेजोवती', 'Tejovati'], ['संयमनी', 'Samyamani'], ['कृष्णाङ्गना', 'Krishnangana'], ['श्रद्धावती', 'Shraddhavati'], ['गन्धवती', 'Gandhavati'], ['महोदया', 'Mahodaya'], ['यशोवती', 'Yashovati']];
+        const fig = (img, x, y, z, H, delay = 0, color = s.color) => { if (!kit?.statue) return; const h = new THREE.Group(); h.position.set(x, y, z); cg.add(h); kit.statue({ ...s, image: `img/devatas/art/${img}.webp`, optional: true, color }, h, { H, delay }); };
+        const H = 17, GW = 4.5; // the city's half-size, and a gate's half-width
+        let lo = 9, hi = -9; for (let x = -H - 6; x <= H + 6; x += 2) for (let z = -H - 6; z <= H + 6; z += 2) { const h = hAt(x, z); lo = Math.min(lo, h); if (Math.abs(x) <= H && Math.abs(z) <= H) hi = Math.max(hi, h); }
+        const T = Math.min(3.6, Math.max(1.6, hi + 0.5)), base = lo - 0.4;
+        // the plateau, its cornice, and a flight of steps up to each gate
+        B.add(stone, P(new THREE.BoxGeometry(2 * H, T - base, 2 * H), 0, (T + base) / 2, 0)); B.add(stone, P(new THREE.BoxGeometry(2 * H + 0.5, 0.3, 2 * H + 0.5), 0, T - 0.15, 0));
+        sol(0, 0, 0, H, H, T);
+        const SIDES = [Math.PI / 2, 0, -Math.PI / 2, Math.PI], foot = []; // east, south, west, north
+        for (const a of SIDES) {
+          const [fx, fz] = at(a, H + 5), g0 = Math.min(T - 0.5, hAt(fx, fz)), n = Math.max(2, Math.ceil((T - g0) / 0.42)), dh = (T - g0) / n;
+          for (let k = 0; k < n - 1; k++) { const d = (k + 1) * 0.9 + 0.4, top = T - (k + 1) * dh, [cx, cz] = at(a, H - 0.4 + d / 2); // (reaching back under the plateau's edge: no gap between them)
+            B.add(stone, P(new THREE.BoxGeometry(2 * GW, top - base, d), cx, (top + base) / 2, cz, a)); sol(cx, cz, a, GW, d / 2, top); }
+          foot.push({ a, n, dh, g0 });
+        }
+        // the wall of gold with merlons along it, a round tower at each corner, and in each side a gateway: a tower
+        // either side of it, a lintel, and a gopura of three tiers over it
+        const WH = 3.4, wd = H - 0.6;
+        for (const a of SIDES) {
+          const L = wd - GW - 1;
+          for (const sd of [-1, 1]) { const [cx, cz] = at(a, wd, sd * (GW + 1 + L / 2));
+            B.add(ird, P(new THREE.BoxGeometry(L, WH, 0.8), cx, T + WH / 2, cz, a)); sol(cx, cz, a, L / 2, 0.45, T + WH);
+            for (let m = 0; m < Math.floor(L / 1.4); m++) { const [mx, mz] = at(a, wd, sd * (GW + 1.7 + m * 1.4)); B.add(gold, P(new THREE.BoxGeometry(0.6, 0.5, 0.9), mx, T + WH + 0.25, mz, a)); } }
+          for (const sd of [-1, 1]) { const [tx, tz] = at(a, wd, sd * (GW + 0.5)); B.add(ird, P(new THREE.BoxGeometry(1, 6, 1.6), tx, T + 3, tz, a)); sol(tx, tz, a, 0.55, 0.85, T + 6); }
+          const [lx, lz] = at(a, wd); B.add(ird, P(new THREE.BoxGeometry(2 * GW + 2, 0.8, 1.6), lx, T + 6.4, lz, a));
+          const gt = [[2 * GW + 1, 0.7], [2 * GW - 1, 0.7], [2 * GW - 3, 0.7]].reduce((y, [w, h]) => { B.add(gold, P(new THREE.BoxGeometry(w, h, 1.3), lx, y + h / 2, lz, a)); return y + h; }, T + 6.8);
+          kalasha(cg, gt + 0.3, 0.45, lx, lz);
+        }
+        for (const [x, z] of [[-wd, -wd], [wd, -wd], [-wd, wd], [wd, wd]]) { B.add(ird, P(new THREE.CylinderGeometry(1.3, 1.5, 5, 12), x, T + 2.5, z)); B.add(gold, P(new THREE.ConeGeometry(1.5, 2, 12), x, T + 6, z)); sol(x, z, 0, 1.4, 1.4, T + 5); }
+        // Brahma's sabha: a pillared hall on a low dais, its roof rising in tiers to a golden dome
+        const D = 6, PH = 5.6, top = T + 0.5;
+        B.add(stone, P(new THREE.BoxGeometry(2 * D, 0.5, 2 * D), 0, T + 0.25, 0)); sol(0, 0, 0, D, D, top);
+        for (const x of [-5.4, -1.8, 1.8, 5.4]) for (const z of [-5.4, -1.8, 1.8, 5.4]) { if (Math.abs(x) < 5 && Math.abs(z) < 5) continue;
+          B.add(ird, P(new THREE.BoxGeometry(0.8, 0.4, 0.8), x, top + 0.2, z)); B.add(ird, P(new THREE.CylinderGeometry(0.28, 0.32, PH - 0.8, 8), x, top + 0.4 + (PH - 0.8) / 2, z)); B.add(gold, P(new THREE.BoxGeometry(0.8, 0.4, 0.8), x, top + PH - 0.2, z)); sol(x, z, 0, 0.4, 0.4, top + PH); }
+        B.add(ird, P(new THREE.BoxGeometry(2 * D + 0.6, 0.5, 2 * D + 0.6), 0, top + PH + 0.25, 0));
+        const roofTop = [[9.4, 0.9], [7, 0.9], [4.6, 0.9]].reduce((y, [w, h]) => { B.add(ird, P(new THREE.BoxGeometry(w, h, w), 0, y + h / 2, 0)); return y + h; }, top + PH + 0.5);
+        B.add(gold, P(new THREE.SphereGeometry(1.9, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0, roofTop, 0)); kalasha(cg, roofTop + 2.2, 0.6);
+        // Brahma on his lotus at the hall's heart, Sarasvati beside him, the four Kumaras on his other side
+        B.add(gold, P(new THREE.CylinderGeometry(1.2, 0.9, 0.8, 16), 0, top + 0.4, -1.2)); sol(0, -1.2, 0, 1, 1, top + 0.8);
+        fig('brahma', 0, top + 0.8, -1.2, 4.2, 0, '#ffd27a');
+        for (const [x, img, Hh] of [[-3, 'sarasvati', 3.4], [3, 'kumaras', 3]]) { B.add(stone, P(new THREE.CylinderGeometry(0.7, 0.8, 0.4, 14), x, top + 0.2, -0.4)); sol(x, -0.4, 0, 0.6, 0.6, top + 0.4); fig(img, x, top + 0.4, -0.4, Hh, 0.6, '#ffe3a8'); }
+        // the Ganga, a thread of light from the sky onto the dome; from the roof's four sides she pours into the four
+        // channels, which run out through the gates and down the steps (listed from the foot in: the water runs toward
+        // the first point)
+        const fall = waterSheetMaterial(own), thread = new THREE.Mesh(own(new THREE.CylinderGeometry(0.14, 0.4, 30, 12, 1, true)), fall.mat); thread.position.y = roofTop + 2.6 + 15; cg.add(thread);
+        const sky = halo('#cfe9ff', 9, 0.45); sky.position.y = roofTop + 33; cg.add(sky);
+        const splash = halo('#e8f6ff', 3.2, 0.5); splash.position.y = roofTop + 2.4; cg.add(splash);
+        const spl = [];
+        foot.forEach(({ a, n, dh, g0 }) => {
+          const [sx, sz] = at(a, D + 0.5), sp = new THREE.Mesh(own(new THREE.CylinderGeometry(0.18, 0.3, PH, 8, 1, true)), fall.mat); sp.position.set(sx, top + PH / 2, sz); cg.add(sp);
+          const [ex, ez] = at(a, H + n * 0.9 + 2.5), pts = [[ex, Math.max(g0, hAt(ex, ez)) + 0.06, ez, true]];
+          for (let k = n - 2; k >= 0; k--) { const y = T - (k + 1) * dh + 0.05, [px, pz] = at(a, H + (k + 1) * 0.9 - 0.05), [qx, qz] = at(a, H + k * 0.9 + 0.05); pts.push([px, y, pz, true], [qx, y, qz, true]); }
+          for (let d = H - 0.5; d >= D + 0.4; d -= 1.5) { const [px, pz] = at(a, d); pts.push([px, T + 0.05, pz, true]); }
+          ribbon(cg, pts, 1, () => 0);
+          const sp2 = halo('#e8f6ff', 2.2, 0.45); sp2.position.set(ex, pts[0][1] + 0.4, ez); cg.add(sp2); spl.push(sp2);
+        });
+        // a lamp pillar in each quarter, and a stone lectern by each side wall (where the four Vedas are found)
+        const flames = [];
+        for (const [x, z] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
+          B.add(stone, P(new THREE.CylinderGeometry(0.5, 0.7, 0.5, 10), x, T + 0.25, z)); B.add(ird, P(new THREE.CylinderGeometry(0.18, 0.26, 4, 8), x, T + 2.5, z));
+          for (let k = 0; k < 4; k++) B.add(gold, P(new THREE.CylinderGeometry(0.6 - k * 0.1, 0.5 - k * 0.1, 0.12, 12), x, T + 1.3 + k * 0.85, z));
+          sol(x, z, 0, 0.6, 0.6, T + 4.5); const f = halo('#ffb04a', 1.4, 0.9); f.position.set(x, T + 4.8, z); cg.add(f); flames.push(f);
+        }
+        const VEDA = [[13.5, -8], [-8, 13.5], [-13.5, 8], [8, -13.5]].map(([x, z]) => { B.add(stone, P(new THREE.BoxGeometry(0.9, 0.9, 0.7), x, T + 0.45, z)); B.add(gold, P(new THREE.BoxGeometry(1, 0.08, 0.8), x, T + 0.94, z)); sol(x, z, 0, 0.5, 0.4, T + 0.98); return [x, T + 1, z]; });
+        // the eight guardians' cities, each in its own direction: a walled court on a stone floor, walked through (a
+        // gate on its outer side, an opening on its inner), the guardian's shrine against one wall, his pennant in a
+        // corner, and the city's name on the wall by the gate
+        const DIK = [['indra', 'अमरावती', 'Amaravati', 'Indra', '#e8b23a'], ['agni', 'तेजोवती', 'Tejovati', 'Agni', '#e0482a'], ['yama', 'संयमनी', 'Samyamani', 'Yama', '#3b3f8f'], ['nirriti', 'कृष्णाङ्गना', 'Krishnangana', 'Nirriti', '#3f5a3a'], ['varuna', 'श्रद्धावती', 'Shraddhavati', 'Varuna', '#2f8fd1'], ['vayu', 'गन्धवती', 'Gandhavati', 'Vayu', '#9fb7c4'], ['kubera', 'महोदया', 'Mahodaya', 'Kubera', '#3e9b5c'], ['ishana', 'यशोवती', 'Yashovati', 'Ishana', '#f2eee4']];
         const flags = [];
-        for (let k = 0; k < 8; k++) { const a = compass(g, Math.PI / 2 - (k * Math.PI) / 4), x = Math.sin(a) * 4.9, z = Math.cos(a) * 4.9;
-          B.add(ird, P(new THREE.BoxGeometry(1.2, 0.3, 1.2), x, T + 0.15, z, a)); B.add(ird, P(new THREE.BoxGeometry(0.7, 0.45, 0.7), x, T + 0.52, z, a)); B.add(gold, P(new THREE.ConeGeometry(0.32, 0.5, 4).rotateY(Math.PI / 4), x, T + 0.99, z, a));
-          B.add(pole, P(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 5), x + Math.cos(a) * 0.55, T + 0.85, z - Math.sin(a) * 0.55));
-          const fl = new THREE.Mesh(own(new THREE.PlaneGeometry(0.42, 0.24)), own(new THREE.MeshStandardMaterial({ color: C(COL[k]), side: THREE.DoubleSide, roughness: 0.8 })));
-          fl.position.set(x + Math.cos(a) * 0.55 + 0.21, T + 1.27, z - Math.sin(a) * 0.55); g.add(fl); flags.push(fl);
-          const pd = 6.4 / Math.max(Math.abs(Math.sin(a)), Math.abs(Math.cos(a))) + 0.45, pl = plaque(NAMES[k][0], NAMES[k][1], '', 1.3); pl.position.set(Math.sin(a) * pd, 1.22, Math.cos(a) * pd); pl.rotation.set(-0.7, a, 0, 'YXZ'); g.add(pl); }
-        // the Ganga, a thread of light falling onto the city, and her four streams running out between the cities
-        const fall = waterSheetMaterial(own), thread = new THREE.Mesh(own(new THREE.CylinderGeometry(0.1, 0.32, 26, 12, 1, true)), fall.mat); thread.position.y = T + 2.5 + 13; g.add(thread);
-        const sky = halo('#cfe9ff', 6, 0.45); sky.position.y = T + 27; g.add(sky);
-        for (let k = 0; k < 4; k++) { const a = compass(g, Math.PI / 4 + (k * Math.PI) / 2), pts = [];
-          for (let d = S + 0.2; d <= 7.2; d += 0.5) pts.push([Math.sin(a) * d, (d < 6.4 ? T : d < 7.3 ? 1 : 0.5) + 0.04, Math.cos(a) * d, true]);
-          ribbon(g, pts, 0.75, () => 0); }
-        anims.push((t) => { fall.U.uTime.value = t; flags.forEach((f, k) => { f.rotation.y = Math.sin(t * 2 + k) * 0.35; }); sky.material.opacity = 0.4 + Math.sin(t * 0.9) * 0.06; });
-        B.flush(g);
-        return { look: 3, dist: 24, height: 9, r: 9.4 };
+        DIK.forEach(([id, dev, en, who, col], k) => {
+          const a = Math.PI / 2 - (k * Math.PI) / 4, [cx, cz] = at(a, 30), rf = a + Math.PI, Hw = 3.2; // (its +z toward Brahmapuri)
+          const L = (lx, lz) => [cx + lx * Math.cos(rf) + lz * Math.sin(rf), cz - lx * Math.sin(rf) + lz * Math.cos(rf)];
+          let fl = 9, fh = -9; for (const [qx, qz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4], [0, 0]]) { const h = hAt(...L(qx, qz)); fl = Math.min(fl, h); fh = Math.max(fh, h); }
+          const F = fh + 0.3;
+          B.add(stone, P(new THREE.BoxGeometry(2 * Hw + 0.4, F - fl + 0.4, 2 * Hw + 0.4), cx, (F + fl - 0.4) / 2, cz, rf)); sol(cx, cz, rf, Hw + 0.2, Hw + 0.2, F);
+          for (const lz of [-(Hw + 0.6), Hw + 0.6]) { const [x, z] = L(0, lz), ge = hAt(x, z); if (F - ge > 0.6) { const t2 = (F + ge) / 2; B.add(stone, P(new THREE.BoxGeometry(2.6, t2 - fl + 0.4, 0.9), x, (t2 + fl - 0.4) / 2, z, rf)); sol(x, z, rf, 1.3, 0.45, t2); } }
+          const wall = (lx, lz, w, d) => { const [x, z] = L(lx, lz); B.add(ird, P(new THREE.BoxGeometry(w, 1.6, d), x, F + 0.8, z, rf)); B.add(gold, P(new THREE.BoxGeometry(w + 0.1, 0.14, d + 0.1), x, F + 1.67, z, rf)); sol(x, z, rf, w / 2, d / 2, F + 1.6); };
+          wall(-Hw, 0, 0.35, 2 * Hw); wall(Hw, 0, 0.35, 2 * Hw);
+          for (const lz of [-Hw, Hw]) for (const sd of [-1, 1]) wall(sd * (1.2 + (Hw - 1.2) / 2), lz, Hw - 1.2, 0.35);
+          for (const sd of [-1, 1]) { const [x, z] = L(sd * 1.35, -Hw); B.add(ird, P(new THREE.BoxGeometry(0.4, 2.9, 0.5), x, F + 1.45, z, rf)); }
+          { const [x, z] = L(0, -Hw); B.add(ird, P(new THREE.BoxGeometry(3.3, 0.4, 0.6), x, F + 3.1, z, rf)); B.add(gold, P(new THREE.ConeGeometry(0.35, 0.6, 4).rotateY(Math.PI / 4), x, F + 3.6, z, rf)); }
+          const pl = plaque(dev, en, who, 1.9), [px0, pz0] = L(-(1.2 + (Hw - 1.2) / 2), -Hw - 0.2); pl.position.set(px0, F + 0.95, pz0); pl.rotation.y = rf + Math.PI; cg.add(pl);
+          // the shrine: a plinth against the wall, two pillars, a roof and its kalasha, and the guardian on it
+          const [px, pz] = L(-2.2, 0); B.add(stone, P(new THREE.BoxGeometry(1.4, 0.5, 2.2), px, F + 0.25, pz, rf)); sol(px, pz, rf, 0.7, 1.1, F + 0.5);
+          for (const lz of [-1, 1]) { const [qx, qz] = L(-1.6, lz); B.add(ird, P(new THREE.CylinderGeometry(0.14, 0.16, 2.6, 8), qx, F + 1.8, qz)); }
+          const [rx, rz] = L(-2.35, 0); B.add(ird, P(new THREE.BoxGeometry(1.9, 0.25, 2.6), rx, F + 3.2, rz, rf)); B.add(gold, P(new THREE.BoxGeometry(1.3, 0.35, 1.9), rx, F + 3.5, rz, rf)); kalasha(cg, F + 3.95, 0.3, rx, rz);
+          fig(id, px, F + 0.5, pz, 2.6, 0.3 + k * 0.15, col);
+          const [fx, fz] = L(Hw - 0.45, Hw - 0.45); B.add(pole, P(new THREE.CylinderGeometry(0.04, 0.05, 3.2, 6), fx, F + 1.6, fz));
+          const fl2 = new THREE.Mesh(own(new THREE.PlaneGeometry(0.9, 0.5).translate(0.45, 0, 0)), own(new THREE.MeshStandardMaterial({ color: C(col), side: THREE.DoubleSide, roughness: 0.8 }))); fl2.position.set(fx, F + 2.9, fz); cg.add(fl2); flags.push(fl2);
+        });
+        anims.push((t) => { fall.U.uTime.value = t; sky.material.opacity = 0.4 + Math.sin(t * 0.9) * 0.06; splash.scale.setScalar(3.2 * (1 + 0.1 * Math.sin(t * 7)));
+          flags.forEach((f, k) => { f.rotation.y = k + Math.sin(t * 2 + k) * 0.5; }); spl.forEach((q, k) => q.scale.setScalar(2.2 * (1 + 0.12 * Math.sin(t * 6 + k)))); flames.forEach((f, k) => f.scale.setScalar(1.4 * (1 + 0.12 * Math.sin(t * 9 + k * 2)))); });
+        B.flush(cg);
+        brahmapuri = { vedas: VEDA.map(([x, y, z]) => [gx + x, gy + y, gz + z]) };
+        return { look: 4, dist: 34, height: 14, r: 0, open: 26 };
       }
       return temple(g, stone);
     };
@@ -2056,7 +2132,7 @@ export function createReal(ctx) {
   return {
     kind, height: (x, z) => shape(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air, get water() { return waterFx?.mesh ? waterFx : null; },
     // the climates' shares at a point (Bhurloka; null elsewhere): weather.js lets rain or snow fall by them
-    climate, bounds,
+    climate, bounds, get brahmapuri() { return brahmapuri; },
     // where the yatri's feet are: the ground, or a bridge deck over a river
     // (or a ruin's platform the yatri stands over: its top, an oriented box; lokaWorld's walk asks a jump or a climb
     // for one higher than a step)
