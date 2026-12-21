@@ -749,6 +749,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       }
     }
     camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 1.2);
+    // inside the cave's hall the camera is kept within it, and may come closer than it otherwise would
+    if (real?.camClamp?.(camera.position, controls.target)) { if (Y.minD == null) Y.minD = controls.minDistance; controls.minDistance = 1.2; }
+    else if (Y.minD != null) { controls.minDistance = Y.minD; Y.minD = null; }
     // reaching a station opens it; walking well away from it closes it
     let near = -1, best = 1e9;
     Y.spots.forEach((s, i) => { const d = Math.hypot(Y.pos.x - s.x, Y.pos.z - s.z); if (d < s.open && d < best) { best = d; near = i; } });

@@ -18,6 +18,7 @@ import { SHADER_OUT, SKY_TEXEL } from './post.js';
 import { archIn, stoneMaterial } from './arch.js';
 import { waterSheetMaterial } from './waterfall.js';
 import { addNandi } from './nandi.js';
+import { caveSite, buildCave } from './cave.js';
 
 const C = (h) => new THREE.Color(h);
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -126,6 +127,8 @@ export function createReal(ctx) {
   // the village's yard: its houses, lanes and well stand on ground kept clear of the wild plants and rocks
   const YARD = 24, YARDS = world.stations.filter((s) => s.kind === 'beings').map((s) => s.pos);
   const inYard = (x, z) => YARDS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < YARD);
+  // the cave in the western cliffs (cave.js, Bhurloka): its ground is cut level and kept clear like the yard's
+  let inCave = () => false, cave = null;
   const zMin = Math.min(...line.map((p) => p[1])) - 40, zMax = Math.max(...line.map((p) => p[1])) + 40;
   const dCentre = (x, z) => Math.hypot(x - centre.x, (z - centre.y) * 0.75);
   // where the world's ground, water and shadows are centred, and how far things are scattered (Bhurloka: Meru)
@@ -261,7 +264,17 @@ export function createReal(ctx) {
     const material = own(new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex.map, normalMap: groundTex.normal, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.96, ...mat }));
     if (splat) splatShader(material, splat);
     const m = new THREE.Mesh(g, material);
-    m.receiveShadow = true; scene.add(m); return m;
+    m.receiveShadow = true; scene.add(m);
+    // the cave's top (cave.js): a patch of the same hillside over its hall, painted as this ground is, with its material
+    if (cave?.cap) {
+      const q = cave.cap, qp = q.attributes.position; q.computeVertexNormals(); const qn = q.attributes.normal, n = qp.count;
+      const qc = new Float32Array(n * 3), qs = sw ? new Float32Array(n * 4) : null, qu = new Float32Array(n * 2), x0 = O.x - SIZE / 2, z0 = O.y - SIZE / 2;
+      for (let i = 0; i < n; i++) { w[0] = 1; w[1] = w[2] = w[3] = 0; colour(c, qp.getX(i), qp.getY(i), qp.getZ(i), 1 - qn.getY(i), w); qc.set([c.r, c.g, c.b], i * 3); qs?.set(w, i * 4);
+        qu[i * 2] = (qp.getX(i) - x0) / SIZE; qu[i * 2 + 1] = 1 - (qp.getZ(i) - z0) / SIZE; }
+      q.setAttribute('color', new THREE.BufferAttribute(qc, 3)); q.setAttribute('uv', new THREE.BufferAttribute(qu, 2)); if (qs) q.setAttribute('splat', new THREE.BufferAttribute(qs, 4));
+      const top = new THREE.Mesh(own(q), material); top.castShadow = top.receiveShadow = true; scene.add(top); cave.cap = null;
+    }
+    return m;
   }
   // ---- photographed ground (CC0 textures from Poly Haven, in img/terrain): grass, forest earth, sand, rock ----
   // Each is laid in world space at its own scale and blended by the weights the ground's colour gave; the rock
@@ -349,7 +362,7 @@ export function createReal(ctx) {
     const u = fx - ix, v = fz - iz, a = iz * (n + 1) + ix, ha = h[a], hb = h[a + n + 1], hc = h[a + n + 2], hd = h[a + 1];
     return u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
   };
-  const scatter = (n, tries, ok, spread = SPREAD) => { const out = []; for (let k = 0; k < tries && out.length < n; k++) { const x = O.x + (R() - 0.5) * spread, z = O.y + (R() - 0.5) * spread, h = field(x, z); if (ok(x, z, h)) out.push([x, h, z]); } return out; };
+  const scatter = (n, tries, ok, spread = SPREAD) => { const out = []; for (let k = 0; k < tries && out.length < n; k++) { const x = O.x + (R() - 0.5) * spread, z = O.y + (R() - 0.5) * spread, h = field(x, z); if (!inCave(x, z) && ok(x, z, h)) out.push([x, h, z]); } return out; };
   // lay a surface over what is there (w: grass, earth, sand, rock; -1 lays none, leaving the painted colour)
   const layW = (w, i, a) => { for (let k = 0; k < 4; k++) w[k] *= 1 - a; if (i >= 0) w[i] += a; };
   const LEAVES = /Leaves|Flowers|Grass/;
@@ -428,7 +441,7 @@ export function createReal(ctx) {
     const at = (p, s) => m4.compose(v.set(p.x, p.y, p.z), q.setFromEuler(e.set(0, p.ry, 0)), sc.setScalar(s)).clone();
     beds.forEach((b) => { b.entries = []; b.pts.forEach(([x, y, z]) => {
       const name = b.names[Math.floor(rnd() * b.names.length)], p = { name, x, y, z, s: b.size(), ry: rnd() * 6.283, c: b.tint ? b.tint() : null, cast: b.cast };
-      if (inYard(x, z)) return; // (the village's own ground is kept clear; dropped only after its draws, so nothing else moves)
+      if (inYard(x, z) || inCave(x, z)) return; // (the village's own ground is kept clear; dropped only after its draws, so nothing else moves)
       p.m = at(p, p.s); if (b.far) p.fm = at(p, p.s * b.far.scale);
       put[name].push(p); b.entries.push(p);
     }); });
@@ -565,7 +578,7 @@ export function createReal(ctx) {
       }
       const tex = own(new THREE.CanvasTexture(cv)); tex.colorSpace = THREE.SRGBColorSpace;
       const mat = windMat({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }, 0.2, 0.05);
-      const pts = []; for (let k = 0; k < n * 30 && pts.length < n; k++) { const x = O.x + (rnd() - 0.5) * SPREAD, z = O.y + (rnd() - 0.5) * SPREAD, h = field(x, z); if (ok(x, z, h, ki)) pts.push([x, h, z]); }
+      const pts = []; for (let k = 0; k < n * 30 && pts.length < n; k++) { const x = O.x + (rnd() - 0.5) * SPREAD, z = O.y + (rnd() - 0.5) * SPREAD, h = field(x, z); if (!inCave(x, z) && ok(x, z, h, ki)) pts.push([x, h, z]); }
       if (!pts.length) return;
       const im = own(new THREE.InstancedMesh(card, mat, pts.length));
       pts.forEach(([x, y, z], i) => { const s = 0.7 + rnd() * 0.7; dummy.position.set(x, y - 0.02, z); dummy.rotation.set(0, rnd() * 6.283, 0); dummy.scale.set(s, s * (0.8 + rnd() * 0.5), s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
@@ -675,7 +688,8 @@ export function createReal(ctx) {
       return w;
     };
     const LAND = line[0]; // where the yatri steps ashore
-    shape = (x, z) => {
+    shape = (x, z) => land0(x, z); // (the land, then the cave cut into it: below)
+    const land0 = (x, z) => {
       const r = Math.hypot(x, z), c = coast(x, z);
       let h = 1.2 + (fbm(x * 0.012, z * 0.012) - 0.5) * 5 + (fbm(x * 0.05 + 5, z * 0.05) - 0.5) * 1.1;
       // mountain ranges fill the land between the stations, leaving valleys for the path and gorges for the rivers
@@ -699,6 +713,10 @@ export function createReal(ctx) {
       // the rivers' beds, sloping up to their banks
       const dr = riverD(x, z); return lerp(Math.min(h, -3.4 + dr * 0.09), h, smooth(6, 24, dr));
     };
+    // the cave in the western cliffs (cave.js): its floor cut level into the foot of the cliff, the hill laid back
+    // over it; the plants and rocks keep off its ground
+    const cs = caveSite(land0, WL);
+    if (cs) { shape = (x, z) => cs.cut(x, z, land0(x, z)); inCave = cs.inside; cave = buildCave({ scene, own, glowTex, site: cs, base: land0, platforms, anims, low }); }
     // bridges carry the path over the rivers: the yatri stands on their decks
     const bridges = [];
     stand = (x, z) => { let h = field(x, z); for (const b of bridges) { const t = Math.max(0, Math.min(1, ((x - b.a.x) * b.dx + (z - b.a.z) * b.dz) / b.l2)); if (Math.hypot(x - b.a.x - t * b.dx, z - b.a.z - t * b.dz) < 2.3) h = Math.max(h, b.y); } return h; };
@@ -1927,6 +1945,10 @@ export function createReal(ctx) {
     ledgeAt,
     // the ruins of the forest (Bhurloka): where each is, and where its relic lies (live.js counts them)
     ruins,
+    // the cave in the western cliffs (Bhurloka): where its way down is (sites.js), and keeping the camera inside its
+    // hall while the yatri is in it (lokaWorld's walk calls this each frame)
+    cave: cave?.trigger || null,
+    camClamp: (cam, tgt) => { if (!cave) return false; cave.update(tgt.x, tgt.z); return cave.clamp(cam, tgt); },
     // still arriving: the photographed sky, the models, or the one shadow render they wait for
     get settling() { return loading > 0 || shadowsPending; },
     build: (curve) => build(curve), station: (s, g, kit) => station(s, g, kit),

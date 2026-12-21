@@ -66,8 +66,10 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
   const C_ = { on: false, s: 0, ambush: [0.22, 0.52, 0.8], raiders: [], done: false };
 
   // ---- Phase E: the cave at a cliff's foot in the west, the way down to the bila-svargas (SB 5.24.7) ----
-  // the walkable spot near the anchor with the steepest rock behind it; the mouth is set into that rock
-  const cave = (() => {
+  // Bhurloka cuts it into its own cliffs, a hall to walk into with the way down at its back (scene/cave.js): its
+  // place is the landing before that door. Otherwise, the walkable spot near the anchor with the steepest rock
+  // behind it, and a mouth set into that rock
+  const cave = real.cave ? null : (() => {
     let best = null;
     for (const r of [0, 4, 8, 12, 16]) for (let a = 0; a < 16; a++) {
       const x = CAVE.x + Math.sin(a * 0.3927) * r, z = CAVE.z + Math.cos(a * 0.3927) * r; if (!walkable(x, z)) continue;
@@ -113,7 +115,7 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
     if (id === 'yajna') return { x: YAJNA.x, z: YAJNA.z + 6, r: 12 };
     if (id === 'lake') return lake && { x: lake.shore.x, z: lake.shore.z, r: 14 };
     if (id === 'cart') return C_.on && { ...cartAt(C_.s), r: 18 };
-    if (id === 'cave') return cave && { x: cave.x, z: cave.z, r: 9 };
+    if (id === 'cave') return real.cave || (cave && { x: cave.x, z: cave.z, r: 9 });
     return null;
   };
 
