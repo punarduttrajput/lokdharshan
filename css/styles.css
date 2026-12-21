@@ -1417,6 +1417,21 @@ body.life-dying .fx-panel { display: none; }
 .life-ui .world-hint.show { opacity: 1; }
 .lh-keys { min-width: 0; padding-left: 11px; padding-right: 11px; }
 @media (hover: none) { .lh-keys { display: none; } }
+/* the settings: a gear in the HUD (a slash over it while the sound is off), and the small panel it opens */
+.life-ui .life-hud .lh-gear { padding: 4px 8px; display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+.life-ui .life-hud .lh-gear::before { display: none; }
+.lh-gear svg { width: 16px; height: 16px; display: block; }
+.lh-gear[aria-expanded="true"] { border-color: var(--gold); color: var(--gold-hi); }
+.lh-gear.muted::after { content: ''; position: absolute; left: 50%; top: 50%; width: 20px; height: 2px; margin: -1px 0 0 -10px; background: var(--ink); box-shadow: 0 0 0 1.5px rgba(7, 11, 26, .85); transform: rotate(-45deg); border-radius: 2px; }
+.life-settings { pointer-events: auto; margin-top: 8px; width: max-content; min-width: 210px; padding: 12px 14px; border-radius: 14px; background: rgba(7, 11, 26, .88); border: 1px solid var(--line2); backdrop-filter: blur(6px); font-size: 14px; }
+.life-settings > b { display: block; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.ls-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; color: var(--ink); }
+.ls-switch { position: relative; width: 44px; height: 26px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .08); cursor: pointer; padding: 0; transition: background .2s, border-color .2s; }
+.ls-switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+.ls-switch[aria-checked="true"] { background: rgba(232, 178, 58, .3); border-color: var(--gold); }
+.ls-switch[aria-checked="true"] i { transform: translateX(18px); background: var(--gold-hi); }
+.ls-switch:focus-visible, .lh-gear:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (pointer: coarse) { .life-ui .life-hud .lh-gear { padding: 6px 10px; } .lh-gear svg { width: 18px; height: 18px; } .ls-switch { width: 52px; height: 30px; } .ls-switch i { width: 22px; height: 22px; } .ls-switch[aria-checked="true"] i { transform: translateX(22px); } }
 @media (max-width: 900px) { .life-ui .world-hint { white-space: normal; width: min(560px, calc(100vw - 32px)); text-align: center; border-radius: 12px; } }
 
 /* ---- readable at play size (the game-ui-ux skill: HUD text toward 18px at 1080p on PC, contrast 4.5:1) ---- */

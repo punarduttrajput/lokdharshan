@@ -378,6 +378,8 @@ export default {
   "Mission complete: Unseen": "பணி நிறைவு: கண்ணுக்குப் புலப்படாமல்",
   "Mission complete: go back to the rishi": "பணி நிறைவு: ரிஷியிடம் திரும்புங்கள்",
   "Missions": "பணிகள்",
+  "Sound on": "ஒலி இயக்கத்தில்",
+  "Sound off": "ஒலி அணைக்கப்பட்டது",
   "Mock the one friend who will not stop": "நிறுத்த மறுக்கும் அந்த ஒரு நண்பனைக் கேலி செய்யுங்கள்",
   "Moha": "மோகம்",
   "Moksha · no return": "மோட்சம் · மீண்டும் பிறப்பில்லை",

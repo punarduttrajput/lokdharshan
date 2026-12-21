@@ -378,6 +378,8 @@ export default {
   "Mission complete: Unseen": "मिशन पूरा: अदृश्य",
   "Mission complete: go back to the rishi": "मिशन पूरा: ऋषि के पास लौटें",
   "Missions": "मिशन",
+  "Sound on": "ध्वनि चालू",
+  "Sound off": "ध्वनि बंद",
   "Mock the one friend who will not stop": "उस एक मित्र का मज़ाक उड़ाएँ जो रुकता नहीं",
   "Moha": "मोह",
   "Moksha · no return": "मोक्ष · फिर कोई वापसी नहीं",

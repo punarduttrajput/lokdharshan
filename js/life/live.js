@@ -20,6 +20,7 @@ import { festivalOn, tithiName } from './tithi.js';
 import * as merit from './merit.js';
 import { createFx, MISSION_MERIT, feel, setFeel } from './fx.js';
 import { titleCard } from '../views/titleCard.js';
+import { soundOn } from '../scene/sound.js';
 
 // the things to be found in Bhurloka (realWorlds' finds): five sets, merit for each (never karma), and for a whole
 // set a boon for the rest of the life (its effects: system.js hunger, siddhi.js tapas and speed, the prana here)
@@ -110,7 +111,9 @@ export function lifeView(b) {
           <span class="lh-hunger" id="lifeHunger" aria-label="Hunger"><span>Hunger</span><i></i></span><span class="lh-age" id="lifeAge"></span><span class="lh-hour" id="lifeHour"></span><span class="lh-karma" id="lifeKarma"></span>
           <div class="lh-tejas" id="lifeTejasWrap" hidden><span>Tejas</span><i><b id="lifeTejas"></b></i></div>
           <div class="lh-tapas" id="lifeTapas" hidden><span id="lifeTapasName"></span><i><b id="lifeTapasBar"></b></i><small id="lifeTapasNum"></small></div>
-          <button class="world-narrate" data-lmissions>Missions</button><button class="world-narrate lh-keys" data-lkeys aria-label="Keys" title="Keys">?</button></div></div>
+          <button class="world-narrate" data-lmissions>Missions</button><button class="world-narrate lh-keys" data-lkeys aria-label="Keys" title="Keys">?</button><button class="world-narrate lh-gear" data-lsettings aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="lifeSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button></div>
+        <div class="life-settings" id="lifeSettings" role="group" aria-label="Settings" hidden><b>Settings</b>
+          <div class="ls-row"><span id="lifeSoundLabel">Sound</span><button class="ls-switch" data-lsound role="switch" aria-checked="true" aria-labelledby="lifeSoundLabel"><i></i></button></div></div></div>
       <div class="life-foe" id="lifeFoe" hidden><b id="lifeFoeName"></b><span id="lifeFoeHp" aria-hidden="true"></span></div>
       <section class="world-card" id="worldCard" aria-label="About this place"></section>
       <section class="world-strip" id="worldStrip" aria-live="polite"></section>
@@ -814,10 +817,24 @@ function live(q) {
   // with laghima deep enough and holding, under the open sky of Bhurloka, the wind will carry the yatri up
   function riseShown() { rise.hidden = !(home && sys?.siddhis.state.active.laghima > 0 && (L.tapas || 0) >= RISE_AT && ev.hidden && !sys.monsters.active().length); }
 
+  // ---- the settings: the gear in the HUD opens a small panel; its Sound switch turns all the life's sound on or
+  // off at once (kept for the next visit: the same setting as the title screen's, which the narration follows too)
+  const setPanel = document.getElementById('lifeSettings'), gearBtn = document.querySelector('[data-lsettings]'), soundSw = setPanel?.querySelector('[data-lsound]');
+  const soundShown = () => { const on = w?.sound ? w.sound.on : soundOn(); soundSw?.setAttribute('aria-checked', String(on)); gearBtn?.classList.toggle('muted', !on); };
+  const settings = (show) => { if (!setPanel) return; setPanel.hidden = !show; gearBtn?.setAttribute('aria-expanded', String(show)); if (show) soundShown(); };
+  // (the one switch for both the gear's panel and the pause screen's checkbox)
+  const setSound = (on, say = true) => {
+    if (w?.sound) w.sound.setOn(on); else try { localStorage.setItem('lokdharshan.sound', on ? '1' : '0'); } catch { /* this visit only */ }
+    if (!on) window.speechSynthesis?.cancel(); soundShown(); if (say) toast(on ? 'Sound on' : 'Sound off'); };
+  soundShown();
   // ---- the buttons of the life ----
   const onClick = (e) => {
     const t = e.target;
-    if (t.closest('#lifeRise')) riseUp();
+    // (a tap anywhere else closes the settings)
+    if (setPanel && !setPanel.hidden && !t.closest('#lifeSettings') && !t.closest('[data-lsettings]')) settings(false);
+    if (t.closest('[data-lsettings]')) settings(setPanel?.hidden);
+    else if (t.closest('[data-lsound]')) setSound(!(w?.sound ? w.sound.on : soundOn()));
+    else if (t.closest('#lifeRise')) riseUp();
     else if (t.closest('[data-larpana]')) arpana();
     else if (t.closest('[data-lrenounce]')) renounce();
     else if (t.closest('[data-lhome]')) { card.classList.remove('show'); travel('bhur'); }
@@ -855,14 +872,17 @@ function live(q) {
   pauseEl.innerHTML = `<div class="lpz-card"><p class="kicker">Paused</p><h2 id="lifePauseT">Your life waits for you</h2><p class="jm-text">Nothing moves while you are away.</p>
     <label class="lpz-row"><span>Screen shake</span><input type="range" min="0" max="100" step="10" data-lshake></label>
     <label class="lpz-row lpz-check"><input type="checkbox" data-lflash><span>Reduce flashing</span></label>
+    <label class="lpz-row lpz-check"><input type="checkbox" data-lsoundp><span>Sound</span></label>
     <div class="row"><button class="btn gold" data-lresume>Go on</button><a class="btn" href="#/life">Leave this life for now</a></div></div>`;
   document.querySelector('.life-ui')?.appendChild(pauseEl);
   const shakeIn = pauseEl.querySelector('[data-lshake]'), flashIn = pauseEl.querySelector('[data-lflash]');
+  const soundIn = pauseEl.querySelector('[data-lsoundp]');
   shakeIn.addEventListener('input', () => setFeel({ shake: +shakeIn.value / 100 })); flashIn.addEventListener('change', () => setFeel({ flash: !flashIn.checked }));
+  soundIn.addEventListener('change', () => setSound(soundIn.checked, false));
   function pause(on) {
     if (on === paused || (on && (open?.Y?.dead || !ev.hidden))) return;
     paused = on; pauseEl.hidden = !on; sync();
-    if (on) { shakeIn.value = Math.round(feel().shake * 100); flashIn.checked = !feel().flash; soul.save(); pauseEl.querySelector('[data-lresume]').focus({ preventScroll: true }); }
+    if (on) { shakeIn.value = Math.round(feel().shake * 100); flashIn.checked = !feel().flash; soundIn.checked = w?.sound ? w.sound.on : soundOn(); soul.save(); pauseEl.querySelector('[data-lresume]').focus({ preventScroll: true }); }
   }
   pauseEl.addEventListener('click', (e) => { if (e.target.closest('[data-lresume]')) pause(false); });
   // (Tab goes round the pause's own controls, never out to the world behind it)
