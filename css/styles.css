@@ -1576,3 +1576,12 @@ body.life-dying .wmap-mini { display: none; }
 }
 @media (max-width: 720px) { body.in-world .world-head { right: 104px; } .wmap-body { grid-template-columns: 1fr; overflow: auto; } .wmap-canvas { width: 100%; } .wmap-side { overflow: visible; } }
 @media (max-height: 520px) and (min-width: 721px) { .wmap-body { grid-template-columns: minmax(0, 1fr) 220px; } .wmap-canvas { width: min(100%, calc(100vh - 80px)); } }
+/* the map's collection: the five sets of things to be found (live.js FIND_SETS) */
+.wmap-extra .wmap-h { margin: 14px 0 6px; font: 600 12px/1.2 var(--font-ui, system-ui); letter-spacing: .12em; text-transform: uppercase; color: #d8c08a; }
+.wmap-sets { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wmap-sets li { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 240, 210, .06); }
+.wmap-sets b { font-weight: 600; font-size: 13px; color: #f3e6c8; }
+.wmap-sets span { font-variant-numeric: tabular-nums; font-size: 13px; color: #e9c46a; }
+.wmap-sets small { grid-column: 1 / -1; font-size: 11.5px; color: #b9ad94; }
+.wmap-sets li.done { background: rgba(233, 196, 106, .16); }
+.wmap-sets li.done small { color: #f0d790; }

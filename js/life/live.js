@@ -21,6 +21,18 @@ import * as merit from './merit.js';
 import { createFx, MISSION_MERIT, feel, setFeel } from './fx.js';
 import { titleCard } from '../views/titleCard.js';
 
+// the things to be found in Bhurloka (realWorlds' finds): five sets, merit for each (never karma), and for a whole
+// set a boon for the rest of the life (its effects: system.js hunger, siddhi.js tapas and speed, the prana here)
+const FIND_SETS = {
+  shalagrama: { name: 'Shalagrama stones', n: 12, merit: 15, title: 'A shalagrama stone', line: 'A black river stone with the chakra’s mark, holy to Vishnu (Bhagavata 5.7.10)', where: 'On the riverbanks', boon: 'Your prana can grow 20 higher' },
+  leaf: { name: 'Palm-leaf manuscripts', n: 10, merit: 30, title: 'A palm-leaf manuscript', line: 'Old verses, left for one who would climb to them', where: 'In the ruins, on stone cairns, and up a tree', boon: '150 merit' },
+  gold: { name: 'Jambunada gold', n: 8, merit: 20, title: 'Jambunada gold', line: 'Gold of the Jambu river, made where its water meets the air (Bhagavata 5.16.21)', where: 'Round the foot of Merumandara; some shines only at night', boon: 'You run a tenth faster' },
+  veda: { name: 'The four Vedas', n: 4, merit: 40, title: 'One of the four Vedas', line: 'Brahma keeps the Vedas in his city', where: 'In Brahmapuri', boon: 'Tapas builds a quarter faster' },
+  cow: { name: 'Sarama’s cows', n: 7, merit: 25, title: 'A cow is home', line: 'Sarama found them in the hills; you led one home', where: 'Lost in the western hills: lead them home to the village', boon: 'Hunger grows a quarter slower' },
+};
+const setOf = (id) => (id.startsWith('relic:') ? 'leaf' : id.split(':')[0]);
+const haveOf = (L, set) => Object.keys(L.found || {}).filter((id) => setOf(id) === set).length;
+
 const art = (id) => `img/devatas/art/${id}.webp`;
 const sky = (id) => `url("${new URL(`img/sky/${id}.webp`, document.baseURI)}")`;
 const HOUR_TOAST = {
@@ -675,13 +687,26 @@ function live(q) {
         titleCard(document.body, { kicker: `Life ${L.n} · janma`, title: L.place, sa: 'जन्म', line: L.line || '', hold: 2600 });
       });
     } });
+    // (the ruins' manuscripts, found before the sets were kept, count among the palm leaves)
+    if (home) for (const k in L.seen || {}) if (k.startsWith('relic:')) (L.found ??= {})[k] = 1;
+    // a thing found: merit, and the set's boon once it is whole
+    const found = (id) => { const set = setOf(id), S = FIND_SETS[set]; if (!S || L.found?.[id]) return;
+      (L.found ??= {})[id] = 1; merit.count('finds'); gain(S.merit); if (set === 'leaf') { merit.count('relics'); goal('relics'); }
+      toast(S.title, S.line);
+      if (haveOf(L, set) >= S.n && !L.boons?.[set]) { (L.boons ??= {})[set] = 1; if (set === 'shalagrama') L.pranaMax += 20; if (set === 'leaf') gain(150);
+        setTimeout(() => toast(S.name, S.boon), 2600); }
+      soul.save(); };
+    // the collection, in the map
+    const collection = () => `<h4 class="wmap-h">${'Things found'}</h4><ul class="wmap-sets">${Object.entries(FIND_SETS).map(([k, S]) =>
+      `<li class="${L.boons?.[k] ? 'done' : ''}"><b>${S.name}</b><span>${haveOf(L, k)} / ${S.n}</span><small>${L.boons?.[k] ? S.boon : S.where}</small></li>`).join('')}</ul>`;
     w = mountLokaWorld(stage, W, {
       startAt: 0, weather: home, reduceFlash: () => !feel().flash, // (the seasons of Bhurloka: weather.js)
       // the palm-leaf manuscripts in the ruins: one to find in each, once a life (merit and the day's goal; never karma)
-      relics: home ? { found: (i) => !!L.seen['relic:' + i], onFind: (i) => {
-        L.seen['relic:' + i] = 1; merit.count('relics'); gain(30); goal('relics'); soul.save();
-        toast('A palm-leaf manuscript', 'Old verses, kept in the ruin for one who would climb to them · +30 merit');
-      } } : null,
+      relics: home ? { found: (i) => !!L.seen['relic:' + i] || !!L.found?.['relic:' + i], onFind: (i) => { L.seen['relic:' + i] = 1; found('relic:' + i); } } : null,
+      // the shalagramas, the palm leaves, the gold, the Vedas and Sarama's cows (FIND_SETS)
+      finds: home ? { found: (id) => !!L.found?.[id], onFind: (q) => found(q.id), night: () => sys?.hours.night() ?? 0,
+        onFollow: () => toast('A lost cow follows you', 'Lead her home to the village') } : null,
+      mapPanel: home ? collection : undefined,
       nextPlace: () => { if (home && (L.hunger || 0) > 70) return W.stations.findIndex((s) => s.id === 'dwellers'); // hungry: home to eat
         const m = MISSIONS.find((x) => !x.done(L) && x.station && (x.realm || 'bhur') === realm && shownMission(x, L)) || (!home && { station: 'arrive' }); return m ? W.stations.findIndex((s) => s.id === m.station) : -1; },
        // the map: the open missions' sites marked, and a new place found worth a little merit (never karma)

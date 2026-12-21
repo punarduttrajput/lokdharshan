@@ -205,7 +205,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         const part = DN.update(L.played, t); M.setNight(DN.night());
         if (part) { if (part.id === 'night') nightfall(); else if (part.id === 'dawn') daybreak(); onHour?.(part); }
         const years = (dt / 60) * YEARS_PER_MINUTE * fast;
-        L.hunger = Math.min(100, L.hunger + years * HUNGER_PER_YEAR);
+        L.hunger = Math.min(100, L.hunger + years * HUNGER_PER_YEAR * (L.boons?.cow ? 0.75 : 1)); // (Sarama's cows all home: slower)
         if (L.hunger > 70 && !hungerWarned) { hungerWarned = true; onHungry?.(); } else if (L.hunger < 50) hungerWarned = false;
         if (venom > 0) { venom -= dt; hurt(null, dt * 4, { kind: 'snakebite' }, false); }
         if (L.hunger >= 100) hurt(null, dt * 1.6, { kind: 'starvation' }, false);

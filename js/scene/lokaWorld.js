@@ -48,7 +48,8 @@ export const CAM = { back: 9, up: 4.2, up0: 2.7, shoulder: 1.1, fight: 11.5 };
 const STEP = 0.8, REACH = 2.8, JUMP = 8, GRAVITY = 22;
 // weather: a life in Bhurloka has seasons (weather.js); reduceFlash() tells whether the player asked for less flashing
 // relics: { found(i), onFind(i, ruin) } for the palm-leaf manuscripts the ruins keep (realWorlds.js ruins)
-export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, life, startAt = 0, nextPlace, mapMarks, mapPanel, onDiscover, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
+// finds: { found(id), onFind(item), onFollow(item), night() } for the things to be found (realWorlds.js finds)
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, life, startAt = 0, nextPlace, mapMarks, mapPanel, onDiscover, finds = null, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(gfxPR()); // Graphics: Low draws no extra pixels, a phone at most 1.5 a pixel (gfx.js)
@@ -547,6 +548,66 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       tickers.add(tick);
     });
   }
+  // the things to be found (realWorlds' finds): each set with its own look, turning in a soft light seen from far
+  // off (some only by night); reached on foot (so a cairn or a branch must be climbed), it is the life's
+  // (finds.onFind). Sarama's lost cows wait in the western hills; found, they follow the yatri, and reaching the
+  // village they are home (and found)
+  if (Y && real?.finds?.length && finds) {
+    const M = (c, o = {}) => own(new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o }));
+    const leafMat = M('#d9b878', { roughness: 0.8 }), boardMat = M('#6a4426', { roughness: 0.7 });
+    const leafGeo = own(new THREE.BoxGeometry(0.9, 0.1, 0.24)), boardGeo = own(new THREE.BoxGeometry(0.98, 0.05, 0.3));
+    const LOOK = {
+      shalagrama: { glow: '#a8d4ff', size: 2.4, make: () => new THREE.Mesh(own(new THREE.SphereGeometry(0.22, 14, 10).scale(1, 0.8, 1)), M('#17171c', { roughness: 0.2, metalness: 0.3 })) },
+      leaf: { glow: '#ffd77a', size: 3.2, make: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(leafGeo, leafMat)); for (const y of [-0.075, 0.075]) { const b = new THREE.Mesh(boardGeo, boardMat); b.position.y = y; g.add(b); } return g; } },
+      gold: { glow: '#ffcf5a', size: 2.6, make: () => new THREE.Mesh(own(new THREE.DodecahedronGeometry(0.2, 0)), M('#f2c24a', { metalness: 1, roughness: 0.22, emissive: '#5a3a00', emissiveIntensity: 0.5 })) },
+      veda: { glow: '#ffe3a8', size: 3, make: () => { const g = new THREE.Group(); const b = new THREE.Mesh(own(new THREE.BoxGeometry(0.62, 0.16, 0.42)), M('#a3262a', { roughness: 0.7 })); g.add(b); const band = new THREE.Mesh(own(new THREE.BoxGeometry(0.64, 0.17, 0.08)), M('#e0b24a', { metalness: 0.9, roughness: 0.3 })); g.add(band); return g; } },
+    };
+    const items = real.finds.filter((q) => LOOK[q.set] && !finds.found(q.id)).map((q, i) => {
+      const L = LOOK[q.set], g = new THREE.Group(), shine = glow(L.glow, L.size); g.add(L.make(), shine); g.position.set(q.x, q.y + 0.5, q.z); scene.add(g);
+      return { q, g, shine, i };
+    });
+    // Sarama's cows: the game's own cow, dressed (coats.js), standing where it strayed with a faint light over it
+    const village = stations.find((st) => st.s.id === 'dwellers')?.g.position, herd = [];
+    const lost = real.finds.filter((q) => q.set === 'cow');
+    if (lost.length) Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js'), import('./coats.js')]).then(async ([{ GLTFLoader }, { clone }, { dressCoat }]) => {
+      const gl = await new GLTFLoader().loadAsync('models/animals/cow.glb'); if (!Y) return;
+      dressCoat(gl.scene, 'cow'); gl.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(gl.scene, true), sc = 2.2 / Math.max(0.01, box.max.y - box.min.y);
+      lost.forEach((q, i) => {
+        const root = new THREE.Group(), m = clone(gl.scene); m.scale.setScalar(sc); m.position.y = -box.min.y * sc; m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); root.add(m); scene.add(root);
+        const mixer = new THREE.AnimationMixer(m), acts = {}; for (const clip of gl.animations) acts[clip.name.split('|').pop()] = mixer.clipAction(clip);
+        // (home already: in the village, at its own place round the edge of the yard)
+        const pen = village ? new THREE.Vector2(village.x + Math.sin(i * 0.9 + 2) * 15, village.z + Math.cos(i * 0.9 + 2) * 15) : new THREE.Vector2(q.x, q.z);
+        const home = finds.found(q.id), c = { q, root, mixer, acts, cur: null, state: home ? 'home' : 'lost', pos: home ? pen.clone() : new THREE.Vector2(q.x, q.z), pen, heading: i, shine: null };
+        if (!home) { c.shine = glow('#fff1c8', 3, 0.5); c.shine.position.y = 3.2; root.add(c.shine); }
+        herd.push(c); act(c, 'Idle'); mixer.update(Math.random() * 3);
+      });
+    }).catch((e) => console.warn('The lost cows did not come', e));
+    const act = (c, name) => { const a = c.acts[name]; if (!a || c.cur === a) return; a.reset().fadeIn(0.4).play(); c.cur?.fadeOut(0.4); c.cur = a; };
+    const tick = (dt, t) => {
+      const night = finds.night?.() ?? 0;
+      for (let k = items.length - 1; k >= 0; k--) { const it = items[k], q = it.q, shown = !q.night || night > 0.5;
+        it.g.visible = shown; if (!shown) continue;
+        it.g.rotation.y = t * 0.8 + it.i; it.g.position.y = q.y + 0.5 + Math.sin(t * 2 + it.i) * 0.1; it.shine.material.opacity = 0.55 + 0.25 * Math.sin(t * 3 + it.i);
+        if (Math.hypot(Y.pos.x - q.x, Y.pos.z - q.z) < 1.7 && Math.abs(Y.foot - q.y) < 1.2) { scene.remove(it.g); items.splice(k, 1); sound?.play('found', 0.5, { dur: 5 }); finds.onFind(q); }
+      }
+      let n = 0;
+      for (const c of herd) {
+        c.mixer.update(dt); let to = null, sp = 0;
+        if (c.state === 'lost') { if (Math.hypot(Y.pos.x - c.pos.x, Y.pos.y - Y.pos.y, Y.pos.z - c.pos.y) < 4) { c.state = 'follow'; if (c.shine) { c.root.remove(c.shine); c.shine = null; } sound?.play('found', 0.3, { rate: 0.6, dur: 3 }); finds.onFollow?.(c.q); } }
+        else if (c.state === 'follow') {
+          // (in a line behind the yatri; at the village, home)
+          const back = 3 + n++ * 2.4; to = new THREE.Vector2(Y.pos.x - Math.sin(Y.heading) * back, Y.pos.z - Math.cos(Y.heading) * back);
+          if (village && Math.hypot(c.pos.x - village.x, c.pos.y - village.z) < 26) { c.state = 'home'; finds.onFind(c.q); }
+        }
+        if (c.state === 'home') to = c.pen;
+        if (to) { const dx = to.x - c.pos.x, dz = to.y - c.pos.y, d = Math.hypot(dx, dz); if (d > 0.6) { sp = Math.min(d * 1.6, c.state === 'home' ? 1.6 : 11); c.pos.x += (dx / d) * sp * dt; c.pos.y += (dz / d) * sp * dt; const want = Math.atan2(dx, dz); c.heading += Math.atan2(Math.sin(want - c.heading), Math.cos(want - c.heading)) * Math.min(1, dt * 5); } }
+        act(c, sp > 4.5 ? 'Run' : sp > 0.4 ? 'WalkSlow' : 'Idle');
+        c.root.position.set(c.pos.x, real.standHeight(c.pos.x, c.pos.y), c.pos.y); c.root.rotation.y = c.heading;
+        if (c.shine) c.shine.material.opacity = 0.35 + 0.15 * Math.sin(t * 2 + n);
+      }
+    };
+    tickers.add(tick);
+  }
   // the Ganga's descent (the story station whose sound is a waterfall): her falling water seen, beyond the station
   // from the path, facing the way the yatri comes (waterfall.js)
   if (Y && real && isBhur) ear.forEach((e, i) => {
@@ -967,7 +1028,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
     free, get last() { return free ? lastAim : current; }, sound, pilgrim: Y?.y || null, get moved() { return Y?.moved || 0; },
-    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather, ruins: real?.ruins || [], jump: () => jump(), air: airFx, water: waterFx,
+    trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather, ruins: real?.ruins || [], finds: real?.finds || [], jump: () => jump(), air: airFx, water: waterFx,
     // a new life's birth, shown where the yatri stands (birth.js); resolves when it is over or skipped
     birth() {
       if (!Y) return Promise.resolve();

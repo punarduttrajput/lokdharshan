@@ -417,6 +417,8 @@ export function createReal(ctx) {
   let gone = false, lod = null; own({ dispose: () => { gone = true; } });
   // the ruins' platforms (standHeight) and the ruins themselves, with their relics (ruinSite below)
   const platforms = [], ruins = [];
+  // the things to be found (Bhurloka): { id, set, x, y, z, night } (lokaWorld draws them; live.js keeps what is found)
+  const finds = [];
   const ledgeAt = (x, z) => { let h = -Infinity; for (const p of platforms) { const dx = x - p.x, dz = z - p.z, u = dx * p.c - dz * p.s, v = dx * p.s + dz * p.c; if (Math.abs(u) < p.hw && Math.abs(v) < p.hd) h = Math.max(h, p.top); } return h; };
   // a ruin at (x, z), turned ry: the Sculta model, the platforms it gives (in its own frame: x, z, half-width,
   // half-depth, top) and where its relic lies (its own frame, and the height above its ground)
@@ -877,6 +879,28 @@ export function createReal(ctx) {
       if (sites[1]) ruinSite('plinth', ...sites[1], [['ruins_kit', 'platform', 0, 0, 0, 1], ['ruins_kit', 'pillar_broken', -4.6, -3.8, 0.3, 1], ['ruins_kit', 'pillar_broken', 4.4, -4.2, 1.2, 1.1],
         ['ruins_kit', 'pillar_broken', 4.8, 3.6, 2.1, 0.9], ['ruins_kit', 'lintel_fallen', -5.2, 2.4, 0.7, 1]],
         [[0, 0, 3, 3, 1.6], [0, 3.4, 1.2, 0.4, 0.55], [0, 2.6, 1.2, 0.45, 1.1]], [0, -1, 1.9]);
+      // the things to be found: shalagramas on the riverbanks (the Gandaki's, SB 5.7.10), palm-leaf manuscripts on
+      // stone cairns to be climbed, Jambunada gold round the foot of Merumandara where the Jambu river runs (SB
+      // 5.16.19–21; half of it seen only by night), and Sarama's lost cows in the western hills (Rig Veda 10.108). The
+      // kadamba at Kaliya's pool and Brahmapuri's lecterns add their own (station below). A random sequence of their
+      // own, so nothing else in the world moves
+      {
+        const FR = rng(9091), at = (id) => world.stations.find((q) => q.id === id)?.pos, walk = (h) => h > WL + 0.45 && h < 6;
+        const pick = (set, n, ok, gap, cx = 0, cz = 0, rad = 520) => { const out = [];
+          for (let k = 0; k < 20000 && out.length < n; k++) { const a = FR() * 6.283, d = Math.sqrt(FR()) * rad, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, h = field(x, z);
+            if (!ok(x, z, h) || out.some((q) => Math.hypot(q.x - x, q.z - z) < gap) || finds.some((q) => Math.hypot(q.x - x, q.z - z) < 8)) continue;
+            out.push({ id: `${set}:${out.length}`, set, x, y: h, z }); }
+          finds.push(...out); return out; };
+        pick('shalagrama', 12, (x, z, h) => land(x, z) && riverD(x, z) < 16 && h > WL + 0.45 && h < WL + 1.6 && pathD(x, z) > 6 && stationD(x, z) > 14 && steep(x, z) < 0.45, 45);
+        // (a cairn: three rough stones, too high to step onto: a jump, or a climb)
+        const cairnGeo = [[0.9, 0.55, 0.8, 0.45], [0.7, 0.5, 0.65, 1.0], [0.5, 0.35, 0.5, 1.45]];
+        pick('leaf', 7, (x, z, h) => land(x, z) && walk(h) && steep(x, z) < 0.25 && pathD(x, z) > 16 && pathD(x, z) < 60 && stationD(x, z) > 30 && riverD(x, z) > 10 && !ruins.some((r) => Math.hypot(r.x - x, r.z - z) < 30), 70).forEach((q, k) => {
+          let low = q.y; for (let a = 0; a < 6; a++) low = Math.min(low, field(q.x + Math.sin(a) * 1, q.z + Math.cos(a) * 1));
+          cairnGeo.forEach(([sx, sy, sz, y]) => { const m = new THREE.Mesh(own(new THREE.DodecahedronGeometry(1, 0)), stone); m.scale.set(sx, sy, sz); m.rotation.set(0.3 * k, k * 1.7 + y, 0.2); m.position.set(q.x, low + y - 0.1, q.z); m.castShadow = m.receiveShadow = true; scene.add(m); });
+          const top = low + 1.75; for (const r of [0, Math.PI / 4]) platforms.push({ x: q.x, z: q.z, c: Math.cos(r), s: Math.sin(r), hw: 0.62, hd: 0.62, top }); q.y = top; });
+        pick('gold', 8, (x, z, h) => land(x, z) && walk(h) && steep(x, z) < 0.45 && pathD(x, z) > 5 && stationD(x, z) > 12 && Math.hypot(x, z - 78) > 34, 22, 0, 78, 95).forEach((q, k) => { q.night = k % 2 === 1; });
+        const sar = at('story6'); if (sar) pick('cow', 7, (x, z, h) => land(x, z) && walk(h) && steep(x, z) < 0.35 && stationD(x, z) > 16 && riverD(x, z) > 6, 16, sar[0], sar[1], 95);
+      }
       // meadows and riverbanks, from their own random sequence (so nothing placed above moves): wildflowers in
       // drifts along the way and thick on the banks; bushes crowding the water's edge; mossy boulders on the banks
       // and half in the shallows
@@ -1403,6 +1427,7 @@ export function createReal(ctx) {
           const bx = tx + ux * 1.8 + uz * 2.1, bz = tz + uz * 1.8 - ux * 2.1, by = yAt(bx, bz), bTop = Math.max(by + 2.2, ty + 2.4);
           rock(bx, bz, 1.3, (bTop - by) / 1.28, 1.2); solidG(g, bx, bz, 0, 0.95, 0.9, bTop);
           for (let k = 0; k < 4; k++) solidG(g, tx + ux * (1.2 + k * 1.2), tz + uz * (1.2 + k * 1.2), Math.atan2(ux, uz), 0.95, 0.65, ty + 4.75);
+          { const [lx, lz] = toW(tx + ux * 4.4, tz + uz * 4.4); finds.push({ id: 'leaf:7', set: 'leaf', x: lx, y: gy + ty + 4.75, z: lz }); } // (a manuscript out on the branch)
           const wy = WL + 0.15 - gy; fig('kaliya-krishna', px, wy, pz, 5.6, 0, '#8fd0ff');
           const ring = halo('#9fe0ff', 7, 0.35); ring.position.set(px, wy + 0.3, pz); g.add(ring); anims.push((t) => { ring.scale.setScalar(7 + Math.sin(t * 1.6) * 0.8); });
           return { look: 3, dist: 22, height: 3, r: 0, open: 17 };
@@ -1902,6 +1927,7 @@ export function createReal(ctx) {
           flags.forEach((f, k) => { f.rotation.y = k + Math.sin(t * 2 + k) * 0.5; }); spl.forEach((q, k) => q.scale.setScalar(2.2 * (1 + 0.12 * Math.sin(t * 6 + k)))); flames.forEach((f, k) => f.scale.setScalar(1.4 * (1 + 0.12 * Math.sin(t * 9 + k * 2)))); });
         B.flush(cg);
         brahmapuri = { vedas: VEDA.map(([x, y, z]) => [gx + x, gy + y, gz + z]) };
+        brahmapuri.vedas.forEach(([x, y, z], k) => finds.push({ id: `veda:${k}`, set: 'veda', x, y, z }));
         return { look: 4, dist: 34, height: 14, r: 0, open: 26 };
       }
       return temple(g, stone);
@@ -2142,6 +2168,8 @@ export function createReal(ctx) {
     ledgeAt,
     // the ruins of the forest (Bhurloka): where each is, and where its relic lies (live.js counts them)
     ruins,
+    // the things to be found (Bhurloka), the stations' own among them once they are built
+    finds,
     // the cave in the western cliffs (Bhurloka): where its way down is (sites.js), and keeping the camera inside its
     // hall while the yatri is in it (lokaWorld's walk calls this each frame)
     cave: cave?.trigger || null,
