@@ -523,40 +523,7 @@ body.in-world .topbar { display: none; }
 .yg-text b { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .yg-go { font: 600 13px var(--sans); color: #1a1000; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
 .yg-go kbd { font: 600 10.5px var(--sans); margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: rgba(0, 0, 0, .18); }
-.ripu-on .yatri-guide, .ripu-on .world-card { opacity: 0 !important; pointer-events: none !important; }
 @media (pointer: coarse) { .yg-go kbd { display: none; } }
-/* an inner enemy met on the walk: its panel, top centre, in its own colour */
-.ripu-hud { position: absolute; right: 20px; top: 20px; z-index: 4; width: min(480px, calc(100vw - 600px)); min-width: 340px; padding: 12px 16px 14px; border-radius: 16px;
-  background: rgba(10, 7, 16, .82); border: 1px solid color-mix(in srgb, var(--rc, #f2b544) 55%, transparent); box-shadow: 0 0 30px color-mix(in srgb, var(--rc, #f2b544) 25%, transparent), var(--shadow);
-  backdrop-filter: blur(12px); transform: translateY(-10px); opacity: 0; transition: opacity .35s, transform .35s; }
-.ripu-hud.in { opacity: 1; transform: none; }
-.rh-top { display: flex; align-items: baseline; gap: 8px; }
-.rh-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 10px var(--rc); align-self: center; }
-.rh-name { font-family: var(--display); font-size: 22px; color: var(--ink); }
-.rh-sa { color: var(--rc); font-size: 16px; font-family: var(--deva); }
-.rh-mean { margin-left: auto; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.rh-how { margin: 6px 0 10px; font-size: 14px; color: var(--muted); }
-.rh-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.rh-bar { flex: 1; min-width: 120px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .1); overflow: hidden; }
-.rh-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--rc), var(--gold-hi)); transition: width .2s; }
-.rh-note { font-size: 12.5px; color: var(--gold-hi); min-height: 1em; }
-.rh-act { padding: 8px 16px; touch-action: none; user-select: none; }
-.rh-act.on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 45%, transparent), 0 0 22px var(--gold); transform: scale(.97); }
-.ripu-on .world-strip { opacity: 0 !important; pointer-events: none !important; }
-.ripu-on .world-hint { opacity: 0; }
-.ripu-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-.ripu-card { display: grid; gap: 3px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); }
-.ripu-card b { font-family: var(--display); font-size: 19px; font-weight: 500; }
-.ripu-card b .sa { color: var(--rc); font-size: 14px; }
-.ripu-card small { color: var(--dim); font-size: 12px; }
-.ripu-card .rv { margin-top: 6px; color: var(--muted); font-size: 14px; }
-.ripu-card.won { border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: linear-gradient(160deg, rgba(242, 181, 68, .1), rgba(255, 255, 255, .02)); }
-.ripu-card.won .rv { color: var(--gold-hi); }
-@media (max-width: 720px) {
-  .ripu-hud { top: auto; bottom: 12px; left: auto; right: 10px; width: calc(100vw - 160px); min-width: 210px; padding: 10px 12px; transform: translateY(10px); }
-  .ripu-hud.in { transform: none; }
-  .rh-name { font-size: 18px; } .rh-how { font-size: 12.5px; margin: 4px 0 8px; } .rh-mean { display: none; }
-}
 .world-card h2 { font-size: 34px; margin: 8px 0 2px; }
 .world-card .sa { color: var(--gold); font-size: 19px; }
 .world-card p { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
@@ -1058,7 +1025,6 @@ body.select-on { --top: 0px; background: radial-gradient(120% 80% at 50% 0%, #1c
 .coach-dots i.on { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
 .coach-skip { margin-left: auto; font: 600 12.5px var(--sans); color: var(--muted); background: none; border: 1px solid var(--line2); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
 .coach-skip:hover { color: var(--gold-hi); border-color: var(--gold); }
-.ripu-on .coach { opacity: 0 !important; pointer-events: none !important; }
 @media (max-width: 720px) {
   .coach { top: auto; bottom: 214px; left: 10px; left: 10px; right: 10px; width: auto; transform: translateY(10px); padding: 10px 12px 10px 10px; gap: 10px; }
   .coach.show { transform: none; }
@@ -1289,8 +1255,8 @@ body > .title-card::before { background: radial-gradient(ellipse at center, rgba
 .life-siddhis button.on { background: rgba(160,110,20,.85); color: #fff; box-shadow: 0 0 14px rgba(255,210,122,.7); }
 .life-siddhis button.low { opacity: .45; }
 .life-siddhis kbd { opacity: .6; font-size: 11px; margin-left: 4px; }
-body.ripu-on .life-siddhis, body.life-dying .life-siddhis { display: none; }
-body.ripu-on .life-pad, body.life-dying .life-pad { display: none; } /* the inner enemies are not fought with a blow */
+body.life-dying .life-siddhis { display: none; }
+body.life-dying .life-pad { display: none; }
 .life-event { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(6,4,14,.55); backdrop-filter: blur(3px); padding: 16px; }
 .life-event[hidden] { display: none; }
 .le-card { max-width: 560px; width: 100%; background: rgba(18,12,30,.95); border: 1px solid rgba(242,181,68,.35); border-radius: 16px; padding: 22px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.5); max-height: 90vh; overflow: auto; }
@@ -1334,7 +1300,7 @@ body:has(.life-siddhis2 button:not([hidden])) .life-siddhis.life-astras { bottom
 .life-rise { position: fixed; right: 24px; bottom: 292px; z-index: 7; pointer-events: auto; padding: 12px 22px; border-radius: 40px; border: 1px solid #bfe8ff; background: rgba(40,80,120,.82); color: #fff; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 0 22px rgba(160,220,255,.55); animation: riseGlow 2s ease-in-out infinite; }
 .life-rise[hidden] { display: none; }
 @keyframes riseGlow { 50% { box-shadow: 0 0 34px rgba(190,232,255,.9); } }
-body.ripu-on .life-rise, body.life-dying .life-rise { display: none; }
+body.life-dying .life-rise { display: none; }
 @media (max-width: 640px) { .lh-prana i { width: 110px; } .life-pad { bottom: 112px; right: 10px; } .life-siddhis { bottom: 172px; right: 10px; flex-wrap: wrap; justify-content: flex-end; } .life-siddhis.life-astras { bottom: 218px; }
   .life-siddhis.life-siddhis2 { bottom: 218px; } body:has(.life-siddhis2 button:not([hidden])) .life-siddhis.life-astras { bottom: 264px; } .life-rise { right: 10px; bottom: 312px; } }
 
@@ -1379,15 +1345,12 @@ body.ripu-on .life-rise, body.life-dying .life-rise { display: none; }
 .life-siddhis .ls-icon.on { background: color-mix(in srgb, var(--c, #ffe9a8) 55%, rgba(14,10,24,.8)); color: #fff; box-shadow: 0 0 16px var(--c, #ffe9a8); }
 .life-siddhis .ls-icon.low { opacity: .4; }
 .life-siddhis .ls-icon:active { transform: scale(.93); }
-.life-siddhis .ls-icon kbd, .rh-act kbd, .yatri-run kbd { position: absolute; right: -4px; bottom: -4px; margin: 0; padding: 1px 5px; border-radius: 8px; background: rgba(0,0,0,.75); color: #fff; font-size: 10px; line-height: 1.3; opacity: .85; }
-@media (hover: none) { .life-siddhis .ls-icon kbd, .rh-act kbd { display: none; } }
+.life-siddhis .ls-icon kbd, .yatri-run kbd { position: absolute; right: -4px; bottom: -4px; margin: 0; padding: 1px 5px; border-radius: 8px; background: rgba(0,0,0,.75); color: #fff; font-size: 10px; line-height: 1.3; opacity: .85; }
+@media (hover: none) { .life-siddhis .ls-icon kbd { display: none; } }
 .life-siddhis.life-siddhis2, .life-siddhis.life-astras { bottom: 202px; }
 body:has(.life-siddhis2 button:not([hidden])) .life-siddhis.life-astras { bottom: 254px; }
 .life-pad .lp-feed.lp-icon { color: #b8f0c4; }
 .life-pad .lp-feed.lp-icon[hidden] { display: none; }
-/* the one answer to an inner enemy: a round gold icon beside its bar */
-.ripu-hud .rh-act { position: relative; box-sizing: border-box; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; flex: none; }
-.ripu-hud .rh-act svg { display: block; width: 28px; height: 28px; }
 /* run, just above the thumb-stick (the right side holds the siddhis): lit while it is on */
 .yatri-run { position: absolute; left: 56px; bottom: 230px; z-index: 4; box-sizing: border-box; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   border: 1.5px solid rgba(255, 231, 168, .45); background: rgba(7, 11, 26, .55); color: #ffe7a8; backdrop-filter: blur(4px); cursor: pointer; }
@@ -1438,7 +1401,7 @@ body.life-dying .yatri-run { display: none; }
 .fx-list li.done { border-color: rgba(143,224,160,.55); color: #c9f5d3; }
 .fx-next { margin: 6px 2px 0; color: var(--muted); font-size: 12px; text-shadow: 0 1px 4px #000; }
 .life-pad.crit .lp-strike { box-shadow: 0 0 0 3px #fff, 0 0 26px #9fe6ff; }
-body.ripu-on .fx-panel, body.life-dying .fx-panel, body.ripu-on .fx-combo { display: none; }
+body.life-dying .fx-panel { display: none; }
 
 .life-sum { margin: 14px 0 6px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); }
 .life-sum ul { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1588,16 +1551,13 @@ body.birth-on .yatri-guide, body.birth-on .world-strip { opacity: 0 !important; 
    left of them (one button further when the cow's feed shows there too), and in their corner while they are hidden */
 .yatri-jump { left: auto; right: 146px; bottom: 92px; width: 54px; height: 54px; }
 body:has(.lp-feed:not([hidden])) .yatri-jump { right: 210px; }
-body.ripu-on .yatri-jump { right: 18px; }
 @media (max-width: 640px) {
   .yatri-jump { right: 138px; bottom: 112px; }
   body:has(.lp-feed:not([hidden])) .yatri-jump { right: 202px; }
-  body.ripu-on .yatri-jump { right: 10px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .yatri-jump { left: auto; right: 128px; bottom: 12px; width: 50px; height: 50px; }
   body:has(.lp-feed:not([hidden])) .yatri-jump { right: 186px; }
-  body.ripu-on .yatri-jump { right: 12px; }
 }
 body.life-dying .yatri-jump, body.birth-on .yatri-jump { display: none; }
 

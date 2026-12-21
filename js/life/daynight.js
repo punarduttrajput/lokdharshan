@@ -32,7 +32,6 @@ export function dayNight({ scene, renderer, Y, own }, { speed = 1, still = false
   const hemis = [], suns = [];
   scene.traverse((o) => { if (o.isHemisphereLight) hemis.push([o, o.intensity, o.color.clone(), o.groundColor.clone()]); else if (o.isDirectionalLight) suns.push([o, o.intensity, o.color.clone()]); });
   const exp0 = renderer.toneMappingExposure, fog = scene.fog, fog0 = fog?.color.clone(), fogNow = fog0?.clone();
-  if (fog) scene.userData.fogBase = fogNow; // the inner enemies' fog (ripu.js) returns to the hour's colour
   const NIGHT_SKY = new THREE.Color('#2a3d78'), NIGHT_GND = new THREE.Color('#141a26'), MOON = new THREE.Color('#9fb4ff'), DUSK = new THREE.Color('#ff8a4a'), FOG_N = new THREE.Color('#0d1628');
 
   // the night sky: drawn at the far plane like the photographed dome, over it, and only where nothing stands in front
@@ -80,7 +79,7 @@ export function dayNight({ scene, renderer, Y, own }, { speed = 1, still = false
       renderer.toneMappingExposure = exp0 * (1 - n * 0.42);
       hemis.forEach(([o, i, c, g]) => { o.intensity = i * (1 - n * 0.35); o.color.copy(c).lerp(NIGHT_SKY, n * 0.85); o.groundColor.copy(g).lerp(NIGHT_GND, n); });
       suns.forEach(([o, i, c]) => { o.intensity = i * (1 - n * 0.85); o.color.copy(c).lerp(DUSK, gw * 0.6).lerp(MOON, n); });
-      if (fog) { fogNow.copy(fog0).lerp(DUSK, gw * 0.25).lerp(FOG_N, n * 0.9); scene.userData.fogBase = fogNow; if (!scene.userData.ripuFog) fog.color.copy(fogNow); }
+      if (fog) { fogNow.copy(fog0).lerp(DUSK, gw * 0.25).lerp(FOG_N, n * 0.9); fog.color.copy(fogNow); }
       flame.intensity = n * 60;
       const changed = H.part !== last; last = H.part;
       return changed ? H.part : null;

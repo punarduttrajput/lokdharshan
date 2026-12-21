@@ -135,11 +135,10 @@ export function createWeather({ scene, renderer, camera, own = (x) => x, quality
       const K = kind && KINDS[kind];
       geo.setDrawRange(0, K ? Math.max(1, Math.round(budget * K.share * Math.min(1, 0.25 + k))) : 1);
       U.uOpacity.value = K ? K.opacity * Math.min(1, k * 1.6) : 0;
-      // rain and snow thicken the air (the hours keep its colour). Where the inner enemies hold the fog (ripu.js), they
-      // are told the density wanted and ease to it themselves, but for Moha's own fog
+      // rain and snow thicken the air (the hours keep its colour)
       const goalFog = K ? 1 + (K.fog - 1) * k : 1; fogK += (goalFog - fogK) * (1 - Math.exp(-dt * 0.8));
       scene.userData.fogDensity = fog0 * fogK;
-      if (fog && !scene.userData.ripuFog) fog.density = fog0 * fogK;
+      if (fog) fog.density = fog0 * fogK;
       // lightning in heavy rain: soft, and rare
       if (kind === 'rain' && k > 0.7 && flash && !reduceFlash()) { nextFlash -= dt; if (nextFlash <= 0) { flash(0.35 + rnd() * 0.25); nextFlash = 7 + rnd() * 9; } }
     },

@@ -29,17 +29,6 @@ export const ICON = {
   varuna: svg(`<path d="M2.5 15c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 3-2" /><path d="M2.5 19.5c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 3-2" /><path d="M12 3.5c2 2.5 3 4 3 5.5a3 3 0 0 1-6 0c0-1.5 1-3 3-5.5z" ${FILL}/>`),
   // vayavya, wind: gusts
   vayavya: svg(`<path d="M3 8.5h11a3 3 0 1 0-3-3" /><path d="M3 12.5h15.5a3 3 0 1 1-3 3" /><path d="M3 16.5h7" />`),
-  // ---- the answers to the inner enemies (js/scene/ripu.js) ----
-  // forbear (anger): a raised palm that holds its ground
-  forbear: svg(`<path d="M12 3.5 5 6v5.5c0 4.5 3 8 7 9.5 4-1.5 7-5 7-9.5V6z" ${FILL}/><path d="M9 12.5l2 2 4-4.5" />`),
-  // give away (greed): a coin leaving an open hand
-  give: svg(`<circle cx="15.5" cy="6" r="3" ${FILL}/><path d="M15.5 4.8v2.4" /><path d="M2.5 14.5h3l4 1.5h4a1.5 1.5 0 0 1 0 3H9" /><path d="M5.5 20.5h8l7-4.5a1.6 1.6 0 0 0-2-2.5l-4 2.5" />`),
-  // raise the lamp (delusion): a diya with its flame
-  lamp: svg(`<path d="M12 3c2 2.3 2.8 3.8 2.8 5.2a2.8 2.8 0 0 1-5.6 0C9.2 6.8 10 5.3 12 3z" ${FILL}/><path d="M3.5 13.5h17c0 3.5-3.8 6-8.5 6s-8.5-2.5-8.5-6z" ${FILL}/><path d="M12 19.5v1.5M8.5 21h7" />`),
-  // bow (pride): hands joined in namaskara
-  bow: svg(`<path d="M12 3.5c-1.5 1.5-2.5 4-2.5 7l-3 5.5 2 2.5 3.5-3z" ${FILL}/><path d="M12 3.5c1.5 1.5 2.5 4 2.5 7l3 5.5-2 2.5-3.5-3z" ${FILL}/><path d="M12 3.5v12" />`),
-  // bless (envy): a hand with light coming from it
-  bless: svg(`<path d="M7 20.5v-4l-2-3.5a1.4 1.4 0 0 1 2.4-1.4L9 13.5V8a1.4 1.4 0 0 1 2.8 0v4.5M11.8 12V7a1.4 1.4 0 0 1 2.8 0v5.5M14.6 12.5V9a1.4 1.4 0 0 1 2.8 0v5.5c0 3-1.5 6-4.5 6z" ${FILL}/><path d="M12 2.5v1.5M6.5 4.5l1 1M17.5 4.5l-1 1" />`),
   // ---- the rest ----
   // feed a cow: a sheaf of grass
   feed: svg(`<path d="M12 20.5V9M12 13c-3-1-5-4-5-8 3 1 5 4 5 8zM12 13c3-1 5-4 5-8-3 1-5 4-5 8z" ${FILL}/><path d="M6 20.5h12" />`),

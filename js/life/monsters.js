@@ -4,7 +4,7 @@
 // Each one waits near its home, hunts the yatri when they come near, winds up (its aura flares and a ring
 // marks where it will strike), lunges, and is open for a moment after. The yatri strikes (F) and dodges (Q).
 import * as THREE from 'three';
-import { sample, VERT, SMOKE_FRAG, EMBER_FRAG } from '../scene/ripu.js';
+import { sample, VERT, SMOKE_FRAG, EMBER_FRAG } from '../scene/smokeBody.js';
 import { loadRakshasa, makeRakshasa } from './rakshasaFigure.js';
 
 const C = (h) => new THREE.Color(h), GOLD = C('#ffd77a'), CALM = C('#f4f0ff'), SQUASH = 0.18;

@@ -6,7 +6,6 @@
 import { rule, verdict, worstWrong, samskaraOf, SIDDHIS, VISIONS, AGE0, SPAN_MAX } from './karma.js';
 import { SITUATIONS, LAST, ENDINGS, YAKSHA } from '../data/janma.js';
 import { worldFor } from '../data/worlds.js';
-import { RIPUS } from '../data/ripus.js';
 
 // the worlds a life can walk (live.js REALMS): their shrines and places are the only names darshan and place carry
 export const WALKED = ['bhur', 'bhuvar', 'sutala', 'patala'];
@@ -18,10 +17,10 @@ const GUARDED = ['the village', 'Ekachakra’s cart', 'the rishi’s fire', 'the
 const VILLAGE = worldFor('bhur')?.stations.find((s) => s.id === 'dwellers')?.title, SAFE = 8; // (system.js SAFE_AGE)
 
 // acts that count once in a life, however often they are sent (by name; an answer by its question)
-const ONCE = { darshan: 1, place: 1, siddhi: 1, overcome: 1, protect: 1, astra: 1, vrata: 1, drink: 1, arpana: 1, renounce: 1, vision: 1 };
+const ONCE = { darshan: 1, place: 1, siddhi: 1, protect: 1, astra: 1, vrata: 1, drink: 1, arpana: 1, renounce: 1, vision: 1 };
 // the names these acts may carry: anything else is not in the game, and counts for nothing
 const NAMED = { astra: ['Agneya', 'Varuna', 'Vayavya'], vrata: ['Ekadashi', 'Shivaratri', 'Purnima'], protect: ['Ekachakra’s carter', 'the rishi’s fire', 'Gajendra', 'the siddha'], vision: VISIONS.map((v) => v.name),
-  darshan: SHRINES, place: PLACES, overcome: RIPUS.map((r) => r.name), errand: GUARDED };
+  darshan: SHRINES, place: PLACES, errand: GUARDED };
 // acts that may come again and again: no faster than the busiest life could do them (a year is under a minute of
 // play), counted from the age the life is taken up at; and no more done for others than the errands' raids bring
 const OFTEN = { slay: 'fight', calm: 'fight', tend: 'tend', spare: 'spare' }, PER_YEAR = { fight: 6, tend: 4, spare: 4 }, FIRST = 4;
@@ -71,7 +70,6 @@ export function judgeLife(events, { g, cause = null, last = null, span = SPAN_MA
     // the yaksha's question: right only if the index names the first answer in the list
     if (e.type === 'answer') { const Q = YAKSHA.find((x) => x.id === d.q); if (!Q || seen.has('answer:' + Q.id)) continue; seen.add('answer:' + Q.id); d = { q: Q.id, right: d.k === 0, a: Q.a[0] }; }
     if (NAMED[e.type] && !NAMED[e.type].includes(d.name)) continue;
-    if (e.type === 'overcome') { const R = RIPUS.find((r) => r.name === d.name); d = { name: R.name, virtue: R.virtue }; }
     // an offering is all the punya held, at a shrine, and only once there are ten to give (live.js)
     if (e.type === 'offer') { d = { ...d, amount: Math.max(0, Math.min(Math.floor(+d.amount || 0), L.punya)) }; if (d.amount < 10 || !SHRINES.includes(d.where)) continue; }
     if (OFTEN[e.type]) {

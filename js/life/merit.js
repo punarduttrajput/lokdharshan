@@ -75,7 +75,6 @@ const GOALS = [
   { id: 'darshans', text: (n) => `Have darshan at ${n} shrines`, n: [2, 3, 5] },
   { id: 'tends', text: (n) => n === 1 ? 'Feed a cow' : `Feed ${n} cows`, n: [1, 2, 4] },
   { id: 'combo', text: (n) => `Land ${n} strikes in one combo`, n: [3, 4, 6], max: true },
-  { id: 'ripus', text: (n) => n === 1 ? 'Overcome an inner enemy' : `Overcome ${n} inner enemies`, n: [1, 2, 3] },
   { id: 'punya', text: (n) => `Earn ${n} punya`, n: [20, 45, 80] },
   { id: 'tapas', text: (n) => `Sit in tapas for ${n} seconds`, n: [20, 45, 90] },
   { id: 'missions', text: (n) => n === 1 ? 'Complete a mission' : `Complete ${n} missions`, n: [1, 2, 3] },
@@ -96,6 +95,9 @@ function pick(day, round) {
 export function daily() {
   const m = M(), day = dayKey();
   if (!m.daily || m.daily.day !== day) m.daily = { day, round: 0, goals: pick(day, 0) };
+  // (a goal no longer in the game, saved before it went, such as the inner enemies': the round is drawn again, so
+  // the day can still be kept)
+  if (m.daily.goals.some((g) => !GOALS.some((x) => x.id === g.id))) m.daily.goals = pick(day, m.daily.round);
   return m.daily;
 }
 export const goalText = (g) => GOALS.find((x) => x.id === g.id)?.text(g.need) || '';

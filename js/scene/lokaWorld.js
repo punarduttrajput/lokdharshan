@@ -17,8 +17,6 @@ import { createYatri } from './yatri.js';
 import { createBirth } from './birth.js';
 import { createWeather } from './weather.js';
 import { createWaterfall } from './waterfall.js';
-import { createRipus, ripuPlaces } from './ripu.js';
-import { RIPU_WORLDS } from '../data/ripus.js';
 import { createSound } from './sound.js';
 import { gfxChoice, gfxLow, gfxLite, gfxPR, frameGate } from './gfx.js';
 import { t } from '../i18n/index.js';
@@ -48,7 +46,7 @@ export const CAM = { back: 9, up: 4.2, up0: 2.7, shoulder: 1.1, fight: 11.5 };
 const STEP = 0.8, REACH = 2.8, JUMP = 8, GRAVITY = 22;
 // weather: a life in Bhurloka has seasons (weather.js); reduceFlash() tells whether the player asked for less flashing
 // relics: { found(i), onFind(i, ruin) } for the palm-leaf manuscripts the ruins keep (realWorlds.js ruins)
-export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, onOvercome, onEncounter, onYield, life, startAt = 0, nextPlace, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, life, startAt = 0, nextPlace, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(gfxPR()); // Graphics: Low draws no extra pixels, a phone at most 1.5 a pixel (gfx.js)
@@ -506,14 +504,6 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     controls.addEventListener('start', () => { Y.dragging = true; });
     controls.addEventListener('end', () => { Y.dragging = false; });
   }
-  // the inner enemies waiting between the places (Bhurloka first)
-  const ripus = Y && RIPU_WORLDS[world.id] ? createRipus({
-    scene, own, time, renderer, camera, glowTex, Y, lamp: Y.lamp, container, onOvercome, onYield,
-    // an enemy met stops a walk set going by a click: the visitor faces it themselves, never passes it on autopilot
-    onEncounter: (r) => { if (r) hold(); onEncounter?.(r); }, sfx: (n, v, o) => sound?.play(n, v, o),
-    ids: RIPU_WORLDS[world.id], places: ripuPlaces(RIPU_WORLDS[world.id].length, Y.trail, Y.spots, Y.pos),
-    ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
-  }) : null;
   // ---- a life lived here (the story game, js/life/): its creatures, monsters, prana and missions run each frame ----
   let lifeSys = null;
   // ---- sound: ambience that follows the land, bells at the shrines ----
@@ -531,7 +521,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // only the loops this world's ambience can raise are fetched and decoded (each is minutes of sound once decoded);
   // the single sounds (bells, the conch, a coin) come when first played (sound.js)
   const loops = Y && real ? ['wind', MIX.birds && 'birds', MIX.river && 'river', (isBhur || kind === 'ocean' || ear.some((e) => e.sea)) && 'waves',
-    (ear.some((e) => e.fall) || wantWeather) && 'waterfall', (MIX.fire || kind === 'naraka' || ear.some((e) => e.fire)) && 'fire', (MIX.drone || ripus) && 'drone'].filter(Boolean) : [];
+    (ear.some((e) => e.fall) || wantWeather) && 'waterfall', (MIX.fire || kind === 'naraka' || ear.some((e) => e.fire)) && 'fire', MIX.drone && 'drone'].filter(Boolean) : [];
   const sound = Y && real ? createSound(loops) : null;
   sound?.soon('shankh', 0.55); // the conch sounds as the yatri enters
   // the seasons (weather.js): asked for by a life in Bhurloka. Lightning is a soft white wash over the world
@@ -565,7 +555,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       at: new THREE.Vector3(fx, vf?.y ?? heightAt(fx, fz), fz), facing: vf ? vf.facing : Math.atan2(tx - fx, tz - fz), height: 16, width: 7 });
     tickers.add((dt, t) => fall.update(t));
   });
-  if (Y && life) lifeSys = life({ scene, own, time, renderer, camera, controls, glowTex, Y, real, container, ripus, weather, sfx: (n, v, o) => sound?.play(n, v, o),
+  if (Y && life) lifeSys = life({ scene, own, time, renderer, camera, controls, glowTex, Y, real, container, weather, sfx: (n, v, o) => sound?.play(n, v, o),
     ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
     stations: stations.map((st, i) => ({ i, s: st.s, x: st.g.position.x, z: st.g.position.z, r: Y.spots[i].r, yard: Y.spots[i].yard, at: Y.spots[i].at })), trail: Y.trail });
   let earT = -1;
@@ -579,7 +569,6 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const coast = isBhur ? clamp((Math.hypot(p.x, p.z) - 285) / 30) : kind === 'ocean' ? 1 : 0;
     let fall = 0, sea = 0, fire = 0;
     ear.forEach((e) => { const d = Math.hypot(p.x - e.x, p.z - e.z); if (e.fall) fall = Math.max(fall, 1 - d / 55); if (e.sea) sea = Math.max(sea, 1 - d / 70); if (e.fire) fire = Math.max(fire, (1 - d / 32) * e.fire); });
-    const near = ripus ? clamp(1 - ripus.near / 45) : 0, met = ripus?.active ? 1 : 0;
     // in Pitriloka what lies below the "water" line is a river of fire
     const lava = kind === 'naraka' ? wet : 0, water = kind === 'naraka' ? 0 : wet;
     sound.level('river', water * (1 - coast) * MIX.river);
@@ -589,14 +578,14 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const wx = weather?.state.sound || {}, wk = weather ? weather.state.fade : 0;
     sound.level('waterfall', Math.max(clamp(fall) * 0.85, (wx.rain || 0) * wk));
     sound.level('fire', Math.max(clamp(fire) * 0.7, (MIX.fire || 0) + lava * 0.45));
-    sound.level('drone', Math.max(MIX.drone, near * 0.45, met * 0.75));
-    sound.level('birds', MIX.birds * (1 - met * 0.8) * (1 - clamp(fall) * 0.5) * (1 - (isBhur ? coast : 0) * 0.6) * (wx.rain ? 1 - 0.8 * wk : 1) + (wx.birds || 0) * wk * 0.3);
+    sound.level('drone', MIX.drone);
+    sound.level('birds', MIX.birds * (1 - clamp(fall) * 0.5) * (1 - (isBhur ? coast : 0) * 0.6) * (wx.rain ? 1 - 0.8 * wk : 1) + (wx.birds || 0) * wk * 0.3);
     sound.level('wind', MIX.wind + (isBhur ? clamp((p.y - 4) / 30) * 0.45 + coast * 0.1 : 0) + (wx.wind || 0) * wk);
   }
   const WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', shift: 'run' };
   // ---- a jump, or a climb onto a ledge in front (Space; the touch button beside run) ----
   function jump() {
-    if (!Y || Y.dead || Y.frozen || Y.air || Y.mantle || Y.sit || ripus?.active) return;
+    if (!Y || Y.dead || Y.frozen || Y.air || Y.mantle || Y.sit) return;
     // a ledge just ahead, higher than a step but within reach of the hands: climb onto it
     for (const d of [1.2, 1.8, 2.4]) {
       const ax = Y.pos.x + Math.sin(Y.heading) * d, az = Y.pos.z + Math.cos(Y.heading) * d, top = real.standHeight(ax, az), rise = top - Y.foot;
@@ -608,7 +597,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   }
   const onWalkKey = (e) => {
     if (!Y || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
-    if (e.key === ' ' || e.code === 'Space') { if (e.type === 'keydown' && !e.repeat && !ripus?.active) { e.preventDefault(); jump(); } return; }
+    if (e.key === ' ' || e.code === 'Space') { if (e.type === 'keydown' && !e.repeat) { e.preventDefault(); jump(); } return; }
     const k = WALK[e.key.toLowerCase()]; if (!k) return;
     if (e.type === 'keydown') { Y.keys.add(k); if (k !== 'run') Y.auto = Y.held = null; if (e.key.startsWith('Arrow')) e.preventDefault(); } else Y.keys.delete(k);
   };
@@ -632,7 +621,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   function walk(dt, t) {
     if (Y.frozen) { Y.keys.clear(); hold(); Y.joy.x = Y.joy.y = 0; } // a life ending, or a choice being made
     const busy = !!Y.busy?.(); if (busy && !wasBusy) hold(); wasBusy = busy; // (a click on Go while hunted still walks: to flee)
-    if (Y.held && !Y.auto && !Y.frozen && !Y.dead && !busy && !ripus?.active) { Y.auto = Y.held; Y.held = null; }
+    if (Y.held && !Y.auto && !Y.frozen && !Y.dead && !busy) { Y.auto = Y.held; Y.held = null; }
     const k = Y.keys, ix = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0) + Y.joy.x, iy = (k.has('f') ? 1 : 0) - (k.has('b') ? 1 : 0) + Y.joy.y;
     // the input is relative to the camera: "forward" is the way the camera looks
     camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.set(-fwd.z, 0, fwd.x);
@@ -649,7 +638,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // a long walk to a chosen station goes at a pilgrim's run; a long run of the keys too
     // (Y.speedMul, Y.light, Y.lift and Y.sit are set by the story game's siddhis and tapas, js/life/siddhi.js)
     // (the long walk is a run the legs can keep up with: yatri.js steps the feet to the ground covered)
-    const target = amount > 0.05 ? (Y.auto?.far && amount ? 14 : run ? 13 : 6.5) * amount * (ripus ? ripus.speedMul : 1) * (Y.speedMul || 1) : 0;
+    const target = amount > 0.05 ? (Y.auto?.far && amount ? 14 : run ? 13 : 6.5) * amount * (Y.speedMul || 1) : 0;
     // speed and heading eased by 1 − e^(−rate·dt): the same feel at 30 frames a second as at 144
     Y.speed += (target - Y.speed) * (1 - Math.exp(-6 * dt));
     if (amount > 0.05) { mv.normalize(); const want = Math.atan2(mv.x, mv.z); let dh = want - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * (1 - Math.exp(-10 * dt)); }
@@ -697,7 +686,6 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         Y.speed *= 0.3; Y.blocked = (Y.blocked || 0) + dt; if (Y.auto && Y.blocked > 0.5) { Y.auto = null; Y.blocked = 0; }
       }
     }
-    ripus?.update(dt, amount > 0.05 && !(Y.auto && Math.abs(ix) + Math.abs(iy) < 0.05)); // pulls, push-backs and the solid bodies of the enemies
     ambience(t);
     // ---- the feet: the ground (or a ruin's top) under them, or the air. A jump rises and falls under gravity and
     // lands on whatever is beneath; a step off a ledge is a fall; a climb (mantle) pulls up onto a ledge in a
@@ -721,7 +709,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     Y.vy = Y.vy == null || Y.air || Y.mantle || Math.abs(Y.pos.y - Y.vy) > 3 ? Y.pos.y : Y.vy + (Y.pos.y - Y.vy) * (1 - Math.exp(-16 * dt));
     // in the air the body leans into the leap; on landing it dips (the sage has no clip for either: a pose, Y.land)
     Y.y.root.position.set(Y.pos.x, Y.vy - (Y.land || 0) * 0.6, Y.pos.z); Y.y.root.rotation.set(Y.air ? 0.16 : Y.mantle ? -0.25 : 0, Y.heading, 0);
-    Y.y.update(dt, Y.speed / 6.5, t, ripus?.bow || 0, Y.sit || 0, Y.speed);
+    Y.y.update(dt, Y.speed / 6.5, t, 0, Y.sit || 0, Y.speed);
     // the camera travels with the yatri; while walking (and not being dragged) it swings gently back behind them
     const dx = Y.pos.x - px, dz = Y.pos.z - pz, dy = Y.vy + 2.4 - controls.target.y;
     Y.moved += Math.hypot(dx, dz); // how far the yatri has walked in all (the first-walk guide waits for a few steps)
@@ -797,7 +785,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // the diyas flicker every frame; the way itself is worked out four times a second
     diyas.forEach((d, k) => { if (d.visible) d.material.opacity = 0.8 + 0.2 * Math.sin(t * 5 + k * 1.3); });
     if (t - guideT < 0.25) return; guideT = t;
-    const aim = (Y.auto || Y.held)?.i, want = aim != null && aim >= 0 ? aim : nextPlace(), show = want >= 0 && want !== current && !ripus?.active;
+    const aim = (Y.auto || Y.held)?.i, want = aim != null && aim >= 0 ? aim : nextPlace(), show = want >= 0 && want !== current;
     guideI = show ? want : -1;
     guideEl.classList.toggle('show', show);
     if (!show) { diyas.forEach((d) => { d.visible = false; }); return; }
@@ -877,7 +865,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const h = Y.heading; camera.position.set(x - Math.sin(h) * CAM.back, Y.pos.y + CAM.up, z - Math.cos(h) * CAM.back); controls.target.set(Y.pos.x, Y.pos.y + CAM.up0, Y.pos.z); Y.shx = Y.shz = 0; Y.sh = 0;
   }
   function walkTo(x, z) {
-    if (!Y || ripus?.active) return;
+    if (!Y) return;
     const from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), to = Y.nearestOnTrail(x, z), step = to >= from ? 2 : -2, way = [];
     for (let k = from; step > 0 ? k <= to : k >= to; k += step) { const [px, pz] = Y.trail[k]; if (!Y.spots.some((o) => o.r && Math.hypot(px - o.x, pz - o.z) < o.r + 1.5)) way.push([px, pz]); }
     Y.auto = { i: null, way, x, z, far: way.length > 30 }; Y.held = null;
@@ -886,7 +874,6 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     i = Math.max(0, Math.min(stations.length - 1, i));
     // walking freely: the yatri sets off toward the station and it opens on arrival
     if (Y) {
-      if (ripus?.active) return; // an enemy in the way is faced first
       // along the path: waypoints from where the yatri stands toward the station, ending at its edge
       const s = Y.spots[i], from = Y.nearestOnTrail(Y.pos.x, Y.pos.z), step = s.at >= from ? 2 : -2, way = [];
       for (let k = from; step > 0 ? k <= s.at : k >= s.at; k += step) {
@@ -951,7 +938,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   WAKE.forEach((ev) => addEventListener(ev, touched, { passive: true }));
   const forming = (t) => statues.some((st) => st.ready && st.start >= 0 && t >= st.start && !st.done);
   const isStill = (now, t) => now - touchedAt > 1500 && !flight && !forming(t)
-    && (!Y || (Y.speed < 0.05 && !Y.auto && !Y.dragging && !Y.dead && !Y.busy?.() && !ripus?.active));
+    && (!Y || (Y.speed < 0.05 && !Y.auto && !Y.dragging && !Y.dead && !Y.busy?.()));
   // ---- camera shake (the game-feel skill): trauma 0..1, added by a life's blows (fx.js) and decaying in real time;
   // the shake is trauma² of a small offset made of summed sines (smooth, never a fresh random jump each frame), laid
   // on the camera just for the frame's render and taken off again, so the follow and the controls never see it ----
@@ -1058,7 +1045,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     go, walkTo, place, next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
-      disposed = true; renderer.setAnimationLoop(null); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); ripus?.dispose(); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
+      disposed = true; renderer.setAnimationLoop(null); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
       removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('blur', onBlur); removeEventListener('keydown', onGuideKey);
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);

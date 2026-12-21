@@ -14,9 +14,8 @@ const RULES = {
   // in the hour before dawn, Brahma muhurta, worship bears more fruit
   darshan: (d) => ({ punya: d.dawn ? 7 : 4, g: { s: d.dawn ? 2 : 1 }, tags: ['bhakti'], note: d.dawn ? `You had darshan of ${d.name} at Brahma muhurta` : `You had darshan of ${d.name}` }),
   place: (d) => ({ punya: 1, note: `You came to ${d.name}` }),
-  // the inner enemies, as on the walks
-  overcome: (d) => ({ punya: 5, g: { s: 1 }, note: `You overcame ${d.name} by ${d.virtue}` }),
-  give_way: (d) => ({ papa: 1, g: { t: 1 }, ripu: d.ripu, note: `You gave way to ${d.name}` }),
+  // (the inner enemies were once met on the walks and recorded as overcome or given way to: they are no longer in
+  // the game, and such acts count for nothing, as any act this book does not know)
   // a choice in a life event: the situation's option carries its own gunas, tags and wrong (js/data/janma.js)
   choice: (d) => { const o = d.option || {}; const tm = (o.g?.t || 0), s = (o.g?.s || 0);
     return { punya: s * 3 + (o.tags?.includes('dana') ? 3 : 0), papa: tm * 3 + (o.wrong != null ? 2 : 0), g: o.g, tags: o.tags, wrong: o.wrong, ripu: o.ripu && tm ? o.ripu : null, note: o.note }; },

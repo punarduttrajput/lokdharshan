@@ -285,7 +285,7 @@ const SOUND_CREDITS = [
   ['Rivers', 'Ambiance Stream Calm Loop', 'Nox_Sound', 548373], ['Waterfall', 'Waterfall', 'lohmann333', 432798],
   ['Birds', 'Forest birds, ambient seamless loop', 'Magnesus', 723913], ['Wind', 'Looping Gentle Wind Ambience', 'dhallcomposer', 697217],
   ['Ocean', 'Ambiance Ocean Ribeira Grande Loop', 'Nox_Sound', 829629], ['Fire', 'Ambiance Fire Bushes Loop', 'Nox_Sound', 564621],
-  ['The inner enemies', 'Textured Low Drone', 'kkenny101', 871189], ['Dissolving into light', 'Shine Chime', 'Qvantor', 879797],
+  ['The drone of the deeper worlds', 'Textured Low Drone', 'kkenny101', 871189], ['Dissolving into light', 'Shine Chime', 'Qvantor', 879797],
   ['Finding a sacred place', 'E flat Tibetan singing bowl struck', 'mttvn', 535950], ['Gold', 'coin 1', 'robbeman', 495643],
 ];
 export function aboutView() {

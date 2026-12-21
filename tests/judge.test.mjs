@@ -13,7 +13,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const tmp = mkdtempSync(join(tmpdir(), 'lok-judge-'));
 mkdirSync(join(tmp, 'js/life'), { recursive: true }); mkdirSync(join(tmp, 'js/data'), { recursive: true });
 for (const f of ['judge.js', 'karma.js']) copyFileSync(join(root, 'js/life', f), join(tmp, 'js/life', f));
-for (const f of ['janma.js', 'worlds.js', 'ripus.js']) copyFileSync(join(root, 'supabase/deploy/js/data', f), join(tmp, 'js/data', f));
+for (const f of ['janma.js', 'worlds.js']) copyFileSync(join(root, 'supabase/deploy/js/data', f), join(tmp, 'js/data', f));
 const game = await import(pathToFileURL(root + '/js/life/judge.js')), server = await import(pathToFileURL(join(tmp, 'js/life/judge.js')));
 const asked = []; // every replay, judged again by the server's copy at the end
 
@@ -27,7 +27,7 @@ function suite(J, label) {
   const S = SITUATIONS[0];
   rec('darshan', { name: 'Vishnu', dawn: true }); rec('place', { name: 'The beings of Bhurloka' }); rec('slay', { what: 'rakshasa', protecting: true, whom: 'the village' });
   rec('choice', { id: S.id, k: 0, option: S.options[0] }); rec('tend', { what: 'cow' }); rec('siddhi', { name: 'Laghima' }); rec('siddhi_show', { name: 'Mahima' });
-  rec('overcome', { name: 'Krodha', virtue: 'Kshama' }); rec('offer', { amount: L.punya, where: 'Shiva' }); rec('harm', { what: 'deer' });
+  rec('offer', { amount: L.punya, where: 'Shiva' }); rec('harm', { what: 'deer' });
   const j = judgeLife(toEvents(L.ledger), { g: { s: 0, r: 0, t: 0 }, cause: { kind: 'age' }, last: 'self' });
   ok(j.punya === L.punya && j.papa === L.papa && j.counted === L.ledger.length, `an honest replay matches the browser: punya ${j.punya}/${L.punya}, papa ${j.papa}/${L.papa}`);
   ok(JSON.stringify(j.g) === JSON.stringify(L.g), `gunas match ${JSON.stringify(j.g)}`);
@@ -40,9 +40,9 @@ function suite(J, label) {
   add('choice', { id: S.id, k: 0, option: { g: { s: 99 }, tags: ['dana'] } }); add('choice', { id: S.id, k: 1 }); add('choice', { id: 'nope', k: 0 });
   add('offer', { amount: -500, where: 'Shiva' }); add('offer', { amount: 5, where: 'Shiva' });
   add('siddhi', { name: 'Kamavasayita' }); // the Bhagavata's eighth, not in this game
-  add('darshan', { name: 'Indra' }); add('darshan', { name: 'Bhumi' }); add('place', { name: 'Anywhere' }); add('overcome', { name: 'Kali', virtue: 'x' });
+  add('darshan', { name: 'Indra' }); add('darshan', { name: 'Bhumi' }); add('place', { name: 'Anywhere' }); add('overcome', { name: 'Krodha', virtue: 'Kshama' }); add('give_way', { ripu: 'krodha', name: 'Krodha' });
   const c = judgeLife(cheat, { g: { s: 50 }, cause: { kind: 'age' } });
-  ok(c.punya === j.punya && c.papa === j.papa, `repeats, forged options, a second choice, bad offers, unknown siddhis, shrines, places and enemies add nothing (${c.punya})`);
+  ok(c.punya === j.punya && c.papa === j.papa, `repeats, forged options, a second choice, bad offers, unknown siddhis, shrines, places and the inner enemies (no longer in the game) add nothing (${c.punya})`);
   ok(c.g.s <= j.g.s + 2, `starting gunas clamped (s ${c.g.s})`);
 
   // time: out of order, or past the life's span, an act counts for nothing

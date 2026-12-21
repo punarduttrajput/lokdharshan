@@ -11,10 +11,10 @@ const markDone = () => { try { localStorage.setItem(KEY, 'done'); } catch { /* s
 const STEPS = [
   { until: 'moved', say: 'Narayana, Narayana! Welcome to Bhurloka, yatri. Walk with W A S D or the arrow keys, and drag to look around.',
     touch: 'Narayana, Narayana! Welcome to Bhurloka, yatri. Walk with the stick at the bottom left, and drag to look around.' },
-  { until: 'arrived', say: 'Good. Now follow the little diyas on the path, or press E to walk to the next place.',
-    touch: 'Good. Now follow the little diyas on the path, or tap Go to walk to the next place.' },
+  { until: 'arrived', say: 'Good. The small map at the top shows where you are. Press M, or click it, to open the whole map and find the next place.',
+    touch: 'Good. The small map at the top shows where you are. Tap it to open the whole map and find the next place.' },
   { until: 'read', wait: 25, say: 'Every place has its story. Press Read to know it in full.' },
-  { until: 'time', wait: 10, say: 'Between the places wait the six inner enemies: desire, anger, greed and the rest. Each is overcome by its own virtue, not by force. Go well, yatri!' },
+  { until: 'time', wait: 10, say: 'Every world holds more than its path shows. Look for what glints off the path, and climb where you can. Go well, yatri!' },
 ];
 
 export function startTutorial(host, { moved, speak } = {}) {

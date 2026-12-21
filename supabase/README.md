@@ -18,7 +18,7 @@ Nothing waits on the network during play. Offline, the browser decides as before
 | `migrations/20261210000000_soul_ledger.sql` | Tables `souls`, `lives`, `karma_events`; row security (each player only their own); column rights (the browser cannot write a verdict, or change or erase an event). |
 | `migrations/20261213000000_soul_guards.sql` | The server's clock for `lives.born_at` (the browser may no longer set it) and `souls.updated_at` (moves only when the save changes, so a device writes only over the copy it last saw); `lives.boons_granted_at` (Svarga boons spent once) and `lives.tapas0`; a 256 KB cap on a save, 4000 acts a life; `knock()`, one function call a moment apart per player. |
 | `migrations/20261219000000_soul_fresh.sql` | `lives.fresh` (the first life after "begin again", sent by the browser on the life's row too, so a life begun offline is honoured), and a trigger that sets the soul's practice to nought when such a row arrives. |
-| `deploy/build.mjs` | Writes `deploy/js/data/{janma,worlds,ripus}.js`, the trimmed data the functions are deployed with. |
+| `deploy/build.mjs` | Writes `deploy/js/data/{janma,worlds}.js`, the trimmed data the functions are deployed with. |
 | `functions/judge` | `POST { life_id }` → the verdict of an ended life. Judged once; after that it stands. |
 | `functions/birth` | `POST { life_id, n, boons, fresh }` → the birth. Judges the life before first if it ended offline. |
 | `functions/_shared/soul.ts` | The caller's account, a service-role client, and judging one life (with the ages its acts claim bounded by the server's clocks). |
@@ -61,9 +61,9 @@ The project `ngjdmsynsgthmlfbjgtx` was set up on 2026-12-10 through the Supabase
 - Since 2026-12-13 the judge also checks the names of shrines, places and inner enemies against the game's data, so
   the bundle carries three trimmed data files, all written by `node supabase/deploy/build.mjs` (do not edit them by
   hand): `supabase/deploy/js/data/janma.js` (now with each option's text too), `worlds.js` (the stations of the
-  worlds a life walks) and `ripus.js`, uploaded at `js/data/janma.js`, `js/data/worlds.js` and `js/data/ripus.js`.
+  worlds a life walks), uploaded at `js/data/janma.js` and `js/data/worlds.js`.
 - After any change to `js/life/judge.js`, `js/life/karma.js` or the data files (`js/data/janma.js`, `worlds.js`,
-  `lokas.js`, `devatas.js`, `ripus.js`), run `node supabase/deploy/build.mjs`, then deploy both functions again. Phase D (2026-12-10) was deployed this way: version 2 of `judge` and `birth`.
+  `lokas.js`, `devatas.js`), run `node supabase/deploy/build.mjs`, then deploy both functions again. Phase D (2026-12-10) was deployed this way: version 2 of `judge` and `birth`.
   Phase E (2026-12-12, the `calm` deed, the siddha, the bali and bhogavati situations): version 3 of both.
   Phase F (2026-12-13, the `arpana`, `renounce` and `vision` deeds and the verdict's ways out; the janma copy is
   unchanged): version 4 of both.

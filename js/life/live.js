@@ -7,7 +7,6 @@ import { esc } from '../views/pages.js';
 import { worldFor, NARAKAS } from '../data/worlds.js';
 import { lokaById } from '../data/lokas.js';
 import { devataById } from '../data/devatas.js';
-import { ripuById } from '../data/ripus.js';
 import { SITUATIONS, LAST, ENDINGS, YAKSHA } from '../data/janma.js';
 import { stationCard, stationStrip } from '../views/worldView.js';
 import * as soul from './soul.js';
@@ -39,7 +38,6 @@ export const MISSIONS = [
   { id: 'village', title: 'The raid on the village', text: 'Rakshasas raid the village of huts. Go there and protect its people.', station: 'dwellers', from: SAFE_AGE, done: (L) => L.missions.village === 'done' },
   { id: 'guest', title: 'A guest at the door', text: 'Once the village is safe, a stranger will come to your door, starving.', station: 'dwellers', done: (L) => seen(L, 's:guest') },
   { id: 'guardians', title: 'The eight guardians', text: 'Stand before the Ashta Dikpalas, the guardians of the directions.', station: 'dikpalas', done: (L) => seen(L, 'd:dikpalas') },
-  { id: 'enemies', title: 'The enemies within', text: 'Overcome three of the six inner enemies that wait on the path.', done: (L) => L.ledger.filter((e) => e.type === 'overcome').length >= 3 },
   // Phase B: tapas, and each siddhi put to its use
   { id: 'tapas', title: 'Tapas', text: 'Sit in tapas at Shiva’s shrine, undisturbed, until the first siddhi comes.', station: 'shiva', done: (L) => (L.tapas || 0) >= SIDDHIS[0].need },
   { id: 'water', title: 'Light as air', text: 'With laghima, walk upon the waters of a river.', after: 'laghima', done: (L) => L.missions.water === 'done' },
@@ -87,7 +85,7 @@ const REALMS = {
 const RISE_AT = siddhiById('prapti').need; // laghima "at a high level" (GAME_PLAN 3.6): as much practice as prapti needs
 
 let open = null; // the life being lived: its world, timers and listeners
-export function closeLife() { if (!open) return; open.world?.dispose(); open.timers.forEach(clearTimeout); open.off?.(); document.body.classList.remove('free-walk', 'ripu-on', 'life-on', 'birth-on', 'life-dying') /* (a page left at the death card would grey every life after it) */; document.querySelector('.birth-skip')?.remove(); open = null; }
+export function closeLife() { if (!open) return; open.world?.dispose(); open.timers.forEach(clearTimeout); open.off?.(); document.body.classList.remove('free-walk', 'life-on', 'birth-on', 'life-dying') /* (a page left at the death card would grey every life after it) */; document.querySelector('.birth-skip')?.remove(); open = null; }
 
 // ======================================================================================================
 export function lifeView(b) {
@@ -242,7 +240,7 @@ function live(q) {
   ev.hidden = true; strip.classList.remove('show'); card.classList.remove('show'); $('worldLoading')?.classList.remove('done');
   $('lifeRealm').innerHTML = `${esc(R.name)} <span class="sa">${R.sa}</span>`; $('lifeLoadText').textContent = home ? 'Opening your eyes in Bhurloka…' : `${R.arrive}`;
   const rise = $('lifeRise'); rise.hidden = true;
-  let at = -1, raid = [], lastEvent = 0, yields = 0, darshanT = 0, sys = null, w = null, hours = 0;
+  let at = -1, raid = [], lastEvent = 0, darshanT = 0, sys = null, w = null, hours = 0;
   // ?fast is for testing on a local preview only: years pass 25× faster, and the life is reachable from the console
   const fast = q?.has('fast') && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 25 : 1;
 
@@ -687,9 +685,6 @@ function live(q) {
         const m = MISSIONS.find((x) => !x.done(L) && x.station && (x.realm || 'bhur') === realm && shownMission(x, L)) || (!home && { station: 'arrive' }); return m ? W.stations.findIndex((s) => s.id === m.station) : -1; },
       onStation, onReady: () => lifeVeil.ready(),
       onLeave: () => { at = -1; strip.classList.remove('show'); card.classList.remove('show'); clearTimeout(darshanT); },
-      onOvercome: (r) => { const R = ripuById(r); soul.record('overcome', { name: R.name, virtue: R.virtue }); toast(`${R.name} overcome by ${R.virtue}`, '+5 punya'); gain(8); goal('ripus'); hud(); },
-      onEncounter: (r) => { document.body.classList.toggle('ripu-on', !!r); if (r) yields = 0; },
-      onYield: (r) => { if (yields++ >= 2) return; soul.record('give_way', { ripu: r, name: ripuById(r).name }); hud(); },
       life: (api) => { open.Y = api.Y; open.ground = api.ground; open.walkable = api.walkable; sys = lifeSystem(L, { fast, realm,
         // life comes to you as well: a situation every minute or so, when nothing is attacking and no enemy is near
         onHUD: ({ near }) => { hud(); foe(); quiet(); if (sys?.siddhis.state.sitting && (sitAcc += 0.2) >= 1) { sitAcc -= 1; goal('tapas'); } if (home && open?.Y) L.pos = { x: open.Y.pos.x, z: open.Y.pos.z }; saveSoon(); sites(); festivals(); riseShown(); visions(); },

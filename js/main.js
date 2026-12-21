@@ -5,7 +5,6 @@ import { emblem } from './art/emblems.js';
 import { devataById } from './data/devatas.js';
 import { exploreView, stationCard, stationStrip, stationSentences, narakaCard } from './views/worldView.js';
 import { worldFor } from './data/worlds.js';
-import { RIPU_WORLDS } from './data/ripus.js';
 import { DEVATAS } from './data/devatas.js';
 import { lokaById } from './data/lokas.js';
 import { grahaById } from './data/grahas.js';
@@ -74,10 +73,8 @@ function mountWorld(id) {
   const stage = document.getElementById('worldStage'), card = document.getElementById('worldCard'), strip = document.getElementById('worldStrip'), W = worldFor(id); if (!stage || !W) return;
   // places found on an earlier yatra count from the start
   const walked = new Set(yatra.walkedIn(id));
-  const enemies = RIPU_WORLDS[id]?.length || 0;
-  const found = () => { const f = document.getElementById('worldFound'); if (f) f.textContent = t('{k} of {n} found', { k: W.stations.filter((s) => walked.has(s.id)).length, n: W.stations.length }) + (enemies ? ` · ${t('{k} of {n} enemies', { k: yatra.overcomeIn(id).length, n: enemies })}` : '') + (yatra.papa() ? ` · ${t('papa {n}', { n: yatra.papa() })}` : ''); };
+  const found = () => { const f = document.getElementById('worldFound'); if (f) f.textContent = t('{k} of {n} found', { k: W.stations.filter((s) => walked.has(s.id)).length, n: W.stations.length }) + (yatra.papa() ? ` · ${t('papa {n}', { n: yatra.papa() })}` : ''); };
   found();
-  let yields = 0; // giving way writes papa, at most twice in one meeting
   worldUI = { id, at: -1 };
   // once every place is found, "What next?" stays in the toolbar; it opens by itself the moment the path is completed
   const nextBtn = document.querySelector('[data-wnext]');
@@ -114,10 +111,6 @@ function mountWorld(id) {
       // walking away closes the strip and the panel; the next place opens them again
       onLeave: () => { worldUI.at = -1; strip.classList.remove('show'); card.classList.remove('show'); stopNarration(); clearTimeout(darshanT); },
       onReady: () => worldVeil.ready(),
-      onOvercome: (r) => { yatra.overcome(id, r); found(); },
-      // while an enemy is met, its panel takes the place of the strip
-      onEncounter: (r) => { document.body.classList.toggle('ripu-on', !!r); if (r) yields = 0; },
-      onYield: (r) => { if (yields++ >= 2) return; yatra.yieldTo(r); found(); document.getElementById('worldFound')?.animate([{ color: '#ff8a7a' }, { color: '' }], { duration: 900 }); },
     });
     if (!stage.isConnected) { w.dispose(); return; }
     world = w;
@@ -192,7 +185,7 @@ function render() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   particles?.dispose(); particles = null;
   coach?.dispose(); coach = null;
-  world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk', 'ripu-on');
+  world?.dispose(); world = null; worldUI = null; document.body.classList.remove('free-walk');
   let html;
   try { switch (a) {
     case undefined: html = (titled ? titleView() : '') + cosmosOverlay(); break;
