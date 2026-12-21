@@ -250,4 +250,12 @@ export default {
   "Good. The small map at the top shows where you are. Press M, or click it, to open the whole map and find the next place.": "बहुत अच्छे। ऊपर का छोटा नक्शा दिखाता है कि आप कहाँ हैं। पूरा नक्शा खोलने और अगला स्थान खोजने के लिए M दबाएँ, या उस पर क्लिक करें।",
   "Good. The small map at the top shows where you are. Tap it to open the whole map and find the next place.": "बहुत अच्छे। ऊपर का छोटा नक्शा दिखाता है कि आप कहाँ हैं। पूरा नक्शा खोलने और अगला स्थान खोजने के लिए उसे छुएँ।",
   "Every world holds more than its path shows. Look for what glints off the path, and climb where you can. Go well, yatri!": "हर लोक में उसके मार्ग से कहीं अधिक है। मार्ग से हटकर जो चमके उसे खोजें, और जहाँ चढ़ सकें वहाँ चढ़ें। शुभ यात्रा, यात्री!",
+  // ---- the new places of Bhurloka ----
+  "Dhruva at Madhuvana": "मधुवन में ध्रुव",
+  "Kaliya’s pool at Vrindavana": "वृन्दावन में कालिय का कुंड",
+  "Parvati’s tapas at Gaurikund": "गौरीकुंड में पार्वती का तप",
+  "The race round the world": "संसार की परिक्रमा की होड़",
+  "Sarama finds the cows": "सरमा गायें खोजती है",
+  "Bhrigu tests the three gods": "भृगु तीनों देवों की परीक्षा लेते हैं",
+  "Where the Ganga meets the sea": "जहाँ गंगा सागर से मिलती है",
 };

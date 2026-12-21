@@ -640,7 +640,7 @@ export function createReal(ctx) {
   if (kind === 'earth') {
     // Jambudvipa (SB 5.16–17): an island continent ringed by the salt ocean, Meru at its centre on four buttress
     // mountains, four rivers falling from it to the four quarters, mountain ranges between the places of the yatra
-    O.set(0, 0); SPREAD = 780;
+    O.set(0, 0); SPREAD = 1080;
     renderer.toneMappingExposure = 0.62;
     // late light: the sun 8° up, where it stands in the photographed sky (Kloppenheim 06). The golden hour: the
     // sky warmed toward the sun and along the horizon, the sun's light gold, the shade cooler and bluer for contrast,
@@ -649,11 +649,13 @@ export function createReal(ctx) {
     scene.fog = new THREE.FogExp2(C('#cdb796'), 0.0014);
     photoSky('bhur', '#cdb796', { dir: sunDir, gold: 1 });
     const sunL = lights({ sunDir, sun: '#ffbc72', sunI: 3.3, sky: '#a3b9e2', hemiI: 0.5, extent: 400, map: low ? 2048 : 4096 });
-    const WL = -0.9; waterLevel = WL; bounds = { x: 0, z: 0, r: 395 };
+    const WL = -0.9; waterLevel = WL; bounds = { x: 0, z: 0, r: 545 };
     air = { dir: sunDir, light: sunL, i0: sunL.intensity, mist: { y: WL + 0.9, h: 7, k: 0.002 } };
     // (the sea's sheet and the ground's heights are filled in by build: water.js reads them once the world is made)
     waterFx = { mat: null, mesh: null, level: WL, grid: () => grid, dir: sunDir, light: sunL, i0: sunL.intensity };
-    const coast = (x, z) => { const a = Math.atan2(z, x); return 352 + Math.sin(a * 3 + 0.7) * 16 + Math.sin(a * 7) * 7 + (fbm(Math.cos(a) * 3 + 9, Math.sin(a) * 3) - 0.5) * 26; };
+    // (the land reaches furthest east and west, where Bhadrashva and Ketumala lie; least north and south, where the
+    // yatri lands and where Varaha stands in the sea)
+    const coast = (x, z) => { const a = Math.atan2(z, x); return 352 + 150 * Math.pow(Math.abs(Math.cos(a)), 1.6) + Math.sin(a * 3 + 0.7) * 16 + Math.sin(a * 7) * 7 + (fbm(Math.cos(a) * 3 + 9, Math.sin(a) * 3) - 0.5) * 26; };
     // the Alakananda south, the Sita east, the Chakshu west and the Bhadra north (SB 5.17.5–9)
     const RIVERS = [
       (x, z) => (z > 70 ? Math.abs(x - (-0.13 * (z - 70) + Math.sin(z * 0.03) * 6)) : 1e9),
@@ -664,11 +666,17 @@ export function createReal(ctx) {
     // and a lake in the forest between the places, where a yaksha keeps the water and Gajendra came to bathe (the
     // story game's missions, js/life/sites.js): to the land it is one more river, a round one
     const LAKE = { x: -84, z: 94, r: 15 }; lake = LAKE;
+    // the pools of the new stories: Kaliya's in the Yamuna at Vrindavana, and Gaurikund below Kailasa
+    const KALIYA = { x: 238, z: 236, r: 9 }, GAURI = { x: -58, z: 140, r: 7 }; // (their banks shelve out some 14 m past r)
+    // and the Sarasvati in the dry west: rising in the hills, flowing south-west, and sinking into the sands before
+    // it reaches the sea (the bank where Bhrigu's sages sat)
+    const SARASVATI = (x, z) => { if (x > -225) return 1e9; const cx = -300 + (z - 100) * 0.3 + Math.sin(z * 0.045) * 7; return Math.abs(x - cx) + Math.max(0, 40 - z, z - 172) * 1.4; };
     // Kailasa, Shiva's mountain, standing alone north of the Himalaya's range, four-faced and white in every season,
     // with Lake Manasa below it (worlds.js: Shiva's shrine is on the path between the two)
     const KAIL = { x: 86, z: 96, h: 165, r: 58 }, MANASA = { x: 48, z: 160, r: 9 };
     const riverD = (x, z) => Math.min(RIVERS[0](x, z), RIVERS[1](x, z), RIVERS[2](x, z), RIVERS[3](x, z), Math.max(0, Math.hypot(x - LAKE.x, z - LAKE.z) - LAKE.r),
-      Math.max(0, Math.hypot(x - MANASA.x, z - MANASA.z) - MANASA.r));
+      Math.max(0, Math.hypot(x - MANASA.x, z - MANASA.z) - MANASA.r), Math.max(0, Math.hypot(x - KALIYA.x, z - KALIYA.z) - KALIYA.r),
+      Math.max(0, Math.hypot(x - GAURI.x, z - GAURI.z) - GAURI.r), SARASVATI(x, z));
     // Himavan, the snow range that walls Bharata off from the lands round Meru, east to west from sea to sea
     // (SB 5.16.9): the line of its crest, and how near a place is to it (1 on the crest)
     const himaZ = (x) => 186 + Math.sin(x * 0.011) * 10 + (fbm(x * 0.008 + 31, 3.3, 3) - 0.5) * 24;
@@ -796,7 +804,7 @@ export function createReal(ctx) {
         }
       };
       // bridges wherever the path crosses a river
-      const pts = curve.getSpacedPoints(1800); let run = null;
+      const pts = curve.getSpacedPoints(3200); let run = null;
       const flush = () => {
         if (run && run.length > 1) {
           const a0 = run[0], b0 = run[run.length - 1], dir = new THREE.Vector3().subVectors(b0, a0).setY(0).normalize();
@@ -829,16 +837,16 @@ export function createReal(ctx) {
       const rockOk = (x, z, h) => h > WL - 0.3 && land(x, z) && pathD(x, z) > 4 && stationD(x, z) > 13;
       const farMat = windMat({ vertexColors: true, roughness: 0.85 });
       modelBeds([
-        { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 260 : 620, 9000, (x, z, h) => h > WL + 0.8 && h < 22 && steep(x, z) < 0.5 && wild(x, z, h)), size: () => 0.85 + R() * 0.5, cast: true, tint: leafTint,
+        { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 350 : 840, 14000, (x, z, h) => h > WL + 0.8 && h < 22 && steep(x, z) < 0.5 && wild(x, z, h)), size: () => 0.85 + R() * 0.5, cast: true, tint: leafTint,
           far: { geo: tree(3.6, BROAD, 1, ['#2f4f1e', '#66913a'], '#5a4330'), mat: farMat, scale: 1.05 } },
-        { names: ['pine1', 'pine2'], pts: scatter(low ? 120 : 280, 9000, (x, z, h) => h > 14 && h < 42 && steep(x, z) < 0.65 && wild(x, z, h)), size: () => 0.9 + R() * 0.5, cast: true, tint: leafTint,
+        { names: ['pine1', 'pine2'], pts: scatter(low ? 160 : 380, 14000, (x, z, h) => h > 14 && h < 42 && steep(x, z) < 0.65 && wild(x, z, h)), size: () => 0.9 + R() * 0.5, cast: true, tint: leafTint,
           far: { geo: tree(2.6, TALL, 9, ['#1f3a22', '#40683a'], '#4a3626'), mat: farMat, scale: 0.8 } },
         { names: ['twisted'], pts: scatter(10, 6000, (x, z, h) => h > WL + 1 && h < 14 && steep(x, z) < 0.3 && pathD(x, z) > 14 && pathD(x, z) < 40 && stationD(x, z) > 30 && riverD(x, z) > 14), size: () => 0.55 + R() * 0.2, cast: true },
-        { names: ['rock1', 'rock2'], pts: scatter(low ? 160 : 340, 5000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.25 + Math.pow(R(), 2.4) * 1.7, cast: true },
-        { names: ['bush'],pts: scatter(low ? 90 : 200, 6000, byPath(5, 30)), size: () => 0.8 + R() * 0.6 },
-        { names: ['flowers', 'plant_big'], pts: scatter(low ? 100 : 240, 8000, byPath(3, 18)), size: () => 0.42 + R() * 0.3 },
+        { names: ['rock1', 'rock2'], pts: scatter(low ? 210 : 460, 8000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.25 + Math.pow(R(), 2.4) * 1.7, cast: true },
+        { names: ['bush'],pts: scatter(low ? 130 : 280, 10000, byPath(5, 30)), size: () => 0.8 + R() * 0.6 },
+        { names: ['flowers', 'plant_big'], pts: scatter(low ? 140 : 340, 13000, byPath(3, 18)), size: () => 0.42 + R() * 0.3 },
         { names: ['fern'], pts: scatter(low ? 50 : 120, 8000, (x, z, h) => riverD(x, z) > 8 && riverD(x, z) < 35 && h > WL + 0.5 && steep(x, z) < 0.45 && pathD(x, z) > 3.5 && stationD(x, z) > 10 && land(x, z)), size: () => 0.28 + R() * 0.12 },
-        { names: ['grass_wispy', 'grass_tall'], pts: scatter(low ? 250 : 700, 8000, byPath(2.6, 40)), size: () => 0.6 + R() * 0.4 },
+        { names: ['grass_wispy', 'grass_tall'], pts: scatter(low ? 340 : 960, 13000, byPath(2.6, 40)), size: () => 0.6 + R() * 0.4 },
         // a life opens in a deep green wood: round where the way begins, the trees stand close, with flowers and
         // ferns thick along the first stretch of the path (the path, the stations and the rivers kept clear)
         { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 110 : 260, 9000, (x, z, h) => nearStart(x, z, 115) && h > WL + 0.8 && h < 24 && steep(x, z) < 0.55 && land(x, z) && pathD(x, z) > 6.5 && stationD(x, z) > 15 && riverD(x, z) > 8), size: () => 0.8 + R() * 0.6, cast: true, tint: lushTint },
@@ -870,7 +878,7 @@ export function createReal(ctx) {
       // drifts along the way and thick on the banks; bushes crowding the water's edge; mossy boulders on the banks
       // and half in the shallows
       const mr = rng(4242), flat = (x, z, h) => land(x, z) && stationD(x, z) > 9 && steep(x, z) < 0.35 && h > WL + 0.3 && h < 16;
-      wildflowers(low ? 1300 : 4200, (x, z, h, k) => flat(x, z, h) && pathD(x, z) > 2.4 &&
+      wildflowers(low ? 1700 : 5600, (x, z, h, k) => flat(x, z, h) && pathD(x, z) > 2.4 &&
         ((pathD(x, z) < 45 && fbm(x * 0.025 + k * 7, z * 0.025, 3) > 0.56) || (riverD(x, z) < 26 && h < WL + 3 && fbm(x * 0.04, z * 0.04 + k * 5, 2) > 0.42)), mr);
       const bank = (lo, hi, path) => (x, z, h) => h > WL + lo && h < WL + hi && riverD(x, z) < 26 && land(x, z) && pathD(x, z) > path && stationD(x, z) > 10;
       modelBeds([
@@ -1329,6 +1337,118 @@ export function createReal(ctx) {
       // front corner and a lamp pillar beside each, steps going down into a stone-walled pool that the falls
       // (waterfall.js, placed by lokaWorld where this says) pour into, Ganga on a lotus in the water before them,
       // and lamps floating on it. The stone is one mesh
+      // ---- the stories told of places in Jambudvipa (worlds.js story2–8): a small scene for each, its figures in it ----
+      if (s.kind === 'story' && /^story[2-8]$/.test(s.id)) {
+        const r0 = g.rotation.y, gx = g.position.x, gz = g.position.z, gy = g.position.y;
+        // a world point in the station's frame, and the ground's height there in that frame
+        const toL = (wx, wz) => { const dx = wx - gx, dz = wz - gz; return [dx * Math.cos(r0) - dz * Math.sin(r0), dx * Math.sin(r0) + dz * Math.cos(r0)]; };
+        const toW = (lx, lz) => [gx + lx * Math.cos(r0) + lz * Math.sin(r0), gz - lx * Math.sin(r0) + lz * Math.cos(r0)];
+        const yAt = (lx, lz) => { const [wx, wz] = toW(lx, lz); return shape(wx, wz) - gy; };
+        // a figure from the devata art (optional: it stays away until its picture has come), on a holder at x, y, z
+        const fig = (img, x, y, z, H, delay = 0, color = s.color) => { const h = new THREE.Group(); h.position.set(x, y, z); g.add(h); kit.statue({ ...s, image: `img/devatas/art/${img}.webp`, optional: true, color }, h, { H, delay }); };
+        // a round stone pedestal the yatri walks round (or climbs onto, when it is low)
+        const ped = (x, z, rad, h) => { cyl(g, rad * 0.92, rad, h, stone, x, h / 2, z, 20); const pg = { position: { x: 0, y: 0, z: 0 } }; solidG(g, x, z, 0, rad * 0.85, rad * 0.85, h); solidG(g, x, z, Math.PI / 4, rad * 0.85, rad * 0.85, h); return pg; };
+        const fire = (x, y, z, size = 1) => { const fl = [0, 1, 2].map((k) => { const f = halo(k ? '#ffb04a' : '#ff5a14', (2.4 - k * 0.5) * size, 0.9); f.position.set(x, y + (0.5 + k * 0.45) * size, z); g.add(f); return f; });
+          anims.push((t) => fl.forEach((f, k) => { f.scale.setScalar((2.4 - k * 0.5) * size * (1 + 0.12 * Math.sin(t * (9 + k * 3) + k))); })); };
+        const leafMat = windMat({ vertexColors: true, roughness: 0.82 });
+        const leafy = (x, z, sc, seed, leaf) => { const t = mesh(tree(3.6, BROAD, seed, leaf), leafMat); t.position.set(x, yAt(x, z) - 0.1, z); t.scale.setScalar(sc); t.rotation.y = seed; g.add(t); solidG(g, x, z, 0, 0.45 * sc, 0.45 * sc, 6 * sc); };
+        const rock = (x, z, sx, sy, sz, ry = 0) => { const m = mesh(new THREE.DodecahedronGeometry(1, 0), stone); m.scale.set(sx, sy, sz); m.rotation.set(0.2, ry, 0.1); m.position.set(x, yAt(x, z) + sy * 0.35, z); g.add(m); return m; };
+
+        if (s.id === 'story8') {
+          // Gangasagar: a ghat of three wide steps where the river reaches the sea; the Ganga on her makara at its head,
+          // and before her the ashes of Sagara's sons rising as sparks into light, freed by her water (SB 9.9)
+          for (let k = 0; k < 3; k++) box(g, 16 - k * 3, 0.35, 10 - k * 2, stone, 0, 0.17 + k * 0.35, -k * 0.6); solidG(g, 0, 0, 0, 7.8, 4.8, 0.35); solidG(g, 0, -0.6, 0, 6.3, 3.8, 0.7); solidG(g, 0, -1.2, 0, 4.8, 2.8, 1.05);
+          box(g, 2.6, 1.1, 1.6, stone, 0, 1.6, -2.2); fig('ganga', 0, 2.15, -2.2, 5.2, 0, '#9fd4ff');
+          // the sage Kapila's hut a little way off: low walls, a thatch roof, a lamp at the door
+          const hut = new THREE.Group(); hut.position.set(-10, yAt(-10, -7), -7); g.add(hut);
+          box(hut, 4.2, 2.2, 3.4, stoneOf('#a88a62'), 0, 1.1, 0); const roof = mesh(new THREE.ConeGeometry(3.6, 2.2, 4), own(new THREE.MeshStandardMaterial({ color: C('#8a7442'), roughness: 1 }))); roof.position.y = 3.3; roof.rotation.y = Math.PI / 4; hut.add(roof);
+          solidG(g, -10, -7, 0, 2.2, 1.8, 2.2);
+          const sparks = Array.from({ length: low ? 12 : 26 }, (_, k) => { const sp = halo(k % 3 ? '#ffd27a' : '#bfe8ff', 0.35 + (k % 4) * 0.08, 0.85); g.add(sp); return { sp, a: k * 2.4, ph: k * 0.37 }; });
+          anims.push((t) => { for (const q of sparks) { const u = (t * 0.12 + q.ph) % 1; q.sp.position.set(Math.sin(q.a) * (1.5 + u * 2.5), 1.2 + u * 9, 3.2 + Math.cos(q.a) * (1 + u * 2)); q.sp.material.opacity = 0.9 * Math.sin(u * Math.PI); } });
+          for (const x of [-6.5, 6.5]) { cyl(g, 0.22, 0.28, 3, stone, x, 1.5, 3.6, 10); const l = halo('#ffb54d', 1.4, 0.85); l.position.set(x, 3.2, 3.6); g.add(l); }
+          return { look: 3, dist: 22, height: 3, r: 0, open: 15 };
+        }
+        if (s.id === 'story2') {
+          // Madhuvana: a clearing in the honey-forest by the Yamuna, a ring of trees round a flat rock where the boy Dhruva
+          // stands on one foot; Narada, who sent him there, on a stone at its edge; and above, the light of Vishnu coming
+          for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283 + 0.3, rr = 13 + (k % 3) * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - Math.PI / 2) < 0.5) continue; leafy(Math.cos(a) * rr, Math.sin(a) * rr - 2, 1 + (k % 3) * 0.18, k + 3, ['#1f4a1c', '#6a9a3a']); }
+          rock(0, -2, 2.6, 1.3, 2.2, 0.4); solidG(g, 0, -2, 0, 2.1, 1.8, 0.95); fig('dhruva', 0, 0.95, -2, 4.2, 0, '#ffe08a');
+          ped(5.5, 2.5, 0.9, 0.7); fig('narada', 5.5, 0.7, 2.5, 3.4, 0.6, '#c9e0ff');
+          const light = halo('#fff0b0', 9, 0.5); light.position.set(0, 10, -2); g.add(light);
+          anims.push((t) => { light.material.opacity = 0.35 + 0.2 * Math.sin(t * 0.7); light.scale.setScalar(9 + Math.sin(t * 0.5) * 1.2); });
+          return { look: 2.5, dist: 20, height: 2.5, r: 0, open: 17 };
+        }
+        if (s.id === 'story3') {
+          // Kaliya's pool: the kadamba on its bank that the boy Krishna climbed to leap into the water (a boulder at its
+          // foot, then a low branch: the yatri can climb up too), and Krishna dancing on the serpent's hoods in the pool
+          const [px, pz] = toL(KALIYA.x, KALIYA.z), dx = px, dz = pz, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
+          const tx = ux * (dl - KALIYA.r - 17), tz = uz * (dl - KALIYA.r - 17), ty = yAt(tx, tz); // (on the dry bank, its branch over the shallows)
+          const kad = new THREE.Group(); kad.position.set(tx, ty, tz); g.add(kad);
+          const bark = own(new THREE.MeshStandardMaterial({ color: C('#5a4632'), roughness: 0.95 }));
+          cyl(kad, 0.55, 0.85, 7, bark, 0, 3.5, 0, 10);
+          // the climbing branch: thick, level, reaching out over the water, at 4.4
+          // (a broad fork of two boughs, wide enough to stand on, lying level out over the pool)
+          for (const o of [-0.45, 0.45]) { const br = cyl(kad, 0.3, 0.4, 6, bark, ux * 2.6 + uz * o, 4.4, uz * 2.6 - ux * o, 8); br.rotation.order = 'YXZ'; br.rotation.set(Math.PI / 2, Math.atan2(ux, uz), 0); }
+          const crown = mesh(tree(0.1, [[3.2, 0, 7.6, 0], [2.6, 2.2, 7, 0.6], [2.6, -2, 7.1, -0.5], [2.3, 0.4, 6.9, 2.2], [2.3, -0.4, 7, -2.1], [2.1, 0.3, 9.1, 0.2]], 17, ['#1f4a1c', '#4f7f2c']), leafMat); kad.add(crown);
+          // its round golden flower-heads
+          const balls = mergeGeometries(Array.from({ length: 34 }, (_, k) => { const a = k * 2.4, rr = 2 + (k % 5) * 0.6, b = new THREE.SphereGeometry(0.22, 8, 6); b.translate(Math.cos(a) * rr, 6.4 + (k % 7) * 0.45, Math.sin(a) * rr); return b; }));
+          kad.add(mesh(balls, own(new THREE.MeshStandardMaterial({ color: C('#f0a52a'), roughness: 0.6, emissive: C('#6a3a05'), emissiveIntensity: 0.3 }))));
+          solidG(g, tx, tz, 0, 0.7, 0.7, 7); // (the trunk)
+          // the way up: a boulder at the trunk's foot (top 2.2), then the branch (4.4), a hand's reach over the pool
+          // (beside the branch, so a climb from its top reaches it: no more than 2.4 m below it, and its own top within reach
+          // of the bank)
+          const bx = tx + ux * 1.8 + uz * 2.1, bz = tz + uz * 1.8 - ux * 2.1, by = yAt(bx, bz), bTop = Math.max(by + 2.2, ty + 2.4);
+          rock(bx, bz, 1.3, (bTop - by) / 1.28, 1.2); solidG(g, bx, bz, 0, 0.95, 0.9, bTop);
+          for (let k = 0; k < 4; k++) solidG(g, tx + ux * (1.2 + k * 1.2), tz + uz * (1.2 + k * 1.2), Math.atan2(ux, uz), 0.95, 0.65, ty + 4.75);
+          const wy = WL + 0.15 - gy; fig('kaliya-krishna', px, wy, pz, 5.6, 0, '#8fd0ff');
+          const ring = halo('#9fe0ff', 7, 0.35); ring.position.set(px, wy + 0.3, pz); g.add(ring); anims.push((t) => { ring.scale.setScalar(7 + Math.sin(t * 1.6) * 0.8); });
+          return { look: 3, dist: 22, height: 3, r: 0, open: 17 };
+        }
+        if (s.id === 'story4') {
+          // Gaurikund: a warm pool below the snows, its steam rising, where Parvati kept her tapas through heat and snow;
+          // she sits on a stone seat at its edge, a lamp before her
+          const [px, pz] = toL(GAURI.x, GAURI.z), dl = Math.hypot(px, pz) || 1, ux = px / dl, uz = pz / dl;
+          const sx = ux * (dl - GAURI.r - 17), sz = uz * (dl - GAURI.r - 17), sy = yAt(sx, sz); // (on the dry bank)
+          box(g, 3, 0.8, 2.4, stone, sx, sy + 0.4, sz); solidG(g, sx, sz, Math.atan2(ux, uz), 1.5, 1.2, sy + 0.8);
+          fig('parvati', sx, sy + 0.8, sz, 4.4, 0, '#ffd0e0');
+          box(g, 0.5, 0.25, 0.5, stone, sx - ux * 2.2, yAt(sx - ux * 2.2, sz - uz * 2.2) + 0.12, sz - uz * 2.2); const lmp = halo('#ffb54d', 1, 0.9); lmp.position.set(sx - ux * 2.2, yAt(sx - ux * 2.2, sz - uz * 2.2) + 0.55, sz - uz * 2.2); g.add(lmp);
+          const steam = Array.from({ length: low ? 6 : 14 }, (_, k) => { const st = halo('#f4f6ff', 3, 0.25); g.add(st); return { st, a: k * 2.1, ph: k / 14 }; });
+          const wy = WL + 0.3 - gy; anims.push((t) => { lmp.scale.setScalar(1 + 0.12 * Math.sin(t * 11)); for (const q of steam) { const u = (t * 0.09 + q.ph) % 1; q.st.position.set(px + Math.sin(q.a) * (4 + q.ph * 9), wy + u * 7, pz + Math.cos(q.a) * (4 + q.ph * 9)); q.st.scale.setScalar(2.5 + u * 5); q.st.material.opacity = 0.28 * Math.sin(u * Math.PI); } });
+          for (const [a, d] of [[0.6, 4.5], [2.3, 5.5], [4.1, 4.8], [5.2, 6]]) rock(Math.cos(a) * d, Math.sin(a) * d, 1 + (a % 1), 0.8, 1.1, a);
+          return { look: 2.5, dist: 20, height: 2.5, r: 0, open: 15 };
+        }
+        if (s.id === 'story5') {
+          // the race round the world: at Meru's eastern foot, a round terrace of three steps; on it the fruit of wisdom on a
+          // pillar, Ganesha on one side, Kartikeya on the other, and a peacock-blue pennant (the race is run round Meru)
+          for (let k = 0; k < 3; k++) cyl(g, 9 - k * 1.6, 9.2 - k * 1.6, 0.3, stone, 0, 0.15 + k * 0.3, 0, 32);
+          solidG(g, 0, 0, 0, 8.4, 8.4, 0.3); solidG(g, 0, 0, Math.PI / 4, 8.4, 8.4, 0.3); solidG(g, 0, 0, 0, 6.9, 6.9, 0.6); solidG(g, 0, 0, Math.PI / 4, 6.9, 6.9, 0.6); solidG(g, 0, 0, 0, 5.4, 5.4, 0.9); solidG(g, 0, 0, Math.PI / 4, 5.4, 5.4, 0.9);
+          cyl(g, 0.4, 0.5, 2.6, stone, 0, 2.2, 0, 16); solidG(g, 0, 0, 0, 0.5, 0.5, 3.5);
+          const fruit = mesh(new THREE.SphereGeometry(0.55, 20, 14), own(new THREE.MeshStandardMaterial({ color: C('#ffb23a'), emissive: C('#ff8a1a'), emissiveIntensity: 0.6, roughness: 0.4 }))); fruit.scale.y = 1.2; fruit.position.y = 4.1; g.add(fruit);
+          const fg = halo('#ffd27a', 3.2, 0.7); fg.position.y = 4.1; g.add(fg); anims.push((t) => { fruit.rotation.y = t * 0.6; fg.material.opacity = 0.55 + 0.2 * Math.sin(t * 2); });
+          fig('ganesha', -4, 0.9, 1.5, 3.6, 0, '#ffcf8a'); fig('kartikeya', 4, 0.9, 1.5, 3.8, 0.5, '#9fd0ff');
+          cyl(g, 0.1, 0.12, 7, gold, 6.5, 4.4, -3, 8); const flag = new THREE.Mesh(own(new THREE.PlaneGeometry(2.2, 1.1).translate(1.1, 0, 0)), own(new THREE.MeshStandardMaterial({ color: C('#1c6f8f'), roughness: 0.9, side: THREE.DoubleSide }))); flag.position.set(6.5, 7.3, -3); g.add(flag);
+          anims.push((t) => { flag.rotation.y = Math.sin(t * 1.7) * 0.35; });
+          return { look: 3, dist: 22, height: 3, r: 0, open: 15 };
+        }
+        if (s.id === 'story6') {
+          // Sarama's search: a cave in a rock outcrop of the dry western hills, where the Panis hid the cows; the hound of
+          // the gods stands at its mouth (the cows are to be found in the hills round it)
+          const rocks = [[-5, -6, 4, 5, 3.6], [5, -6, 4, 5.4, 3.6], [0, -8, 7, 4.2, 4], [-8, -4, 3, 3, 3], [8, -3.5, 3, 2.6, 3]];
+          for (const [x, z, sx, sy, sz] of rocks) { rock(x, z, sx, sy, sz, x * 0.3); solidG(g, x, z, 0, sx * 0.8, sz * 0.75, yAt(x, z) + sy * 1.1); }
+          const mouth = new THREE.Mesh(own(new THREE.CircleGeometry(2.2, 24, 0, Math.PI)), own(new THREE.MeshBasicMaterial({ color: C('#0a0806') }))); mouth.position.set(0, yAt(0, -4.2) + 0.05, -4.2); g.add(mouth);
+          ped(0, 1.5, 0.9, 0.5); fig('sarama', 0, 0.5, 1.5, 3, 0, '#e8d2a0');
+          return { look: 2, dist: 18, height: 2, r: 0, open: 14 };
+        }
+        if (s.id === 'story7') {
+          // Bhrigu's test, on the bank of the Sarasvati: the sages' square fire altar, their grass mats in a half circle
+          // round it, and Bhrigu standing, come back to tell them which god is greatest
+          box(g, 2.6, 0.4, 2.6, stone, 0, 0.2, 0); box(g, 1.9, 0.4, 1.9, stone, 0, 0.6, 0); solidG(g, 0, 0, 0, 1.3, 1.3, 0.8); fire(0, 0.8, 0, 1.1);
+          const mat = own(new THREE.MeshStandardMaterial({ color: C('#b9a463'), roughness: 1 }));
+          for (let k = 0; k < 7; k++) { const a = Math.PI * (0.15 + (k / 6) * 0.7), x = Math.cos(a) * 5, z = -Math.sin(a) * 5; const m = mesh(new THREE.BoxGeometry(1.4, 0.06, 1), mat); m.position.set(x, yAt(x, z) + 0.04, z); m.rotation.y = -a; g.add(m); }
+          ped(0, 4.5, 0.8, 0.5); fig('bhrigu', 0, 0.5, 4.5, 3.8, 0, '#ffe3a0');
+          return { look: 2.5, dist: 18, height: 2.5, r: 0, open: 13 };
+        }
+      }
       if (s.kind === 'story' && /ganga/i.test(s.title)) {
         // she comes down from the mountain: the ghat is turned to face the highest slope near it (away from the way
         // the yatri comes), the falls stand at the foot of that slope, and a stream runs down to their lip from the

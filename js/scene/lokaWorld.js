@@ -28,7 +28,8 @@ const C = (h) => new THREE.Color(h);
 // story stations and the statue that tells each one (img/devatas/art/<id>.webp; prompts in devata-image-prompts.md)
 const STORY_FIGURES = [[/churning/i, 'mohini'], [/rahu/i, 'rahu'], [/three steps/i, 'vamana'], [/tripura/i, 'tripurantaka'],
   [/kaliya/i, 'kaliya-krishna'], [/sarama/i, 'sarama'], [/ulupi/i, 'ulupi'], [/narada/i, 'narada'], [/balarama/i, 'balarama'],
-  [/would not move/i, 'dhruva'], [/vaikuntha/i, 'jaya-vijaya']];
+  [/would not move/i, 'dhruva'], [/vaikuntha/i, 'jaya-vijaya'], [/madhuvana/i, 'dhruva'], [/gaurikund/i, 'parvati'], [/race round/i, 'ganesha'],
+  [/bhrigu/i, 'bhrigu'], [/ganga meets/i, 'ganga']];
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
 function vnoise(x, z) { const X = Math.floor(x), Z = Math.floor(z), u = x - X, v = z - Z, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
   return (hash(X, Z) * (1 - a) + hash(X + 1, Z) * a) * (1 - b) + (hash(X, Z + 1) * (1 - a) + hash(X + 1, Z + 1) * a) * b; }
@@ -448,7 +449,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const y = createYatri(own), lamp = glow('#ffcf7a', 0.9); y.flame.add(lamp);
     // where each station can be stood beside: its solid core (walked around) and the ring at which it opens
     const R0 = { gate: 0, river: 0, devata: 5.4, record: 3, ancestors: 2.5, narakas: 0, light: 0, beings: 3.4, landmark: 7, story: 2.4 };
-    const spots = stations.map((st) => { const r = st.view.r ?? (st.s.ring ? 11.6 : R0[st.s.kind] ?? 3); return { x: st.g.position.x, z: st.g.position.z, r, yard: st.view.yard, open: st.s.kind === 'narakas' && pits.length ? Math.max(...pits.map((p) => Math.hypot(p.x, p.z))) + 6 : r + 9.5 }; }); // the narakas stay open all round their ring of pits
+    const spots = stations.map((st) => { const r = st.view.r ?? (st.s.ring ? 11.6 : R0[st.s.kind] ?? 3); return { x: st.g.position.x, z: st.g.position.z, r, yard: st.view.yard, open: st.s.kind === 'narakas' && pits.length ? Math.max(...pits.map((p) => Math.hypot(p.x, p.z))) + 6 : st.view.open ?? r + 9.5 }; }); // (a wide scene sets its own ring) // the narakas stay open all round their ring of pits
     // the path sampled finely, and where along it each station lies: a walk to a station follows the path
     const trail = curve.getSpacedPoints(Math.max(480, Math.round(curve.getLength() / 1.5))).map((p) => [p.x, p.z]); // a point every metre and a half
     const nearestOnTrail = (x, z) => { let b = 0, m = 1e9; trail.forEach(([px, pz], k) => { const q = (x - px) ** 2 + (z - pz) ** 2; if (q < m) { m = q; b = k; } }); return b; };

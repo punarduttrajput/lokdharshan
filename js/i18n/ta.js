@@ -252,4 +252,12 @@ export default {
   "Good. The small map at the top shows where you are. Press M, or click it, to open the whole map and find the next place.": "நல்லது. மேலே உள்ள சிறிய வரைபடம் நீங்கள் எங்கே இருக்கிறீர்கள் என்று காட்டுகிறது. முழு வரைபடத்தைத் திறந்து அடுத்த இடத்தைக் கண்டறிய M அழுத்துங்கள், அல்லது அதைச் சொடுக்குங்கள்.",
   "Good. The small map at the top shows where you are. Tap it to open the whole map and find the next place.": "நல்லது. மேலே உள்ள சிறிய வரைபடம் நீங்கள் எங்கே இருக்கிறீர்கள் என்று காட்டுகிறது. முழு வரைபடத்தைத் திறந்து அடுத்த இடத்தைக் கண்டறிய அதைத் தொடுங்கள்.",
   "Every world holds more than its path shows. Look for what glints off the path, and climb where you can. Go well, yatri!": "ஒவ்வொரு உலகிலும் அதன் பாதை காட்டுவதைவிட அதிகம் உள்ளது. பாதைக்கு அப்பால் மின்னுவதைத் தேடுங்கள், முடிந்த இடத்தில் ஏறுங்கள். நலமாகச் செல்லுங்கள், யாத்ரீகரே!",
+  // ---- the new places of Bhurloka ----
+  "Dhruva at Madhuvana": "மதுவனத்தில் துருவன்",
+  "Kaliya’s pool at Vrindavana": "பிருந்தாவனத்தில் காளியனின் மடு",
+  "Parvati’s tapas at Gaurikund": "கௌரிகுண்டத்தில் பார்வதியின் தவம்",
+  "The race round the world": "உலகைச் சுற்றும் போட்டி",
+  "Sarama finds the cows": "சரமா பசுக்களைக் கண்டுபிடிக்கிறாள்",
+  "Bhrigu tests the three gods": "பிருகு மூன்று தேவர்களைச் சோதிக்கிறார்",
+  "Where the Ganga meets the sea": "கங்கை கடலைச் சேரும் இடம்",
 };

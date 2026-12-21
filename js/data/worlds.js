@@ -101,13 +101,17 @@ function baseTheme(L) {
 // beside her. (+x east, +z south: Bharata and the landing are south of Meru, Uttarakuru north)
 const LAYOUT = {
   bhur: { arrive: [20, 305], vishnu: [8, 240], story0: [0, 196], shiva: [18, 140], dikpalas: [-62, 58],
-    wonder2: [-160, 85], wonder1: [-215, -55], wonder0: [-95, -95], dwellers: [70, -235], story1: [-15, -322], bhumi: [-60, -288], fate: [-130, -245] },
+    wonder2: [-160, 85], wonder1: [-215, -55], wonder0: [-95, -95], dwellers: [70, -235], story1: [-15, -322], bhumi: [-60, -288], fate: [-130, -245],
+    // the stories told of places in Jambudvipa: Gangasagar on the southern shore where the Ganga meets the sea;
+    // Madhuvana and Vrindavana by the Yamuna in Bharata's east; Gaurikund below Kailasa; Bhrigu's Sarasvati and
+    // Sarama's hills in the dry west; and the race round the world begun at Meru's eastern foot (a run round Meru)
+    story8: [-62, 326], story2: [135, 262], story3: [212, 220], story4: [-34, 122], story7: [-272, 96], story6: [-330, -112], story5: [112, -62] },
 };
 // and the order the yatra walks them in, where it is not the order they are listed in: up from the southern shore
 // to Badari, through the Himalaya by the Ganga's gorge to Kailasa and Meru, round the west, and on to the north
 // (the path is laid through them in this order; a life's progress is kept by each place's id, not its number)
 const ORDER = {
-  bhur: ['arrive', 'vishnu', 'story0', 'shiva', 'dikpalas', 'wonder2', 'wonder1', 'wonder0', 'dwellers', 'story1', 'bhumi', 'fate'],
+  bhur: ['arrive', 'story8', 'vishnu', 'story2', 'story3', 'story0', 'shiva', 'story4', 'dikpalas', 'wonder2', 'story7', 'story6', 'wonder1', 'wonder0', 'story5', 'dwellers', 'story1', 'bhumi', 'fate'],
 };
 
 function generic(L0) {

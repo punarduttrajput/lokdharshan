@@ -1120,4 +1120,12 @@ export default {
   "No monster hunts you until you are {0}. Open your map (M) to find the shrines": "{0} वर्ष के होने तक कोई राक्षस आपका पीछा नहीं करता। मंदिर खोजने के लिए अपना नक्शा (M) खोलें",
   "Show on the map": "नक्शे पर दिखाएँ",
   "{0} · +5 merit": "{0} · +5 योग्यता",
+  // ---- the new places of Bhurloka ----
+  "Dhruva at Madhuvana": "मधुवन में ध्रुव",
+  "Kaliya’s pool at Vrindavana": "वृन्दावन में कालिय का कुंड",
+  "Parvati’s tapas at Gaurikund": "गौरीकुंड में पार्वती का तप",
+  "The race round the world": "संसार की परिक्रमा की होड़",
+  "Sarama finds the cows": "सरमा गायें खोजती है",
+  "Bhrigu tests the three gods": "भृगु तीनों देवों की परीक्षा लेते हैं",
+  "Where the Ganga meets the sea": "जहाँ गंगा सागर से मिलती है",
 };

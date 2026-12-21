@@ -1119,4 +1119,12 @@ export default {
   "No monster hunts you until you are {0}. Open your map (M) to find the shrines": "{0} வயது ஆகும் வரை எந்த அரக்கனும் உங்களைத் துரத்தாது. சன்னதிகளைக் கண்டறிய உங்கள் வரைபடத்தை (M) திறங்கள்",
   "Show on the map": "வரைபடத்தில் காட்டு",
   "{0} · +5 merit": "{0} · +5 தகுதி",
+  // ---- the new places of Bhurloka ----
+  "Dhruva at Madhuvana": "மதுவனத்தில் துருவன்",
+  "Kaliya’s pool at Vrindavana": "பிருந்தாவனத்தில் காளியனின் மடு",
+  "Parvati’s tapas at Gaurikund": "கௌரிகுண்டத்தில் பார்வதியின் தவம்",
+  "The race round the world": "உலகைச் சுற்றும் போட்டி",
+  "Sarama finds the cows": "சரமா பசுக்களைக் கண்டுபிடிக்கிறாள்",
+  "Bhrigu tests the three gods": "பிருகு மூன்று தேவர்களைச் சோதிக்கிறார்",
+  "Where the Ganga meets the sea": "கங்கை கடலைச் சேரும் இடம்",
 };
