@@ -477,20 +477,26 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (matchMedia('(pointer: coarse)').matches) {
       const joy = document.createElement('div'); joy.className = 'yatri-joy'; joy.setAttribute('aria-hidden', 'true'); joy.innerHTML = '<span></span>'; container.appendChild(joy);
       const knob = joy.firstChild; let id = null;
-      const move = (e) => { const r = joy.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = Math.min(1, Math.hypot(dx, dy) / 46), a = Math.atan2(dy, dx);
-        Y.joy.x = Math.cos(a) * m; Y.joy.y = -Math.sin(a) * m; knob.style.transform = `translate(${Math.cos(a) * m * 46}px, ${Math.sin(a) * m * 46}px)`; };
+      // (the thumb pushed well out past the stick's rim runs, while it stays there: a way to run with one thumb, as
+      // most phone games have it, beside the Run toggle)
+      const move = (e) => { const r = joy.getBoundingClientRect(), R = r.width * 0.4, d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = Math.min(1, d / R), a = Math.atan2(dy, dx);
+        Y.joy.x = Math.cos(a) * m; Y.joy.y = -Math.sin(a) * m; knob.style.transform = `translate(${Math.cos(a) * m * R}px, ${Math.sin(a) * m * R}px)`;
+        Y.stickRun = d > R * 1.45; joy.classList.toggle('run', Y.stickRun); };
       joy.addEventListener('pointerdown', (e) => { id = e.pointerId; try { joy.setPointerCapture(id); } catch { /* not every pointer can be captured */ } Y.auto = Y.held = null; move(e); });
       joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
-      const end = () => { id = null; Y.joy.x = Y.joy.y = 0; knob.style.transform = ''; };
+      const end = () => { id = null; Y.joy.x = Y.joy.y = 0; Y.stickRun = false; joy.classList.remove('run'); knob.style.transform = ''; };
       joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end); joyEnd = end;
       // and beside it, what Shift does on a keyboard: a toggle to run (it stays on until tapped again)
       const runBtn = document.createElement('button'); runBtn.type = 'button'; runBtn.className = 'yatri-run';
       runBtn.innerHTML = ICON.run; runBtn.setAttribute('aria-label', t('Run')); runBtn.title = t('Run'); runBtn.setAttribute('aria-pressed', 'false');
       // (on the touch going down, not on `click`: the left thumb is on the stick, and a phone sends no click for a
-      // second finger's tap while the first is still down. A click with no pointer behind it is the keyboard's)
+      // second finger's tap while the first is still down. The click a phone does send after a tap is let pass, by
+      // time and not by its `detail`, which some phone browsers leave at 0 for a tap as a keyboard does: read as a
+      // keyboard's, it turned the run straight back off. A click with no touch just before it is the keyboard's)
+      let touched = -1e9;
       const toggleRun = () => { Y.runOn = !Y.runOn; runBtn.classList.toggle('on', Y.runOn); runBtn.setAttribute('aria-pressed', String(Y.runOn)); };
-      runBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleRun(); });
-      runBtn.addEventListener('click', (e) => { if (e.detail === 0) toggleRun(); });
+      runBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); touched = performance.now(); toggleRun(); });
+      runBtn.addEventListener('click', (e) => { e.preventDefault(); if (performance.now() - touched > 900) toggleRun(); });
       // jump, or climb the ledge in front (the keyboard's Space): on the right, with the strike and the dodge
       const jumpBtn = document.createElement('button'); jumpBtn.type = 'button'; jumpBtn.className = 'yatri-run yatri-jump';
       jumpBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l6 7h-4v8h-4v-8H6z" fill="currentColor"/></svg>'; jumpBtn.setAttribute('aria-label', t('Jump or climb')); jumpBtn.title = t('Jump or climb');
@@ -639,7 +645,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const [tx, tz] = Y.auto.way?.length ? Y.auto.way[0] : [Y.auto.x, Y.auto.z];
       mv.set(tx - Y.pos.x, 0, tz - Y.pos.z); const d = mv.length(); amount = d > 0.6 || Y.auto.way?.length ? 1 : 0; if (!amount) Y.auto = null;
     }
-    const run = k.has('run') || Y.runOn || (Y.auto && Y.auto.far);
+    const run = k.has('run') || Y.runOn || Y.stickRun || (Y.auto && Y.auto.far);
     // a long walk to a chosen station goes at a pilgrim's run; a long run of the keys too
     // (Y.speedMul, Y.light, Y.lift and Y.sit are set by the story game's siddhis and tapas, js/life/siddhi.js)
     // (the long walk is a run the legs can keep up with: yatri.js steps the feet to the ground covered)
