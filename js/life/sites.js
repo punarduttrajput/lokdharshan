@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { rockGeometry } from '../scene/realWorlds.js';
 import { archIn } from '../scene/arch.js';
+import { bullockCart } from '../scene/draught.js';
 
 const YAJNA = { x: 178, z: -44 };
 const CAVE = { x: -214, z: -92 }; // near where the cliffs of the west rise from the plain
@@ -56,11 +57,8 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
     for (let k = 14; k <= n; k += 2) pts.push(trail[vil.at + dir * k]);
     return pts.length > 10 ? pts : null;
   })();
-  const cart = new THREE.Group(); cart.visible = false; g0.add(cart);
-  { const bed = box(2.2, 0.5, 3.4, wood); bed.position.y = 1.1; cart.add(bed);
-    for (const sx of [-1.25, 1.25]) { const w = new THREE.Mesh(own(new THREE.CylinderGeometry(0.85, 0.85, 0.18, 18)), wood); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.85, 0); cart.add(w); }
-    const pole = box(0.18, 0.18, 2.6, wood); pole.position.set(0, 0.9, 2.8); cart.add(pole);
-    for (let k = 0; k < 5; k++) { const sack = new THREE.Mesh(own(new THREE.SphereGeometry(0.5, 10, 8)), mat('#d8c8a0')); sack.scale.y = 0.7; sack.position.set((k % 2 ? 0.45 : -0.45), 1.65, -1.1 + k * 0.55); cart.add(sack); } }
+  // (the village's own cart, laden, drawn by two bullocks: scene/draught.js)
+  let left = false; const wagon = route ? bullockCart({ laden: true, oxen: true, gone: () => left }) : null, cart = wagon?.root || new THREE.Group(); cart.visible = false; cart.rotation.order = 'YXZ'; g0.add(cart);
   const baka = route ? (() => { const [x, z] = route[route.length - 1], [px, pz] = route[route.length - 3]; const dx = x - px, dz = z - pz, l = Math.hypot(dx, dz) || 1;
     return M.add('baka', x + (dx / l) * 16, z + (dz / l) * 16, { hide: true }); })() : null;
   const C_ = { on: false, s: 0, ambush: [0.22, 0.52, 0.8], raiders: [], done: false };
@@ -136,8 +134,10 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
     // the cart rolls only with the yatri beside it, and stops while Baka's servants are on the road
     if (C_.on && route) {
       const p = cartAt(C_.s), d = Math.hypot(Y.pos.x - p.x, Y.pos.z - p.z), blocked = live(C_.raiders).length > 0;
-      if (!blocked && d < 18) C_.s = Math.min(route.length - 1.001, C_.s + dt * 1.6);
-      const q = cartAt(C_.s); cart.position.set(q.x, ground(q.x, q.z), q.z); cart.rotation.y = q.h;
+      const go = !blocked && d < 18; if (go) C_.s = Math.min(route.length - 1.001, C_.s + dt * 1.6);
+      const q = cartAt(C_.s), e = Math.min(1, dt * 4), sx = Math.sin(q.h) * 2, sz = Math.cos(q.h) * 2, hf = ground(q.x + sx, q.z + sz), hb = ground(q.x - sx, q.z - sz);
+      cart.position.set(q.x, (hf + hb) / 2, q.z); cart.rotation.y += Math.atan2(Math.sin(q.h - cart.rotation.y), Math.cos(q.h - cart.rotation.y)) * e; cart.rotation.x += (-Math.atan2(hf - hb, 4) - cart.rotation.x) * e;
+      if (go) wagon.roll(dt * 1.6 * 1.5); wagon.update(dt, go);
       const frac = C_.s / (route.length - 1);
       if (C_.ambush.length && frac >= C_.ambush[0]) {
         C_.ambush.shift();
@@ -176,6 +176,6 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
       const x = lake.shore.x + Math.sin(lake.shore.a + 1.2) * 8, z = lake.shore.z + Math.cos(lake.shore.a + 1.2) * 8; gaj.home.set(x, z); gaj.pos.set(x, z); gaj = null;
     },
     get yaksha() { return yaksha; },
-    dispose() { scene.remove(g0); },
+    dispose() { left = true; wagon?.dispose(); scene.remove(g0); },
   };
 }

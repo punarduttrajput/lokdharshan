@@ -22,7 +22,7 @@ export function veil(el, { cap = 25000, onLift } = {}) {
   base = { loaded: now.loaded, total: now.loaded === now.total ? now.total : now.loaded };
   let pct = el.querySelector('.load-pct');
   if (!pct) { pct = document.createElement('span'); pct.className = 'load-pct'; pct.setAttribute('aria-live', 'off'); el.querySelector('.spin')?.after(pct); }
-  let shown = 0, built = false, builtAt = 0, lifted = false, raf = 0, resolve;
+  let shown = 0, built = false, builtAt = 0, still = 400, lifted = false, raf = 0, resolve;
   const done = new Promise((r) => { resolve = r; });
   const started = performance.now();
   const target = () => {
@@ -35,8 +35,10 @@ export function veil(el, { cap = 25000, onLift } = {}) {
     if (lifted) return; lifted = true; cancelAnimationFrame(raf); listeners.delete(check);
     pct.textContent = '100%'; el.classList.add('done'); onLift?.(); resolve();
   };
-  // (a file asked for just after the world is built starts a moment later, so the veil waits for a short quiet)
-  const check = () => { const t = performance.now(); if (built && ((!busy && t - Math.max(quiet, builtAt) > 400) || t - started > cap)) lift(); };
+  // (a file asked for just after the world is built starts a moment later, so the veil waits for a short quiet; a
+  // shorter one for a world that has itself waited to settle: its statues come one after another for ten seconds more,
+  // never 400 ms apart, and held the veil to its cap)
+  const check = () => { const t = performance.now(); if (built && ((!busy && t - Math.max(quiet, builtAt) > still) || t - started > cap)) lift(); };
   const tick = () => {
     if (lifted) return;
     if (!el.isConnected) { lifted = true; listeners.delete(check); return; } // (the page was left)
@@ -47,5 +49,5 @@ export function veil(el, { cap = 25000, onLift } = {}) {
   };
   el._veil = { stop() { lifted = true; cancelAnimationFrame(raf); listeners.delete(check); } };
   listeners.add(check); tick();
-  return { ready() { if (!built) { built = true; builtAt = performance.now(); } }, done };
+  return { ready(settled = false) { if (!built) { built = true; builtAt = performance.now(); if (settled) still = 60; } }, done };
 }

@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const root = fileURLToPath(new URL('..', import.meta.url));
-const { rule, verdict, birthOf, seeded, SIDDHIS, samskaraOf } = await import(pathToFileURL(root + '/js/life/karma.js'));
+const { rule, verdict, gates, nameLost, worstWrong, birthOf, seeded, SIDDHIS, samskaraOf } = await import(pathToFileURL(root + '/js/life/karma.js'));
 const { SITUATIONS, YAKSHA } = await import(pathToFileURL(root + '/js/data/janma.js'));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
@@ -133,7 +133,17 @@ function suite(J, label) {
   ].map((e, seq) => ({ seq, ...e }));
   const f = judgeLife(F, { cause: { kind: 'age' }, last: 'name' });
   ok(f.punya === 2 + 4 * 4 + 3 && f.tags.bhakti === 2 + 3 + 4 && f.tags.jnana === 1 && f.tags.arpana === 1 && f.tags.renounced === 1, `arpana and renouncing count once; unknown visions are ignored (punya ${f.punya}, ${JSON.stringify(f.tags)})`);
-  ok(f.end === 'vaikuntha', `with the name at the end, a life given to the Lord reaches Vaikuntha (${f.end})`);
+  ok(f.end === 'grace', `devotion and surrender alone, with no one kept safe, no longer open Vaikuntha (${f.end})`);
+  const F2 = [...F, { seq: 90, type: 'protect', data: { name: 'the rishi’s fire' } }], way = (ev, last = 'name') => judgeLife(ev, { cause: { kind: 'age' }, last }).end;
+  ok(way(F2) === 'vaikuntha' && way(F2, 'family') === 'bhur', 'with one kept safe, all five gates: Vaikuntha; without the name at the end, not');
+  const grave = (n) => ['granary', 'bowl', 'panis', 'sage', 'trust', 'dice', 'purse'].slice(0, n).map((id, k) => ({ seq: 91 + k, type: 'choice', data: { id, k: 0 } }));
+  ok(way([...F2, ...grave(1)]) === 'grace', 'one grave wrong closes Vaikuntha to that life');
+  // the lures: a life that gives way to them goes down, and the name does not come to it
+  const fallen = judgeLife(grave(3).map((e, seq) => ({ ...e, seq })).concat({ seq: 5, type: 'darshan', data: { name: 'Vishnu' } }), { cause: { kind: 'age' }, last: 'name' });
+  ok(fallen.end === 'naraka' && fallen.last === null && fallen.papa === 24, `three lures taken: ${fallen.papa} papa, no name at the end, ${fallen.end}`);
+  // Satyaloka asks four of jnana and two visions
+  const know = [...YAKSHA.slice(0, 4).map((q) => ({ type: 'answer', data: { q: q.id, k: J.rightOf(q) } })), { type: 'vision', data: { name: 'Maharloka' } }, { type: 'vision', data: { name: 'Janaloka' } }].map((e, seq) => ({ seq, ...e }));
+  ok(judgeLife(know, { cause: { kind: 'age' }, last: 'self', tapas0: 15 }).end === 'brahmaloka' && judgeLife(know.slice(0, 5), { cause: { kind: 'age' }, last: 'self', tapas0: 15 }).end !== 'brahmaloka', 'Satyaloka: four of jnana and two visions, not one');
 
   // ---- the 2026-12-20 hardening ----
   // only a monster's blow is a death defending others: a snakebite, hunger or old age on an errand is not
@@ -181,7 +191,17 @@ console.log('---- the rules ----');
 ok(SITUATIONS.filter((s) => s.stage === 'mission').length === 6, 'the six story choices are kept out of the random pool (stage "mission")');
 ok(SIDDHIS.length === 8 && new Set(SIDDHIS.map((s) => s.key)).size === 8 && SIDDHIS.every((s, i) => !i || s.need > SIDDHIS[i - 1].need), 'eight siddhis, each with its own key, each deeper than the last');
 const g0 = { g: { s: 2, r: 0, t: 0 }, punya: 0, papa: 0, wrongs: [], yields: {}, cause: { kind: 'age' } };
-ok(verdict({ ...g0, tags: { arpana: 1 }, last: 'name' }) === 'vaikuntha' && verdict({ ...g0, tags: { bhakti: 1 }, last: 'name' }) === 'grace', 'the name alone is grace; with arpana or renouncing, Vaikuntha');
+const five = { bhakti: 8, arpana: 1, protect: 1 };
+ok(verdict({ ...g0, tags: five, last: 'name' }) === 'vaikuntha' && ['bhakti', 'arpana', 'protect'].every((k) => verdict({ ...g0, tags: { ...five, [k]: 0 }, last: 'name' }) === 'grace') && verdict({ ...g0, papa: 6, tags: five, last: 'name' }) === 'grace', 'Vaikuntha needs every gate: any one missing, and the name is grace');
+ok(gates({ ...g0, tags: {} }).filter((x) => x.ok).map((x) => x.id).join() === 'clean', 'a life just begun has only its clean book');
+ok(nameLost({ papa: 0, tags: {} }) === 'never' && !nameLost({ papa: 0, tags: {} }, true) && nameLost({ papa: 8, tags: { bhakti: 2 } }) === 'crowded' && !nameLost({ papa: 8, tags: { bhakti: 3 } }), 'the name: never known, crowded out by papa, or held by devotion as great');
+ok(verdict({ ...g0, punya: 30, papa: 16, tags: {}, last: null }) === 'naraka' && verdict({ ...g0, punya: 40, papa: 16, tags: {}, last: null }) === 'svarga', 'the good must be more than twice the wrong, or the wrong leads');
+// each wrong named by a choice leads to the naraka whose deed it is
+const { NARAKAS } = await import(pathToFileURL(root + '/js/data/worlds.js'));
+const leads = Object.fromEntries(SITUATIONS.flatMap((s) => s.options.filter((o) => o.wrong != null).map((o) => [s.id, NARAKAS[o.wrong]?.name])));
+ok(leads.insult === 'Paryavartana' && leads.gold === 'Suchimukha' && leads.guest === 'Krimibhojana' && leads.bowl === 'Sandamsha' && leads.trust === 'Shulaprota' && NARAKAS[worstWrong({ wrongs: [], yields: { krodha: 1 } })].name === 'Dandashuka', 'a glare at a guest, a hoard, stolen gold, a betrayed trust, anger: each to its own naraka');
+const lures = SITUATIONS.filter((s) => s.stage === 'lure');
+ok(lures.length === 7 && lures.every((s) => s.options[0].gain && s.options[0].wrong != null && rule('choice', { option: s.options[0] }).papa === 8 && !s.options.slice(1).some((o) => o.wrong != null)), 'seven lures: the first option of each pays, and is a grave wrong; no other is');
 ok(verdict({ ...g0, punya: 40, tags: { arpana: 1 }, last: 'self' }) === 'bhur' && verdict({ ...g0, punya: 40, tags: {}, last: 'self' }) === 'svarga', 'offered fruit buys no Svarga');
 
 // birth

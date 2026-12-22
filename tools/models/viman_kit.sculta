@@ -1,0 +1,26 @@
+# Pushpaka, Kubera's flying chariot (js/scene/vehicles.js): Z up, metres, facing -y (the game's +z). A lotus whose deck
+# (z = 1.22, 2.6 in radius) carries eight pillars and a tiered dome, two swans drawing it in front. It stands at z = 0 on
+# the lotus's foot.
+
+_gold = (0.9, 0.64, 0.24)
+def _sd(a) = sin(a * pi / 180)
+def _cd(a) = cos(a * pi / 180)
+
+_vb = revolve([(0, 0), (1.1, 0), (1.25, 0.16), (0.8, 0.34), (1.0, 0.55), (2.3, 0.85), (2.95, 1.05), (3.0, 1.2), (0, 1.2)], segs=24) | mat("lotus_rose", color=(0.86, 0.42, 0.52), roughness=0.5)
+_petal = sphere(0.62, segs=6, rings=4) | scale(1, 0.62, 0.22) | rot(0, -32, 0)
+_pet1 = _petal | radial(16, r=2.9) | move(0, 0, 0.98) | mat("lotus_pale", color=(0.95, 0.72, 0.76), roughness=0.5)
+_pet2 = _petal | scale(0.85, 0.85, 0.85) | radial(14, r=2.1) | move(0, 0, 0.62) | mat("lotus_rose", color=(0.86, 0.42, 0.52), roughness=0.5)
+_vfl = [cyl(2.62, 0.05, segs=24, at=(0, 0, 1.2)), pipe(2.75, 2.6, 0.16, at=(0, 0, 1.24))]
+_vpil = [cyl(0.085, 3.1, segs=8, at=(2.35 * _cd(22.5 + k * 45), 2.35 * _sd(22.5 + k * 45), 2.75)) for k in range(8)]
+_vcap = [sphere(0.17, segs=6, rings=4, at=(2.35 * _cd(22.5 + k * 45), 2.35 * _sd(22.5 + k * 45), 4.25)) for k in range(8)]
+_vr = [pipe(2.72, 2.2, 0.24, at=(0, 0, 4.42)), pipe(2.38, 2.3, 0.08, at=(0, 0, 1.95))]
+_vk = revolve([(0, 7.25), (0.2, 7.25), (0.34, 7.5), (0.12, 7.75), (0.2, 7.9), (0.04, 8.4), (0, 8.4)], segs=14)
+_vgold = [_vk] + _vfl + _vpil + _vcap + _vr | cut(box(1.9, 1.6, 0.6, z0=1.6, at=(0, 2.3, 0))) | mat("gold", color=_gold, metallic=1, roughness=0.28)
+_vd1 = revolve([(0, 4.5), (2.62, 4.5), (2.45, 4.8), (1.9, 5.05), (1.85, 5.25), (0, 5.25)], segs=24) | mat("lotus_ivory", color=(0.93, 0.88, 0.78), roughness=0.45)
+_vd2 = revolve([(0, 5.2), (1.75, 5.2), (1.95, 5.6), (1.8, 6.1), (1.3, 6.65), (0.6, 7.05), (0.22, 7.3), (0, 7.3)], segs=24) | mat("lotus_rose", color=(0.86, 0.42, 0.52), roughness=0.4)
+_vgem = [sphere(0.13, segs=6, rings=4, at=(2.68 * _cd(k * 22.5), 2.68 * _sd(k * 22.5), 4.55)) for k in range(16)] | mat("bloom_gem", color=(0.4, 0.85, 1.0), emissive=(0.2, 0.55, 0.8), roughness=0.2)
+_sw = [sphere(0.62, segs=9, rings=6) | scale(0.62, 1.15, 0.6) | move(sx * 1.35, -3.7, 1.25) for sx in [-1, 1]] + [tube([(sx * 1.35, -4.15, 1.35), (sx * 1.35, -4.6, 1.75), (sx * 1.35, -4.5, 2.25), (sx * 1.35, -4.75, 2.5)], r=0.13) for sx in [-1, 1]] + [sphere(0.19, segs=10, rings=7, at=(sx * 1.35, -4.82, 2.52)) for sx in [-1, 1]] + [sphere(0.6, segs=8, rings=4) | scale(0.14, 1.25, 0.62) | rot(24, 0, 0) | move(sx * 1.35 + w * 0.36, -3.45, 1.5) for (sx, w) in [(-1, -1), (-1, 1), (1, -1), (1, 1)]]
+_swan = _sw | mat("lotus_white", color=(0.96, 0.95, 0.92), roughness=0.55)
+_bk = [cone(0.075, 0.01, 0.34, segs=6, rot=(95, 0, 0), at=(sx * 1.35, -5.12, 2.5)) for sx in [-1, 1]] | mat("terracotta", color=(0.85, 0.42, 0.12), roughness=0.5)
+_rein = [tube([(sx * 1.35, -4.55, 1.95), (sx * 1.1, -3.4, 1.9), (sx * 0.5, -2.3, 2.0)], r=0.025) for sx in [-1, 1]] | mat("gold", color=_gold, metallic=1, roughness=0.3)
+viman = [_vb, _pet1, _pet2, _vgold, _vd1, _vd2, _vgem, _swan, _bk, _rein] | smooth(38)

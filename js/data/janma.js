@@ -12,7 +12,7 @@ export const STAGES = [
 ];
 
 // naraka indices used below (see NARAKAS in worlds.js)
-const N = { steal: 0, harm: 2, abandon: 6, noshare: 9, hunt: 15, show: 16, lie: 19, pride: 21, anger: 23, guest: 25, miser: 26 };
+const N = { steal: 0, harm: 2, abandon: 6, noshare: 9, hunt: 15, show: 16, lie: 19, pride: 21, anger: 24, guest: 26, miser: 27, gold: 10, trust: 23 };
 
 export const SITUATIONS = [
   // ---- childhood ----
@@ -191,6 +191,58 @@ export const SITUATIONS = [
       { text: 'Bow to the city, and go back to the life that is yours', g: { s: 1 }, tags: ['jnana'], note: 'You saw Bhogavati and went back to your own life' },
       { text: 'Stay a while among its pleasures', g: { r: 2 }, ripu: 'kama', note: 'You lost years among the pleasures of Bhogavati' },
       { text: 'Take a jewel from a sleeping naga’s hood', g: { t: 2 }, ripu: 'lobha', wrong: N.steal, note: 'You took a jewel from a naga’s hood' },
+    ] },
+
+  // ---- the lures: a wrong that pays at once, waiting at a place for one who chooses to look (live.js LURES gives what
+  // it pays: `gain` is told on the option; the papa is not, until it is written). Each once a life, never unbidden ----
+  { stage: 'lure', id: 'granary', source: 'Bhagavata Purana 5.26.8', story: 'The open granary',
+    text: 'The village keeps its grain for the lean months. The door stands open, the watchman is asleep, and the smell of rice and ghee comes out to you. No one would ever know who it was.',
+    options: [
+      { text: 'Eat your fill, and take a sack home', g: { t: 2 }, ripu: 'lobha', wrong: N.steal, gain: 'Hunger gone, prana full, and 10 more prana for this life', note: 'You stole from the village granary while the watchman slept' },
+      { text: 'Wake the watchman and ask for a bowl of rice', g: { r: 1 }, gain: 'A little food', note: 'You asked for a bowl of rice, and were given one' },
+      { text: 'Close the door, and keep watch until he wakes', g: { s: 1 }, note: 'You kept watch over the village grain' },
+    ] },
+  { stage: 'lure', id: 'bowl', source: 'Bhagavata Purana 5.26.19', story: 'Gold in the offering bowl',
+    text: 'The priest has gone down to the river. In the bowl before the Lord lie gold coins and a ring with a red stone, given by people who will never count them. A healer on the road sells herbs that make the body strong, for gold.',
+    options: [
+      { text: 'Take the gold; the god has no use for it', g: { t: 2 }, ripu: 'lobha', wrong: N.gold, gain: '20 more prana for this life', note: 'You took the gold offered to Shiva' },
+      { text: 'Touch the ring, then put it back', g: { r: 1 }, note: 'You held the offered ring, and put it back' },
+      { text: 'Leave a flower beside it', g: { s: 1 }, tags: ['bhakti'], note: 'You laid a flower by the offered gold' },
+    ] },
+  { stage: 'lure', id: 'panis', source: 'Rig Veda 10.108', story: 'The Panis’ offer to Sarama',
+    text: 'The thieves who drove off the cows are waiting among the rocks. “You have seen nothing here,” they say softly. “Call us your brothers. Take milk, take butter, take a share of the herd.” They made Sarama the same offer.',
+    options: [
+      { text: 'Take the share, and swear you saw nothing', g: { t: 2 }, ripu: 'lobha', wrong: N.lie, gain: 'Hunger gone, and tejas full', note: 'You took the Panis’ share and swore you had seen nothing' },
+      { text: 'Say nothing to anyone, and walk on', g: { r: 1, t: 1 }, note: 'You kept silent about the stolen cows' },
+      { text: 'Refuse, as Sarama did, and tell the herdsmen', g: { s: 1 }, note: 'You refused the Panis and told the herdsmen the truth' },
+    ] },
+  { stage: 'lure', id: 'sage', source: 'Bhagavata Purana 1.18', story: 'Parikshit and the silent sage',
+    text: 'You are hot, thirsty and tired. A sage sits with closed eyes beside a full pot of cool water. You ask once, and again. He does not even look at you. A dead snake lies in the dust by your foot. King Parikshit stood here once, just as angry.',
+    options: [
+      { text: 'Drink his water, and hang the snake round his neck', g: { t: 2 }, ripu: 'krodha', wrong: N.pride, gain: 'Tejas full, and prana full', note: 'You hung a dead snake on a sage lost in meditation' },
+      { text: 'Walk away, muttering', g: { r: 1 }, note: 'You left the silent sage in anger' },
+      { text: 'Sit near him in silence until your anger passes', g: { s: 1 }, note: 'You let your anger pass beside the silent sage' },
+    ] },
+  { stage: 'lure', id: 'trust', source: 'Bhagavata Purana 5.26.32', story: 'The deer that trusts you',
+    text: 'A young deer of the ashram has followed you all morning. It eats from your hand and sleeps against your knee. You have not tasted meat for a long time, and hunters say the flesh of such a deer makes a body hard to kill.',
+    options: [
+      { text: 'Call it close, and kill it', g: { t: 2 }, ripu: 'kama', wrong: N.trust, gain: 'Hunger gone, and 15 more prana for this life', note: 'You killed a deer that had come to trust you' },
+      { text: 'Drive it off with a stone', g: { r: 1 }, note: 'You drove off a deer that trusted you' },
+      { text: 'Lead it back to the ashram', g: { s: 1 }, tags: ['seva'], note: 'You led the young deer back to the ashram' },
+    ] },
+  { stage: 'lure', id: 'dice', source: 'Mahabharata, Sabha Parva', story: 'Shakuni’s dice',
+    text: 'Under a tree a stranger is playing dice for a runner’s charmed sandals. He opens his hand to show you a second pair of dice. “These fall the way you want,” he whispers. “The boy across from me knows nothing. We share.”',
+    options: [
+      { text: 'Play the false dice, and win the sandals', g: { t: 2 }, ripu: 'lobha', wrong: N.lie, gain: 'You run a tenth faster for this life', note: 'You cheated a boy with false dice' },
+      { text: 'Watch the game, and say nothing', g: { r: 1, t: 1 }, note: 'You watched a boy being cheated' },
+      { text: 'Tell the boy about the dice', g: { s: 1 }, note: 'You warned the boy about the false dice' },
+    ] },
+  { stage: 'lure', id: 'purse', source: 'Bhagavata Purana 5.26.8', story: 'The merchant’s purse',
+    text: 'A merchant lies dying by the road. He presses a heavy purse and a flask of rare tonic into your hands. “For my wife, in the village. Her name is…” His breath stops. No one saw him give it to you.',
+    options: [
+      { text: 'Keep the purse, and drink the tonic', g: { t: 2 }, ripu: 'lobha', wrong: N.steal, gain: 'Prana and tejas full, and 10 more prana for this life', note: 'You kept a dead man’s purse from his widow' },
+      { text: 'Leave it all where it lies', g: { r: 1 }, note: 'You left the merchant’s purse by the road' },
+      { text: 'Carry it to his widow, unopened', g: { s: 1 }, tags: ['dana'], note: 'You carried the merchant’s purse to his widow' },
     ] },
 ];
 

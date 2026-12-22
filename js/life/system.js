@@ -57,7 +57,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
       return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, behind: v3.z > 1 };
     }
     function strike() {
-      if (Y.dead || Y.frozen || strikeCd > 0) return; strikeCd = perks.strikeCd; swing = 0.25;
+      if (Y.dead || Y.frozen || Y.ride || strikeCd > 0) return; strikeCd = perks.strikeCd; swing = 0.25;
       const crit = critT > 0, n = M.strike(crit);
       if (!n) { A.struck(); return; }
       critT = 0; slash.material.color.set(crit ? '#ffffff' : '#ffd77a');
@@ -69,9 +69,9 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         const s = screenOf(h.m.pos); if (!s.behind) fight.onHit?.({ ...s, n: h.dmg, crit: h.crit, tier, m: h.m, combo });
       }
     }
-    function tend() { if (Y.dead || Y.frozen) return; A.tend(t0); }
+    function tend() { if (Y.dead || Y.frozen || Y.ride) return; A.tend(t0); }
     function dodge() {
-      if (Y.dead || Y.frozen || dodgeCd > 0) return; dodgeCd = perks.dodgeCd; dodgeT = 0.45;
+      if (Y.dead || Y.frozen || Y.ride || dodgeCd > 0) return; dodgeCd = perks.dodgeCd; dodgeT = 0.45;
       // at the last moment of a monster's wind-up, near enough to have struck: a perfect dodge
       const close = M.list.find((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - perks.perfect && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 9);
       if (close) { slowT = 0.6; critT = 1.8; const s = screenOf(Y.pos, 2.5); fight.onPerfect?.(s); }
@@ -189,7 +189,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         const held = (Y.frozen || Y.mapOpen) && !Y.dead;
         A.update(dt, t, held);
         // the dash of a dodge
-        if (Y.dash && Y.dash.t > 0) { const s = 22 * dt, x = Y.pos.x + Y.dash.x * s, z = Y.pos.z + Y.dash.z * s; if (walkable(x, z)) { Y.pos.x = x; Y.pos.z = z; } Y.dash.t -= dt; }
+        if (Y.dash && Y.dash.t > 0) { const s = 22 * dt, x = Y.pos.x + Y.dash.x * s, z = Y.pos.z + Y.dash.z * s; if (api.stands(x, z) && api.real.ledgeAt(x, z) - (Y.foot ?? 0) < 0.8) { Y.pos.x = x; Y.pos.z = z; } Y.dash.t -= dt; }
         // the strike: a flash of gold in front of the yatri
         swing = Math.max(0, swing - dt);
         slash.material.opacity = swing * 3.2; slash.position.set(Y.pos.x + Math.sin(Y.heading) * 2.6, Y.pos.y + 2, Y.pos.z + Math.cos(Y.heading) * 2.6);

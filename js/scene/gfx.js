@@ -5,7 +5,16 @@
 //         resolution is down to the screen's own gives up its shadows and bloom as it runs (see lokaWorld adapt()).
 const KEY = 'lokdharshan.gfx';
 export const gfxChoice = () => { try { const v = localStorage.getItem(KEY); return v === 'low' || v === 'high' ? v : 'auto'; } catch { return 'auto'; } };
-export const setGfx = (v) => { try { localStorage.setItem(KEY, v); } catch { /* the choice lasts this visit */ } };
+export const setGfx = (v) => { try { localStorage.setItem(KEY, v); localStorage.removeItem(FIT); } catch { /* the choice lasts this visit */ } };
+// What this device was found to manage in a world (lokaWorld adapt()): its pixel ratio, and whether the water's mirror,
+// the shadows and the bloom had to go. Kept for a week, so the next visit begins there instead of finding it again in
+// front of the player. It holds for the same screen, and a window no more than a third larger
+const FIT = 'lokdharshan.gfx.fit', WEEK = 7 * 864e5;
+const fits = () => { try { return JSON.parse(localStorage.getItem(FIT)) || {}; } catch { return {}; } };
+export function fitFor(world, area) {
+  const f = fits()[world]; if (!f || f.choice !== gfxChoice() || f.dpr !== devicePixelRatio || Date.now() - f.at > WEEK || area > f.area * 1.34) return null; return f;
+}
+export function saveFit(world, area, f) { try { localStorage.setItem(FIT, JSON.stringify({ ...fits(), [world]: { ...f, area, choice: gfxChoice(), dpr: devicePixelRatio, at: Date.now() } })); } catch { /* found again next time */ } }
 const small = () => matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 // The Low data setting (title screen), for slow or metered connections: the walks' ambient sound loops are not
 // fetched (sound.js) and the scenery is the lighter one. Until chosen it follows the browser's Data Saver.

@@ -10,7 +10,7 @@ import { devataById } from '../data/devatas.js';
 import { SITUATIONS, LAST, ENDINGS, YAKSHA } from '../data/janma.js';
 import { stationCard, stationStrip } from '../views/worldView.js';
 import * as soul from './soul.js';
-import { verdict, worstWrong, samskaraOf, BOONS, VISIONS } from './karma.js';
+import { verdict, gates, nameLost, STAIN, worstWrong, samskaraOf, BOONS, VISIONS } from './karma.js';
 import * as cloud from './cloud.js';
 import { lifeSystem, SAFE_AGE } from './system.js';
 import { LORE } from './animals.js';
@@ -23,7 +23,7 @@ import { createFx, MISSION_MERIT, feel, setFeel } from './fx.js';
 import { titleCard } from '../views/titleCard.js';
 import { soundOn } from '../scene/sound.js';
 
-// the things to be found in Bhurloka (realWorlds' finds): five sets, merit for each (never karma), and for a whole
+// the things to be found in Bhurloka (realWorlds' finds): seven sets, merit for each (never karma), and for a whole
 // set a boon for the rest of the life (its effects: system.js hunger, siddhi.js tapas and speed, the prana here)
 const FIND_SETS = {
   shalagrama: { name: 'Shalagrama stones', n: 12, merit: 15, title: 'A shalagrama stone', line: 'A black river stone with the chakra’s mark, holy to Vishnu (Bhagavata 5.7.10)', where: 'On the riverbanks', boon: 'Your prana can grow 20 higher' },
@@ -31,6 +31,8 @@ const FIND_SETS = {
   gold: { name: 'Jambunada gold', n: 8, merit: 20, title: 'Jambunada gold', line: 'Gold of the Jambu river, made where its water meets the air (Bhagavata 5.16.21)', where: 'Round the foot of Merumandara; some shines only at night', boon: 'You run a tenth faster' },
   veda: { name: 'The four Vedas', n: 4, merit: 40, title: 'One of the four Vedas', line: 'Brahma keeps the Vedas in his city', where: 'In Brahmapuri', boon: 'Tapas builds a quarter faster' },
   cow: { name: 'Sarama’s cows', n: 7, merit: 25, title: 'A cow is home', line: 'Sarama found them in the hills; you led one home', where: 'Lost in the western hills: lead them home to the village', boon: 'Hunger grows a quarter slower' },
+  shankha: { name: 'Conches of the ocean', n: 3, merit: 60, title: 'A conch of the ocean', line: 'The sea has left it on one of the islands round Jambudvipa (Bhagavata 5.19.29–30)', where: 'On three islands in the salt ocean: sail there in the nauka', boon: 'Your prana can grow 15 higher' },
+  parijata: { name: 'Flowers of Nandana', n: 5, merit: 40, title: 'A flower of Nandana', line: 'It fell from Indra’s garden, where no flower fades', where: 'High in the sky: fly there in the Pushpaka viman', boon: '200 merit' },
 };
 const setOf = (id) => (id.startsWith('relic:') ? 'leaf' : id.split(':')[0]);
 const haveOf = (L, set) => Object.keys(L.found || {}).filter((id) => setOf(id) === set).length;
@@ -89,6 +91,26 @@ const VISION_TEXT = {
   Janaloka: { art: 'narada', text: 'Higher still is Janaloka, home of the four Kumaras, Brahma’s sons who would not marry or rule, but stayed children in body and sages in mind. You see that one may live in the world untouched by its pull.' },
   Tapoloka: { art: 'shiva', text: 'Above it is Tapoloka, where the Vairajas live in tapas so pure that the fire at the end of things cannot burn them. You see the fire you have been kindling all your life, and what it can become.' },
 };
+// the five gates of Vaikuntha (karma.js gates) in words, shown as a road in the missions, and at the end of a life
+const GATE_TEXT = {
+  devotion: ['Devotion', 'Bow at the shrines, keep the vows, offer your punya'],
+  surrender: ['Surrender', 'Offer every deed at Vishnu’s shrine, or lay the siddhis down there'],
+  service: ['Service', 'Keep safe one who needs you: the rishi’s fire, Ekachakra’s carter, the siddha'],
+  clean: ['A clean book', 'Papa below 6, and no more tamas than sattva'],
+  name: ['The name at the end', 'The Lord’s name as your last thought'],
+};
+const gateList = (L) => `<ul class="fx-list road-gates">${gates(L).map((x) => `<li class="${x.ok ? 'done' : ''}"><span>${x.ok ? '✦' : '○'} ${GATE_TEXT[x.id][0]}</span>${x.need ? `<small>${x.have}/${x.need}</small>` : ''}<em>${GATE_TEXT[x.id][1]}</em></li>`).join('')}</ul>`;
+// the lures (js/data/janma.js, stage 'lure'): where each waits, what its button says, what is whispered on arriving,
+// and what the wrong pays at once
+const LURES = {
+  granary: { at: 'dwellers', from: 8, btn: 'Look into the granary', say: 'The granary door stands open', hush: 'The watchman is asleep', pay: (L, sys) => { L.pranaMax += 10; sys.eat(999); } },
+  bowl: { at: 'shiva', from: 12, btn: 'Look at the offering bowl', say: 'Gold shines in the offering bowl', hush: 'The priest is away', pay: (L) => { L.pranaMax += 20; L.prana += 20; } },
+  panis: { at: 'story6', from: 12, btn: 'Follow the voices', say: 'Someone calls you softly from the rocks', hush: 'They say they have something for you', pay: (L, sys) => { sys.eat(20); L.tejas = TEJAS_MAX; } },
+  sage: { at: 'story7', from: 12, btn: 'Go to the silent sage', say: 'A pot of cool water, and a sage who does not answer', hush: 'You are very thirsty', pay: (L) => { L.tejas = TEJAS_MAX; L.prana = L.pranaMax; } },
+  trust: { at: 'story2', from: 12, btn: 'Call the young deer', say: 'A young deer walks beside you', hush: 'It is not afraid of you', pay: (L, sys) => { L.pranaMax += 15; sys.eat(15); } },
+  dice: { at: 'story5', from: 12, btn: 'Watch the dice game', say: 'Dice rattle under a tree', hush: 'The stranger looks up, and smiles at you', pay: (L) => { L.swift = 1; } },
+  purse: { at: 'wonder0', from: 12, btn: 'Kneel by the merchant', say: 'A merchant lies by the road', hush: 'He holds something out to you', pay: (L) => { L.pranaMax += 10; L.prana = L.pranaMax; L.tejas = TEJAS_MAX; } },
+};
 const FINAL = (end) => !ENDINGS[end]?.returns && (end === 'vaikuntha' || end === 'brahmaloka');
 // Phase E: the worlds a life can go to besides Bhurloka, and how each is reached and left
 const REALMS = {
@@ -124,7 +146,7 @@ export function lifeView(b) {
       <aside class="life-steps" id="lifeSteps" hidden aria-label="First steps"></aside>
       <button class="life-rise" id="lifeRise" hidden>Rise on the wind to Bhuvarloka</button>
       <div class="life-event" id="lifeEvent" hidden></div>
-      <div class="world-loading" id="worldLoading"><span class="spin"></span><span id="lifeLoadText">Opening your eyes in Bhurloka…</span></div>
+      <div class="world-loading" id="worldLoading"><span class="spin"></span><span id="lifeLoadText">Opening your eyes in Bhurloka…</span><small class="load-line">Every deed is written in Chitragupta’s book. Few reach Vaikuntha.</small></div>
     </div>`;
   // Phase F: the world of an ending of no return, walked once the life is closed
   if (b === 'beyond') { const E = ENDINGS[soul.soul().last?.end] || ENDINGS.vaikuntha;
@@ -165,8 +187,8 @@ export function howDied(c) {
 // The Lord's name comes to one who knew it in life (bhakti, darshan of Vishnu, the vow of arpana); the Self, to one
 // who sat in tapas or sought knowledge. The others are always there; a young life thinks of its parents
 function lastOptions(L) {
-  const can = { name: (L.tags.bhakti || 0) >= 1 || !!L.seen['d:vishnu'] || !!L.tags.arpana, self: (L.tapas || 0) >= 15 || (L.tags.jnana || 0) >= 1 };
-  const why = { name: 'The name does not come. It was never on your lips in life', self: 'The Self is a stranger. You never sat in stillness' };
+  const lost = nameLost(L, !!L.seen['d:vishnu']), can = { name: !lost, self: (L.tapas || 0) >= 15 || (L.tags.jnana || 0) >= 1 };
+  const why = { name: lost === 'crowded' ? 'You reach for the name, and what you took in life crowds it out' : 'The name does not come. It was never on your lips in life', self: 'The Self is a stranger. You never sat in stillness' };
   return LAST.options.map((o, k) => can[o.id] === false
     ? `<button class="jm-opt" data-ll="${k}" disabled>${esc(o.text)}<small class="jm-pull">${esc(why[o.id])}</small></button>`
     : `<button class="jm-opt" data-ll="${k}">${esc(L.age < 24 && o.young ? o.young : o.text)}</button>`).join('');
@@ -335,7 +357,10 @@ function live(q) {
   }
 
   // every act written with punya: the punya rises from the HUD, and is merit too
-  const offRecord = soul.onRecord((e) => { if (e.punya > 0) { fx.punya(e.punya); gain(e.punya); goal('punya', e.punya); } });
+  // (and the first time the book is stained past what Vaikuntha allows, the player is told, once a life)
+  const offRecord = soul.onRecord((e) => {
+    if (e.papa && L.papa >= STAIN && !seen(L, 'h:stain')) { L.seen['h:stain'] = 1; open?.timers.push(setTimeout(() => toast('Chitragupta’s pen does not lift', 'Your book is stained: Vaikuntha is closed to this life', { calm: true }), 4200)); }
+    if (e.punya > 0) { fx.punya(e.punya); gain(e.punya); goal('punya', e.punya); } });
   // missions newly done (a mission done before this was counted is marked without a banner)
   let missionsSeen = false, yearSeen = Math.floor(L.age), sitAcc = 0, combo = 0, teaching = 0;
   function missionsDone() {
@@ -383,6 +408,7 @@ function live(q) {
     const fest = today();
     card.innerHTML = `<button class="world-card-x" data-lx aria-label="Close">×</button><p class="kicker">Life ${L.n} · ${esc(tithiName(sys?.tithi ?? L.tithi0 ?? 0))}</p><h2>Missions</h2>
       ${greatBox()}${fest ? `<div class="life-fest"><b>Today is ${esc(fest.name)} <span class="sa">${fest.sa}</span></b><span>${esc(fest.text)}</span>${L.seen['v:' + fest.name] ? '<span class="muted">The vow is kept.</span>' : ''}<small>${esc(fest.source)}</small></div>` : ''}
+      <div class="life-fest road-v"><b>The road to Vaikuntha <span class="sa">वैकुण्ठ</span></b><span>Five gates. Miss one, and you are born again.</span>${gateList(L)}</div>
       ${home ? '' : `<div class="life-fest"><b>You are in ${esc(R.name)} <span class="sa">${R.sa}</span></b><span>Bhurloka, the world of action, is where your life is lived. Its years pass here too.</span><button class="btn" data-lhome>${esc(R.home)}</button></div>`}
       <ul class="life-missions">${MISSIONS.filter((m) => shownMission(m, L)).map((m) => { const here = (m.realm || 'bhur') === realm, d = m.done(L);
         return `<li class="${d ? 'done' : L.missions[m.id] === 'active' ? 'active' : ''}"><b>${d ? '✦' : '○'} ${esc(m.title)}</b><span>${esc(m.text)}</span>${d ? '' : !here ? `<small class="muted">In ${esc(REALMS[m.realm || 'bhur'].name)}</small>` : m.station ? `<button class="btn" data-lgo="${m.station}">Show on the map</button>` : m.site ? `<button class="btn" data-lsite="${m.site}">Show on the map</button>` : ''}</li>`; }).join('')}</ul>
@@ -398,7 +424,7 @@ function live(q) {
     // (the options are shown in a new order each time, so the first is not always the right one)
     const order = S.options.map((_, k) => k); for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; } // (Fisher–Yates: every order equally likely)
     ev.innerHTML = `<div class="le-card">${pic ? `<img class="le-art" src="${art(pic)}" alt="" onerror="this.remove()">` : ''}<p class="kicker">${esc(S.story)}</p><p class="jm-text">${esc(S.text)}</p>
-      <div class="jm-opts">${order.map((k) => [S.options[k], k]).map(([o, k]) => hide.includes(k) ? '' : `<button class="jm-opt" data-lo="${k}">${esc(o.text)}${o.ripu && o.ripu === soul.soul().samskara?.ripu ? '<small class="jm-pull">An old habit pulls this way</small>' : ''}</button>`).join('')}</div><p class="jm-src">${esc(S.source)}</p></div>`;
+      <div class="jm-opts">${order.map((k) => [S.options[k], k]).map(([o, k]) => hide.includes(k) ? '' : `<button class="jm-opt" data-lo="${k}">${esc(o.text)}${o.ripu && o.ripu === soul.soul().samskara?.ripu ? '<small class="jm-pull">An old habit pulls this way</small>' : ''}${o.gain ? `<small class="jm-gain">${esc(o.gain)}</small>` : ''}</button>`).join('')}</div><p class="jm-src">${esc(S.source)}</p></div>`;
     ev.hidden = false; ev.querySelector('.jm-opt').focus({ preventScroll: true });
     ev.onclick = (e) => { const b = e.target.closest('[data-lo]'); if (!b) return; const k = +b.dataset.lo, o = S.options[k];
       if (pick?.(k, o)) return;
@@ -627,6 +653,15 @@ function live(q) {
       else toast('Bali smiles, and gives', 'He has never refused anyone, even a greedy guest');
     } });
   }
+  // ---- the lures: something shines at a place, for one who chooses to look. What it pays is given at once; what it
+  // costs is written, and read at the end ----
+  const lureAt = (s) => (home && !(s.id === 'dwellers' && L.missions.village === 'active') ? Object.keys(LURES).find((id) => LURES[id].at === s.id && L.age >= LURES[id].from && !seen(L, 's:' + id)) : null);
+  function lure(id) {
+    if (seen(L, 's:' + id) || !ev.hidden) return;
+    if (sys?.monsters.active().length) { toast('Not now', 'A monster hunts you'); return; }
+    event(sit(id), { after: (k, o) => { if (k === 0) LURES[id].pay(L, sys); else if (o.gain) L.hunger = (L.hunger || 0) / 2; if (o.gain && L.vrata && /^(granary|panis|trust)$/.test(id)) L.vrata.ate = true; } });
+    strip.querySelector('[data-llure]')?.remove();
+  }
   function bhogavati() {
     event(sit('bhogavati'), { art: 'vasuki', after: (k) => {
       if (k === 1) { L.played += (5 / soul.YEARS_PER_MINUTE / fast) * 60; toast('Five years pass like an afternoon', 'You are older when you come to yourself'); }
@@ -670,9 +705,10 @@ function live(q) {
     at = i; const s = W.stations[i];
     // the gate Bhurloka begins at: its strip is shown the first time in a life, not at every return to the page
     if (home && s.id === 'arrive' && seen(L, 'p:arrive')) return;
-    strip.innerHTML = stationStrip(realm, i).replace('<button class="btn gold" data-wread>', `${!home && s.id === 'arrive' ? `<button class="btn gold" data-lhome>${esc(R.home)}</button>` : ''}${home && s.id === 'shiva' ? '<button class="btn" data-ltapas>Sit in tapas</button>' : ''}${home && s.id === 'vishnu' && !L.tags.arpana && L.age >= 24 ? '<button class="btn" data-larpana>Offer every deed</button>' : ''}${home && s.id === 'vishnu' && mayRenounce() ? '<button class="btn" data-lrenounce>Lay down the siddhis</button>' : ''}${s.kind === 'devata' && L.punya >= 10 ? '<button class="btn" data-loffer>Offer punya</button>' : ''}${home && s.id === 'dwellers' ? '<button class="btn" data-leat>Eat at home</button>' : s.kind === 'devata' ? '<button class="btn" data-leat>Take prasad</button>' : ''}<button class="btn ${home || s.id !== 'arrive' ? 'gold' : ''}" data-lread>`).replace('data-wclose', 'data-lclose');
+    strip.innerHTML = stationStrip(realm, i).replace('<button class="btn gold" data-wread>', `${!home && s.id === 'arrive' ? `<button class="btn gold" data-lhome>${esc(R.home)}</button>` : ''}${home && s.id === 'shiva' ? '<button class="btn" data-ltapas>Sit in tapas</button>' : ''}${home && s.id === 'vishnu' && !L.tags.arpana && L.age >= 24 ? '<button class="btn" data-larpana>Offer every deed</button>' : ''}${home && s.id === 'vishnu' && mayRenounce() ? '<button class="btn" data-lrenounce>Lay down the siddhis</button>' : ''}${s.kind === 'devata' && L.punya >= 10 ? '<button class="btn" data-loffer>Offer punya</button>' : ''}${home && s.id === 'dwellers' ? '<button class="btn" data-leat>Eat at home</button>' : s.kind === 'devata' ? '<button class="btn" data-leat>Take prasad</button>' : ''}${lureAt(s) ? `<button class="btn lure" data-llure="${lureAt(s)}">${LURES[lureAt(s)].btn}</button>` : ''}<button class="btn ${home || s.id !== 'arrive' ? 'gold' : ''}" data-lread>`).replace('data-wclose', 'data-lclose');
     strip.classList.add('show');
     if (s.id === 'vishnu' && L.vrata) L.vrata.vishnu = true;
+    const lu = lureAt(s); if (lu && !seen(L, 'w:' + lu)) { L.seen['w:' + lu] = 1; toast(LURES[lu].say, LURES[lu].hush, { calm: true }); }
     if (s.kind === 'devata') {
       clearTimeout(darshanT);
       darshanT = setTimeout(() => { if (at !== i) return; greatAt(s); if (seen(L, 'd:' + s.id)) return; L.seen['d:' + s.id] = 1; const dawn = sys?.hours.part?.id === 'dawn'; const e = soul.record('darshan', { name: s.title, dawn }); if (!e) return; merit.count('darshans'); goal('darshans'); hud(); toast(`Darshan of ${s.title}`, dawn ? `+${e.punya} punya · in Brahma muhurta` : `+${e.punya} punya`); }, 3500);
@@ -744,19 +780,23 @@ function live(q) {
   if (home) import('./rakshasaFigure.js').then(({ loadRakshasa }) => loadRakshasa()).catch(() => {});
   // (travel while this world is still loading mounts another life in its place: this load, superseded, stands down)
   const mine = open, current = () => stage.isConnected && open === mine;
-  Promise.all([import('../scene/lokaWorld.js'), import('../scene/loadProgress.js')]).then(([{ mountLokaWorld }, { veil }]) => {
+  // (the veil is let reach the screen before the world is built: building it holds the page still for some seconds, and
+  // the card before would otherwise stay on the screen, as if its button had done nothing)
+  const painted = new Promise((r) => { const go = () => setTimeout(r, 30); requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(r, 400); });
+  Promise.all([import('../scene/lokaWorld.js'), import('../scene/loadProgress.js'), painted]).then(([{ mountLokaWorld }, { veil }]) => {
     if (!current()) return;
+    const newborn = home && L.played === 0 && !seen(L, 'h:born');
     // until the veil lifts the life waits (its clock, and anything that would hunt the yatri)
     // (what is said on arriving waits for the veil to lift, so it is said over the world and not over the loading)
     // a new life is first seen being born (birth.js): the HUD waits, the life's clock waits, then its title is shown
-    const begin = () => { loading = false; sync(); onOpen.splice(0).forEach((f) => open?.timers.push(setTimeout(f, 900))); };
+    const begin = (wait = 900) => { loading = false; sync(); onOpen.splice(0).forEach((f) => open?.timers.push(setTimeout(f, wait))); };
     loading = true; const lifeVeil = veil($('worldLoading'), { onLift: () => {
-      if (!(home && L.played === 0 && !seen(L, 'h:born') && w?.birth)) { begin(); return; }
+      if (!(newborn && w?.birth)) { begin(); return; }
       L.seen['h:born'] = 1; soul.save(); document.body.classList.add('birth-on');
       const hint = document.createElement('p'); hint.className = 'birth-skip'; hint.textContent = 'Tap or press a key to go on'; document.body.appendChild(hint);
       w.birth().then(() => {
         hint.remove(); document.body.classList.remove('birth-on');
-        if (!open?.world) return; begin();
+        if (!open?.world) return; begin(4600); // (what is said on arriving waits for the title to go)
         titleCard(document.body, { kicker: `Life ${L.n} · janma`, title: L.place, sa: 'जन्म', line: L.line || '', hold: 2600 });
       });
     } });
@@ -769,14 +809,14 @@ function live(q) {
     const found = (id) => { const set = setOf(id), S = FIND_SETS[set]; if (!S || L.found?.[id]) return;
       (L.found ??= {})[id] = 1; merit.count('finds'); gain(S.merit); if (set === 'leaf') { merit.count('relics'); goal('relics'); }
       toast(S.title, S.line);
-      if (haveOf(L, set) >= S.n && !L.setBoons?.[set]) { (L.setBoons ??= {})[set] = 1; if (set === 'shalagrama') L.pranaMax += 20; if (set === 'leaf') gain(150);
+      if (haveOf(L, set) >= S.n && !L.setBoons?.[set]) { (L.setBoons ??= {})[set] = 1; if (set === 'shalagrama') L.pranaMax += 20; if (set === 'shankha') L.pranaMax += 15; if (set === 'leaf') gain(150); if (set === 'parijata') gain(200);
         setTimeout(() => toast(S.name, S.boon), 2600); }
       soul.save(); };
     // the collection, in the map
     const collection = () => `<h4 class="wmap-h">${'Things found'}</h4><ul class="wmap-sets">${Object.entries(FIND_SETS).map(([k, S]) =>
       `<li class="${L.setBoons?.[k] ? 'done' : ''}"><b>${S.name}</b><span>${haveOf(L, k)} / ${S.n}</span><small>${L.setBoons?.[k] ? S.boon : S.where}</small></li>`).join('')}</ul>`;
     w = mountLokaWorld(stage, W, {
-      startAt: 0, weather: home, reduceFlash: () => !feel().flash, // (the seasons of Bhurloka: weather.js)
+      startAt: 0, settled: true, bornNow: newborn, weather: home, reduceFlash: () => !feel().flash, // (the seasons of Bhurloka: weather.js)
       // the palm-leaf manuscripts in the ruins: one to find in each, once a life (merit and the day's goal; never karma)
       relics: home ? { found: (i) => !!L.seen['relic:' + i] || !!L.found?.['relic:' + i], onFind: (i) => { L.seen['relic:' + i] = 1; found('relic:' + i); } } : null,
       // the shalagramas, the palm leaves, the gold, the Vedas and Sarama's cows (FIND_SETS)
@@ -788,11 +828,11 @@ function live(q) {
        // the map: the open missions' sites marked, and a new place found worth a little merit (never karma)
       mapMarks: () => MISSIONS.filter((m) => m.site && !m.done(L) && (m.realm || 'bhur') === realm && shownMission(m, L)).map((m) => { const p = sys?.sites.at(m.site); return p && { kind: 'site', x: p.x, z: p.z, label: m.title }; }).filter(Boolean),
       onDiscover: (i, title) => { gain(5); toast('A new place on your map', `${title} · +5 merit`); },
-      onStation, onReady: () => lifeVeil.ready(),
+      onStation, onReady: () => lifeVeil.ready(true),
       onLeave: () => { at = -1; strip.classList.remove('show'); card.classList.remove('show'); clearTimeout(darshanT); },
-      life: (api) => { open.Y = api.Y; open.ground = api.ground; open.walkable = api.walkable; sys = lifeSystem(L, { fast, realm,
+      life: (api) => { open.Y = api.Y; open.ground = api.ground; open.walkable = api.stands; sys = lifeSystem(L, { fast, realm,
         // life comes to you as well: a situation every minute or so, when nothing is attacking and no enemy is near
-        onHUD: ({ near }) => { hud(); foe(); quiet(); if (sys?.siddhis.state.sitting && (sitAcc += 0.2) >= 1) { sitAcc -= 1; goal('tapas'); } if (sys?.siddhis.state.sitting && sys.hours.night() > 0.5) greatStep('nightTapas', 0.2); if (home && open?.Y) L.pos = { x: open.Y.pos.x, z: open.Y.pos.z }; saveSoon(); sites(); festivals(); riseShown(); visions(); },
+        onHUD: ({ near }) => { hud(); foe(); quiet(); if (sys?.siddhis.state.sitting && (sitAcc += 0.2) >= 1) { sitAcc -= 1; goal('tapas'); } if (sys?.siddhis.state.sitting && sys.hours.night() > 0.5) greatStep('nightTapas', 0.2); if (home && open?.Y) { if (!open.Y.ride) L.pos = { x: open.Y.pos.x, z: open.Y.pos.z }; travels(); } saveSoon(); sites(); festivals(); riseShown(); visions(); },
         // (a monster slain in self-defence says so with the numbers that rise; one slain protecting others is told)
         onSlay: (m) => { const whom = PROTECT[m.tag]; soul.record('slay', { what: m.K.name.toLowerCase(), protecting: !!whom, whom }); if (whom) toast(`The ${m.K.name.toLowerCase()} dissolves into light`, `+8 punya: you protect ${whom}`);
           // merit for the slaying, more for a long combo, rising from where it fell
@@ -889,6 +929,15 @@ function live(q) {
   });
 
   // with laghima deep enough and holding, under the open sky of Bhurloka, the wind will carry the yatri up
+  // told once: the way up Kailasa, at the mountain's foot; and what each vehicle is, the first time it is met
+  function travels() {
+    if (loading || !ev.hidden) return; const p = open.Y.pos, ride = open.Y.ride?.kind, F = w?.real?.mountain?.foot;
+    const once = (key, title, line) => { if (L.seen[key]) return; L.seen[key] = 1; toast(title, line); };
+    if (ride === 'nauka') once('h:nauka', 'The nauka', 'Sail the ocean and the river mouths. Three islands lie out there');
+    else if (ride === 'rath') once('h:rath', 'The rath', 'Two horses, and the whole land before you. Run with Shift');
+    else if (ride === 'viman') once('h:viman', 'Pushpaka, Kubera’s viman', 'It goes where its rider wills. Flowers of Nandana float in the sky');
+    else if (F && Math.hypot(p.x - F.x, p.z - F.z) < 16) once('h:climb', 'Kailasa', 'Shiva’s shrine is at the top, in the snow. The way up begins at the gate');
+  }
   function riseShown() { rise.hidden = !(home && sys?.siddhis.state.active.laghima > 0 && (L.tapas || 0) >= RISE_AT && ev.hidden && !sys.monsters.active().length); }
 
   // ---- the settings: the gear in the HUD opens a small panel; its Sound switch turns all the life's sound on or
@@ -911,6 +960,7 @@ function live(q) {
     else if (t.closest('#lifeRise')) riseUp();
     else if (t.closest('[data-larpana]')) arpana();
     else if (t.closest('[data-lrenounce]')) renounce();
+    else if (t.closest('[data-llure]')) lure(t.closest('[data-llure]').dataset.llure);
     else if (t.closest('[data-lhome]')) { card.classList.remove('show'); travel('bhur'); }
     else if (t.closest('[data-lmissions]')) missions();
     else if (t.closest('[data-lkeys]')) keyHint()?.classList.toggle('show');
@@ -1126,12 +1176,14 @@ function courtOf(stage, L) {
   }
 
   function ending() {
+    // on every road that returns, what was still wanting for Vaikuntha (as the book was read, before a naraka purifies it)
+    const held = E.returns ? `<div class="jm-held"><p class="kicker">What held you from Vaikuntha</p>${gateList({ ...L, papa: L.atJudgement?.papa ?? L.papa })}</div>` : '';
     const P0 = L.punya; // (the punya at the verdict: Svarga spends it below, and the card shows what the life earned)
     const nk = end === 'naraka' ? NARAKAS[J?.naraka ?? worstWrong(L)] : null;
     show(stage, `<div class="jm-card jm-end ${E.returns ? 'returns' : 'final'}"><img class="jm-art" src="${art(E.art)}" alt="" onerror="this.remove()"><div>
       <p class="kicker">${esc(E.kicker)}</p><div class="sa">${E.sa}</div><h2>${esc(E.title)}</h2><p class="jm-text">${esc(E.line)}</p>
       ${nk ? `<div class="jm-naraka"><b>${esc(nk.name)} <span class="sa">${nk.sa}</span></b><small>${esc(nk.meaning)}</small><p>${esc(nk.deed)}</p></div>` : ''}
-      ${lifeSummary()}<div class="row jm-share"><button class="btn" data-lshare>Share your verdict</button><button class="btn" data-lwa>WhatsApp</button>${listenBtn()}</div><div class="life-after" id="lifeAfter"></div><p class="jm-src">${esc(E.source)}</p></div></div>`, sky(E.sky), E.returns ? 'after' : 'after light');
+      ${held}${lifeSummary()}<div class="row jm-share"><button class="btn" data-lshare>Share your verdict</button><button class="btn" data-lwa>WhatsApp</button>${listenBtn()}</div><div class="life-after" id="lifeAfter"></div><p class="jm-src">${esc(E.source)}</p></div></div>`, sky(E.sky), E.returns ? 'after' : 'after light');
     const box = stage.querySelector('#lifeAfter');
     listenTo(stage);
     // the verdict as a picture for the share sheet (shareCard.js draws it on the device), or a line for WhatsApp

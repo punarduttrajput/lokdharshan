@@ -1,0 +1,62 @@
+# What stands in Bhurloka's village round its houses (house_kit.sculta): Z up, metres, ground at z = 0, each part facing -y,
+# the game's +z. Exported with --scene, picked by name in realWorlds.js (village).
+#   granary       a round clay store on stone feet under a thatch cone
+#   well          a stone platform, the ring, two posts with a pulley, rope and pot
+#   gaushala      an open cattle shed on eight posts, 10 by 4.4
+#   fence         three metres of split-bamboo fence        trough     a stone trough
+#   haystack      hay round a pole                          chaupal    the round stone platform of the banyan
+#   tulsi         the tulsi in her painted altar            matkas     three water pots
+_lime = (0.9, 0.86, 0.76)
+_mudc = (0.66, 0.44, 0.28)
+def _prism(pts, a, b) = extrude2d(pts, a, b) | rot(90, 0, 0) | rot(0, 0, 90)
+
+# ---- the granary ----
+_gfeet = [box(0.4, 0.4, 0.9, z0=-0.3, at=(0.85 * cos(k * pi / 2 + 0.785), 0.85 * sin(k * pi / 2 + 0.785), 0)) for k in range(4)] + [cyl(1.6, 0.16, segs=16, at=(0, 0, 0.66))] | mat("stone", color=(0.68, 0.6, 0.5), roughness=0.92)
+_gbody = revolve([(0, 0.74), (1.25, 0.74), (1.48, 1.3), (1.5, 2.3), (1.25, 3.0), (0, 3.0)], segs=20) | mat("clay_mud", color=_mudc, roughness=0.97)
+_gband = [torus(1.5, 0.05, segs=24, rings=6, at=(0, 0, z)) for z in [1.35, 2.25]] | mat("clay_lime", color=_lime, roughness=0.95)
+_gdoor = box(0.7, 0.3, 0.8, z0=1.5, at=(0, -1.42, 0)) | mat("wood", color=(0.33, 0.2, 0.11), roughness=0.85)
+_groof = [cone(2.1, 1.2, 0.75, segs=16, z0=2.75), cone(1.4, 0.12, 1.05, segs=16, z0=3.35)] | mat("thatch", color=(0.62, 0.48, 0.25), roughness=1)
+granary = [_gfeet, _gbody, _gband, _gdoor, _groof] | smooth(35)
+
+# ---- the well ----
+_wp = [cyl(2.7, 0.6, segs=8, at=(0, 0, -0.05)) | bevel(top_rim, 0.05), pipe(1.45, 1.05, 0.95, at=(0, 0, 0.7)), pipe(1.56, 1.02, 0.14, at=(0, 0, 1.2))] | mat("stone", color=(0.72, 0.65, 0.55), roughness=0.9)
+_ww = cyl(1.05, 0.05, segs=20, at=(0, 0, 0.62)) | mat("shadow_water", color=(0.05, 0.1, 0.12), roughness=0.1)
+_wt = [box(0.2, 0.2, 2.6, z0=0.24, at=(sx * 1.3, 0, 0)) for sx in [-1, 1]] + [box(3.1, 0.2, 0.2, z0=2.8), cyl(0.3, 0.12, segs=14, axis=y, at=(0, 0, 2.5)), cone(1.5, 0.2, 0.5, segs=4, rot=(0, 0, 45), z0=2.98) | scale(1.6, 0.8, 1)] | mat("wood", color=(0.36, 0.23, 0.13), roughness=0.85)
+_wr = cyl(0.025, 1.5, segs=6, at=(0.28, 0, 1.75)) | mat("husk_rope", color=(0.78, 0.66, 0.44), roughness=1)
+_wk = sphere(0.24, segs=12, rings=8, at=(0.28, 0, 0.98)) | mat("brass", color=(0.8, 0.52, 0.24), metallic=1, roughness=0.35)
+well = [_wp, _ww, _wt, _wr, _wk] | smooth(35)
+
+# ---- the cattle shed, open on every side ----
+_sp = [cyl(0.12, 3.4, segs=8, at=(-4.6 + i * 3.07, -1.9, 1.4)) for i in range(4)] + [cyl(0.12, 3.4, segs=8, at=(-4.6 + i * 3.07, 1.9, 1.4)) for i in range(4)]
+_sb = [box(10, 0.16, 0.18, z0=3.0, at=(0, sy * 1.9, 0)) for sy in [-1, 1]] + [box(0.14, 4.4, 0.14, z0=3.1, at=(-4.6 + i * 3.07, 0, 0)) for i in range(4)]
+_sr = _prism([(-2.9, 2.95), (0, 4.35), (2.9, 2.95), (2.9, 3.25), (0, 4.7), (-2.9, 3.25)], -5.5, 5.5)
+_srl = cyl(0.26, 11.2, segs=8, axis=x, at=(0, 0, 4.62))
+_sm = box(6.4, 0.7, 0.75, z0=-0.2, at=(0, 1.35, 0)) | cut(box(6.0, 0.44, 0.4, z0=0.3, at=(0, 1.35, 0))) | mat("clay_mud", color=_mudc, roughness=0.97)
+_sf = box(5.9, 0.42, 0.14, z0=0.36, at=(0, 1.35, 0)) | mat("thatch", color=(0.72, 0.6, 0.3), roughness=1)
+gaushala = [_sp + _sb | mat("wood", color=(0.38, 0.25, 0.14), roughness=0.9), [_sr, _srl] | mat("thatch", color=(0.6, 0.47, 0.25), roughness=1), _sm, _sf] | smooth(30)
+
+# ---- a fence of split bamboo, a trough, a haystack ----
+fence = [cyl(0.075, 1.7, segs=6, at=(sx * 1.5, 0, 0.45)) for sx in [-1, 1]] + [cyl(0.04, 1.35, segs=5, at=(-1.2 + k * 0.4, 0, 0.5)) for k in range(7)] + [cyl(0.05, 3.1, segs=6, axis=x, at=(0, 0.07, z)) for z in [0.4, 0.95]] | mat("wood", color=(0.55, 0.41, 0.22), roughness=0.9) | smooth(40)
+trough = box(2.4, 0.8, 0.85, z0=-0.2) | cut(box(2.1, 0.5, 0.5, z0=0.3)) | mat("stone", color=(0.68, 0.62, 0.54), roughness=0.9) | smooth(30)
+_hs = [cone(1.7, 1.5, 0.9, segs=14, z0=-0.1), cone(1.55, 0.15, 1.7, segs=14, z0=0.8)] | mat("thatch", color=(0.76, 0.62, 0.3), roughness=1)
+_hp = cyl(0.06, 3.1, segs=6, at=(0, 0, 1.5)) | mat("wood", color=(0.38, 0.25, 0.14), roughness=0.9)
+haystack = [_hs, _hp] | smooth(35)
+
+# ---- the platform of the banyan, a naga stone on it ----
+_cp0 = cyl(3.1, 0.9, segs=24, at=(0, 0, 0.1)) | bevel(top_rim, 0.06)
+_cp1 = cyl(3.18, 0.1, segs=24, at=(0, 0, 0.36))
+_cp2 = box(1.8, 0.8, 0.7, z0=-0.4, at=(0, -3.2, 0)) | bevel(top_rim, 0.04)
+_cn = [box(0.7, 0.2, 0.8, z0=0.5, at=(1.2, -1.9, 0)), cyl(0.35, 0.2, segs=14, axis=y, at=(1.2, -1.9, 1.3)), tube([(1.2, -2.03, 0.65), (1.35, -2.03, 0.8), (1.05, -2.03, 0.95), (1.3, -2.03, 1.1), (1.2, -2.03, 1.35)], r=0.05)]
+chaupal = [_cp0, _cp1, _cp2] + _cn | mat("stone", color=(0.72, 0.65, 0.55), roughness=0.9) | smooth(30)
+
+# ---- tulsi in her altar; three water pots ----
+_tb0 = box(1.1, 1.1, 0.4, z0=-0.2) | bevel(top_rim, 0.04)
+_tb1 = box(0.96, 0.96, 0.12, z0=1.0) | bevel(top_rim, 0.03)
+_tb = [_tb0, _tb1, box(0.8, 0.8, 0.8, z0=0.2)] | mat("clay_lime", color=_lime, roughness=0.95)
+_tr = [box(0.83, 0.83, 0.1, z0=0.3), cyl(0.18, 0.86, segs=12, axis=y, at=(0, 0, 0.66))] | mat("clay_red", color=(0.52, 0.16, 0.09), roughness=0.9)
+_tl2 = [icosphere(0.2, subdiv=1, at=(0.17 * cos(k * 137), 0.17 * sin(k * 137), 1.3 + k * 0.075)) for k in range(8)] | mat("leaf", color=(0.2, 0.42, 0.18), roughness=0.85)
+tulsi = [_tb, _tr, _tl2] | smooth(35)
+_mk = revolve([(0, 0), (0.14, 0), (0.29, 0.18), (0.28, 0.34), (0.13, 0.46), (0.18, 0.54), (0, 0.5)], segs=12)
+_mk2 = _mk | move(0.62, 0.1, 0)
+_mk3 = _mk | scale(0.8, 0.8, 0.8) | move(0.28, -0.42, 0)
+matkas = [_mk, _mk2, _mk3] | mat("terracotta", color=(0.66, 0.31, 0.17), roughness=0.75) | smooth(40)

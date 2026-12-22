@@ -1196,7 +1196,23 @@ body > .title-card::before { background: radial-gradient(ellipse at center, rgba
 .janma-stage.jm-first { background: #000 !important; display: grid; place-items: center; align-content: center; gap: 22px; min-height: 70vh; transition: background 2.4s ease; }
 .jf-lamp { position: relative; width: 14px; height: 22px; opacity: 0; animation: jfIn 1.2s .3s ease-out forwards; }
 .jf-lamp i { position: absolute; inset: 0; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: radial-gradient(circle at 50% 70%, #fffbe8 0 20%, #ffd36a 40%, #ff8a1c 75%, transparent 76%); box-shadow: 0 0 30px 10px rgba(255,170,60,.45); animation: jfFlick .18s ease-in-out infinite alternate; }
-.jm-first.lit .jf-lamp i { box-shadow: 0 0 220px 160px rgba(255,190,90,.55); transition: box-shadow 2.6s ease-in; }
+/* the lamp's light grows by scale and opacity alone, which the browser animates without repainting: a growing shadow stuttered */
+.jf-lamp::before { content: ''; position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: radial-gradient(circle, rgba(255,205,120,.75), rgba(255,180,80,.28) 45%, transparent 70%); opacity: .5; will-change: transform, opacity; transition: transform 2.8s cubic-bezier(.5,0,.4,1), opacity 2.8s; }
+.jm-first.lit .jf-lamp::before { transform: scale(16); opacity: 1; }
+/* the road to Vaikuntha, and the lures (js/life/live.js) */
+.road-gates li { flex-wrap: wrap; }
+.road-gates em { flex: 1 0 100%; font-style: normal; font-size: 12.5px; opacity: .68; }
+/* (the card is tall now: its picture stands beside the title, not half way down) */
+.jm-end > .jm-art { align-self: start; }
+.jm-held { margin: 14px 0; padding: 12px 14px; border: 1px solid rgba(255,215,140,.22); border-radius: 12px; }
+.jm-gain { display: block; margin-top: 4px; color: #ffd77a; font-size: 12.5px; }
+.btn.lure { border-color: rgba(255,200,90,.75); color: #ffdf9a; animation: lure 2.4s ease-in-out infinite; }
+@keyframes lure { 50% { box-shadow: 0 0 18px 2px rgba(255,190,80,.5); } }
+@media (prefers-reduced-motion: reduce) { .btn.lure { animation: none; } }
+/* a birth's light over the world (js/scene/birth.js) */
+.birth-light { position: absolute; inset: 0; z-index: 4; opacity: 0; pointer-events: none; will-change: opacity; background: radial-gradient(circle at 50% 56%, #fffdf4 0 30%, #ffeec2 60%, #ffd98a); }
+.world-loading .spin { will-change: transform; }
+.world-loading .load-line { max-width: 34ch; text-align: center; font: 400 14px/1.5 var(--sans, system-ui), system-ui; color: rgba(255,240,210,.6); }
 .jf-line { color: rgba(255,240,210,.85); font-family: var(--serif, serif); font-size: 20px; opacity: 0; animation: jfIn 1.4s 1s ease-out forwards; }
 @keyframes jfIn { to { opacity: 1; } }
 @keyframes jfFlick { from { transform: scaleY(1) translateY(0); } to { transform: scaleY(1.08) translateY(-1px); } }
@@ -1654,3 +1670,21 @@ body.life-dying .life-steps, .life-ui .world-card.show ~ .life-steps { display: 
 .ts-install:hover, .ts-install:focus-visible { color: var(--gold-hi); border-color: var(--gold); }
 .ts-install[hidden] { display: none; }
 
+/* ---- the nauka, the rath and the viman (js/scene/vehicles.js): getting on and off, and up and down in the air ---- */
+.ride-ui { position: absolute; left: 50%; bottom: 148px; transform: translateX(-50%); z-index: 6; display: grid; justify-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 24px); }
+.ride-say { margin: 0; padding: 7px 14px; border-radius: 12px; background: rgba(7, 11, 26, .78); color: #fff3d6; font-size: 13.5px; text-align: center; }
+.ride-row { display: flex; align-items: center; gap: 10px; }
+.ride-btn, .ride-v { pointer-events: auto; touch-action: manipulation; border: 1px solid var(--gold); background: rgba(14, 10, 24, .82); color: #ffe9a8; font: inherit; cursor: pointer; }
+.ride-btn { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 8px 18px; border-radius: 24px; font-weight: 600; }
+.ride-btn kbd { padding: 1px 7px; border-radius: 6px; background: rgba(255, 215, 122, .18); font: inherit; font-size: 12px; }
+.ride-v { flex: none; width: 50px; height: 50px; border-radius: 50%; padding: 0; display: grid; place-items: center; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ride-v svg { width: 26px; height: 26px; }
+.ride-btn[hidden], .ride-v[hidden], .ride-say[hidden] { display: none; }
+.ride-btn:hover, .ride-btn:focus-visible { background: rgba(120, 70, 10, .88); }
+.ride-btn:focus-visible, .ride-v:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.ride-btn:active, .ride-v:active { background: rgba(160, 110, 20, .9); color: #fff; }
+.view:has(.riding) :is(.life-pad, .yatri-jump, .life-siddhis) { visibility: hidden; }
+@media (hover: none) { .ride-btn kbd { display: none; } }
+@media (max-width: 720px) { .ride-ui { bottom: 174px; } .riding .ride-ui { bottom: 84px; left: auto; right: 14px; transform: none; justify-items: end; max-width: 218px; } .riding .ride-row { flex-wrap: wrap; justify-content: flex-end; } .riding .ride-btn { order: 3; } .view:has(.riding) .life-steps { display: none; } .free-walk:has(.world-card.show) .ride-ui { display: none; } }
+@media (max-height: 480px) and (orientation: landscape) { .ride-ui { bottom: 14px; } }
+body.life-dying .ride-ui, body.birth-on .ride-ui { display: none; }

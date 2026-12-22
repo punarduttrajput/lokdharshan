@@ -3,7 +3,7 @@
 // events stored there, so the verdict never rests on numbers the browser claims. (Offline, the court reads the
 // life's running numbers, kept by the same rules in soul.record.) Pure: no browser API; imports only data and rules.
 // (The server is deployed with trimmed copies of the data files: supabase/deploy/build.mjs writes them.)
-import { rule, verdict, worstWrong, samskaraOf, birthOf, seeded, SIDDHIS, VISIONS, AGE0, SPAN_MAX } from './karma.js';
+import { rule, verdict, nameLost, worstWrong, samskaraOf, birthOf, seeded, SIDDHIS, VISIONS, AGE0, SPAN_MAX } from './karma.js';
 import { SITUATIONS, LAST, ENDINGS, YAKSHA } from '../data/janma.js';
 import { worldFor } from '../data/worlds.js';
 
@@ -99,9 +99,9 @@ export function judgeLife(events, { g, cause = null, last = null, span = SPAN_MA
   L.punya = Math.max(0, L.punya);
   L.cause = cause && { ...cause, protecting: defending(book, cause) };
   // the last thought: only what the life practised comes to mind (live.js lastOptions). The name, to one who knew
-  // it (bhakti, darshan of Vishnu, arpana); the Self, to one who sat in tapas to fifteen or sought knowledge. One
+  // it (bhakti, darshan of Vishnu, arpana) and whose papa has not crowded it out (karma.js nameLost); the Self, to one who sat in tapas to fifteen or sought knowledge. One
   // claimed without that is no last thought at all
-  const can = { name: (L.tags.bhakti || 0) >= 1 || seen.has('darshan:Vishnu') || !!L.tags.arpana,
+  const can = { name: !nameLost(L, seen.has('darshan:Vishnu')),
     self: (L.tags.jnana || 0) >= 1 || gained.size > 0 || tapas0 >= SIDDHIS[0].need || !!L.tags.renounced };
   const lo = LAST.options.find((o) => o.id === last);
   if (lo && can[lo.id] !== false) L.last = lo.id;

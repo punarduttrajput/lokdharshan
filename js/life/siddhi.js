@@ -87,7 +87,7 @@ export function createSiddhis(api, L, M, { onGain, onUse, onShow, onBroken, onBl
   }
 
   // ---- tapas ----
-  function sit() { if (Y.dead || Y.frozen || sitting) return; sitting = true; sitT = 0; Y.sit = 1; Y.keys.clear(); Y.auto = null; tfx.start(); }
+  function sit() { if (Y.dead || Y.frozen || sitting || Y.ride) return; sitting = true; sitT = 0; Y.sit = 1; Y.keys.clear(); Y.auto = null; tfx.start(); }
   function stopSitting(broken) { if (!sitting) return; sitting = false; Y.sit = 0; tfx.stop(broken); if (broken) onBroken?.(); }
 
   function update(dt, t, nearShrine) {
@@ -108,7 +108,7 @@ export function createSiddhis(api, L, M, { onGain, onUse, onShow, onBroken, onBl
     // the siddhis that hold
     for (const id in active) { active[id] -= dt; if (active[id] <= 0) delete active[id]; }
     const lag = active.laghima > 0, gar = active.garima > 0, ani = active.anima > 0, mah = active.mahima > 0, pra = active.prakamya > 0, ish = active.ishitva > 0;
-    Y.light = lag; Y.ghost = pra; Y.speedMul = (lag ? 1.9 : gar ? 0.4 : ani ? 0.85 : 1) * (L.setBoons?.gold ? 1.1 : 1); // (the Jambunada gold all found)
+    Y.light = lag; Y.ghost = pra; Y.speedMul = (lag ? 1.9 : gar ? 0.4 : ani ? 0.85 : 1) * (L.setBoons?.gold ? 1.1 : 1) * (L.swift ? 1.1 : 1); // (the Jambunada gold all found)
     // (sitting in tapas, the yatri rises a little as it deepens: tapasFx.js)
     const nx = SIDDHIS.find((s) => L.tapas < s.need), from = SIDDHIS[SIDDHIS.indexOf(nx) - 1]?.need || 0;
     tfx.update(dt, t, nx ? Math.max(0, Math.min(1, (L.tapas - from) / (nx.need - from))) : 1, L.tags?.renounced ? 0 : SIDDHIS.filter(has).length);
@@ -131,7 +131,7 @@ export function createSiddhis(api, L, M, { onGain, onUse, onShow, onBroken, onBl
     // vashitva's pulse fades over the one it reached
     calmT += dt; calmGlow.material.opacity = Math.max(0, 0.9 - calmT * 0.6); calmGlow.scale.setScalar(4 + calmT * 6);
     // walking on water (a mission): three seconds over the river with laghima
-    if (lag && real.standHeight(Y.pos.x, Y.pos.z) < WL + 0.2) { waterT += dt; if (waterT > 3 && !L.missions.water) onWater?.(); } else waterT = 0;
+    if (lag && !Y.ride && real.standHeight(Y.pos.x, Y.pos.z) < WL + 0.2) { waterT += dt; if (waterT > 3 && !L.missions.water) onWater?.(); } else waterT = 0;
     // the buttons
     for (const e of btns) {
       const [s, b] = e, hide = !has(s), on = active[s.id] > 0, low = L.tejas < s.cost, k = `${hide}${on}${low}`;

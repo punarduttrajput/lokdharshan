@@ -4,7 +4,7 @@
 // NARAKAS (js/data/worlds.js). This file has no imports and touches no browser API: the server's judge and birth
 // functions (supabase/functions) import it too, so both sides read the book by the same rules.
 
-const N = { steal: 0, harm: 2, abandon: 6, noshare: 9, hunt: 15, show: 16, lie: 19, pride: 21, anger: 23, guest: 25, miser: 26 };
+const N = { steal: 0, harm: 2, abandon: 6, noshare: 9, hunt: 15, show: 16, lie: 19, pride: 21, anger: 24, guest: 26, miser: 27, gold: 10, trust: 23 };
 export const NARAKA_FOR = N;
 
 const RULES = {
@@ -47,23 +47,47 @@ const RULES = {
   // (Bhagavata 11.15.33), is a large step in bhakti. A vision of the higher worlds in deep tapas is jnana.
   arpana: () => ({ g: { s: 1 }, tags: ['bhakti', 'bhakti', 'arpana'], note: 'You vowed to offer the fruit of every deed to the Lord' }),
   renounce: () => ({ g: { s: 2 }, tags: ['bhakti', 'bhakti', 'bhakti', 'renounced'], note: 'You laid the siddhis down at the Lord’s feet' }),
-  vision: (d) => ({ punya: 2, g: { s: 1 }, tags: ['jnana'], note: `In deep tapas you saw ${d.name}` }),
+  vision: (d) => ({ punya: 2, g: { s: 1 }, tags: ['jnana', 'vision'], note: `In deep tapas you saw ${d.name}` }),
 };
 export function rule(type, data) { return (RULES[type] || (() => ({})))(data) || {}; }
 
 // ---- the verdict: punya and papa, the gunas, the ways out, how the life ended and the last thought ----
 // (Gita 2.37: slain protecting dharma, heaven; 8.6: the last thought; 9.21: heaven ends; 14.18: the gunas)
+// Vaikuntha has five gates, and the name at the end opens it only to a life that has passed the other four: devotion,
+// surrender (the fruit of every deed, or the siddhis, given up), service, and a clean book. live.js shows them to the
+// player as they are passed, and at the end what was still wanting
+export const BHAKTI_NEED = 8, STAIN = 6; // (six papa and the book is no longer clean: one grave wrong is eight)
+export function gates(L) {
+  const T = L.tags || {}, b = T.bhakti || 0;
+  return [
+    { id: 'devotion', have: Math.min(b, BHAKTI_NEED), need: BHAKTI_NEED, ok: b >= BHAKTI_NEED },
+    { id: 'surrender', ok: !!(T.arpana || T.renounced) },
+    { id: 'service', ok: (T.protect || 0) >= 1 },
+    { id: 'clean', ok: L.papa < STAIN && L.g.s >= L.g.t },
+    { id: 'name', ok: L.last === 'name' },
+  ];
+}
+// does the Lord's name come at the end? Only to one who had it in life (Gita 8.6), and a life heavy with papa crowds
+// it out unless the devotion was as great: 'never', 'crowded', or '' when it comes (judge.js and live.js both ask)
+export function nameLost(L, sawVishnu = false) {
+  const b = L.tags.bhakti || 0;
+  if (b < 1 && !sawVishnu && !L.tags.arpana) return 'never';
+  return L.papa >= STAIN && L.papa > b * 3 ? 'crowded' : '';
+}
 export function verdict(L) {
-  const { s, r, t } = L.g, b = L.tags.bhakti || 0, j = L.tags.jnana || 0;
-  // the name at the end: Vaikuntha for a life of bhakti, or one whose deeds or siddhis were given to the Lord (Phase F)
-  if (L.last === 'name') return (b >= 4 || L.tags.arpana || L.tags.renounced) && s > t ? 'vaikuntha' : 'grace';
+  const { s, r, t } = L.g, j = L.tags.jnana || 0;
+  if (gates(L).every((x) => x.ok)) return 'vaikuntha';
   // (a life under the vow of arpana gave the fruit of even this deed away: Svarga is closed to it, as below)
   if (L.cause?.protecting && !L.tags.arpana) return 'svarga';
   const sattva = s > r && s > t;
-  if (sattva && L.last === 'self' && j >= 2) return 'brahmaloka';
-  if (L.papa > L.punya && L.papa >= 6) return 'naraka';
+  // Satyaloka: knowledge sought long, two of the higher worlds seen, and a clean book
+  if (sattva && L.last === 'self' && j >= 4 && (L.tags.vision || 0) >= 2 && L.papa < STAIN) return 'brahmaloka';
   // offered fruit is not enjoyed in heaven: a life under the vow of arpana does not go to Svarga by its punya
   if (!L.tags.arpana && L.punya >= 20 && L.punya > L.papa * 2 && L.last !== 'family' && L.last !== 'wealth') return 'svarga';
+  // the name, with the gates not passed and no heaven earned: spared, like Ajamila, and born again
+  if (L.last === 'name') return 'grace';
+  // where the good is not twice the wrong, the wrong is what leads
+  if (L.papa >= STAIN && L.papa * 2 > L.punya) return 'naraka';
   return 'bhur';
 }
 // the naraka: the wrong done most often (latest if tied); with none named, the enemy given way to most decides

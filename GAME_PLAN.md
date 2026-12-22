@@ -184,7 +184,7 @@ existing game.
   Walking into a zone names it in a toast.
 - **Where the devatas stand** (`js/data/worlds.js` LAYOUT and ORDER): where the texts put them. The yatra climbs
   from the southern shore to Vishnu as Nara-Narayana at Badarikashrama on the Alakananda, with Narada (SB 5.19);
-  through the Himalaya by the Ganga's gorge to Shiva on Kailasa by Lake Manasa, with Parvati, Ganesha and Kartikeya,
+  through the Himalaya by the Ganga's gorge to the foot of Kailasa by Lake Manasa (Shiva's shrine is on its top, up a way that winds round the mountain), with Parvati, Ganesha and Kartikeya,
   Kubera's Alaka lit on the slopes beyond (SB 4.6, 5.17); over Merumandara's saddle to the eight dikpalas at Meru's
   foot, below their cities on its summit (SB 5.16); round the west; and north to Uttarakuru, where Bhumi Devi's
   shrine faces Varaha lifting the Earth from the sea (SB 5.18). Progress is kept by each place's id, so reordering
@@ -291,6 +291,11 @@ Ways a life ends: a monster's blow, a snakebite, drowning, a fall, starvation, o
 - **An untimely death** can leave you a **preta** for a short time at the cremation ground (Garuda Purana). This is a
   short ghost scene where you see your family perform your rites; rites done well shorten it.
 - Your **last thought** still matters (Gita 8.6): at death you choose what to hold in mind, as Janma does today.
+- **Vaikuntha has five gates** (2026-12-22, `karma.js` `gates`): devotion (bhakti 8), surrender (arpana, or the siddhis laid
+  down), service (one kept safe), a clean book (papa below 6), and the Lord’s name at the end. A life heavy with papa
+  loses the name. Papa of 6 or more that is over half the punya leads to a naraka. Satyaloka asks four of jnana and two visions.
+- **The lures** (`janma.js` stage `lure`, `live.js` `LURES`): seven wrongs that pay at once, each waiting at a place behind a
+  button, never coming unbidden. The option tells the gain; the papa is told only once it is written.
 
 ### 3.5 Yama's court
 The existing Pitriloka world becomes the afterlife hub. You walk the southern road, cross the Vaitarani (by boat if

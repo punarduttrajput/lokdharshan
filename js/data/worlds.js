@@ -100,13 +100,16 @@ function baseTheme(L) {
 // and Bhumi Devi in Uttarakuru, the far north, where she worships Varaha (SB 5.18.34–39), the Varaha of the story
 // beside her. (+x east, +z south: Bharata and the landing are south of Meru, Uttarakuru north)
 const LAYOUT = {
-  bhur: { arrive: [20, 305], vishnu: [8, 240], story0: [0, 196], shiva: [18, 140], dikpalas: [-62, 58],
+  bhur: { arrive: [20, 305], vishnu: [8, 240], story0: [0, 196], shiva: [86, 96], dikpalas: [-62, 58],
     wonder2: [-165, 77], wonder1: [-215, -55], wonder0: [-95, -95], dwellers: [70, -235], story1: [-15, -322], bhumi: [-60, -288], fate: [-130, -245],
     // the stories told of places in Jambudvipa: Gangasagar on the southern shore where the Ganga meets the sea;
     // Madhuvana and Vrindavana by the Yamuna in Bharata's east; Gaurikund below Kailasa; Bhrigu's Sarasvati and
     // Sarama's hills in the dry west; and the race round the world begun at Meru's eastern foot (a run round Meru)
     story8: [-62, 326], story2: [135, 262], story3: [212, 220], story4: [-34, 122], story7: [-272, 96], story6: [-330, -112], story5: [112, -62] },
 };
+// where the path meets a place that stands above it: Shiva's shrine is on Kailasa's top, and the way up to it leaves the
+// path here, at the mountain's foot (realWorlds.js winds it round the mountain)
+const FOOT = { bhur: { shiva: [18, 140] } };
 // and the order the yatra walks them in, where it is not the order they are listed in: up from the southern shore
 // to Badari, through the Himalaya by the Ganga's gorge to Kailasa and Meru, round the west, and on to the north
 // (the path is laid through them in this order; a life's progress is kept by each place's id, not its number)
@@ -128,7 +131,7 @@ function generic(L0) {
   if (L.fate) st.push({ id: 'fate', kind: 'light', color: L.colors[0], kicker: 'At the end of days', title: 'The fate of this world', text: [L.fate] });
   const order = ORDER[L.id]; if (order) st.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   // a winding path: stations zig-zag away from the arrival gate
-  st.forEach((s, i) => { s.pos = LAYOUT[L.id]?.[s.id] || [i === 0 ? 0 : (i % 2 ? -13 : 13) * (0.85 + 0.15 * Math.sin(i)), 44 - i * 23]; });
+  st.forEach((s, i) => { s.pos = LAYOUT[L.id]?.[s.id] || [i === 0 ? 0 : (i % 2 ? -13 : 13) * (0.85 + 0.15 * Math.sin(i)), 44 - i * 23]; const f = FOOT[L.id]?.[s.id]; if (f) s.foot = f; });
   return { zigzag: true, id: L.id, name: L.name, sa: L.sa, back: `#/loka/${L.id}`, theme: themeFor(L), start: { pos: [0, 40, 116], target: [0, 2, 10] }, stations: st };
 }
 

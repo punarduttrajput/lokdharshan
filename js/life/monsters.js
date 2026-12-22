@@ -91,6 +91,8 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
 
   // (realDt: the frame's own time, which a hit-stop or a slow moment does not hold back: the squash of a blow uses it)
   function update(dt, t, dodging, realDt = dt) {
+    // (at sea or in the air the yatri is out of their reach, and lost to them)
+    const hidden = lostTo || !!(Y.ride && Y.ride.kind !== 'rath');
     px.value = renderer.getDrawingBufferSize(dbs).y * camera.projectionMatrix.elements[5] / 2;
     for (const m of list) {
       const f = m.f, K = m.K, d = flat(m.pos, Y.pos); m.t += dt;
@@ -182,6 +184,6 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   const calm = (m) => { if (!foe(m)) return false; m.state = 'dying'; m.calm = true; m.t = 0; return true; };
   // garima: a monster that strikes a yatri as heavy as a mountain is left reeling
   const stun = (m, s = 2.6) => { if (m && m.state !== 'dying' && m.state !== 'gone') { m.state = 'open'; m.t = 0; m.stun = s; } };
-  let nightK = 0, hidden = false;
-  return { add, strike, hits, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { hidden = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; list.forEach(release); list.length = 0; } };
+  let nightK = 0, lostTo = false;
+  return { add, strike, hits, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { lostTo = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; list.forEach(release); list.length = 0; } };
 }

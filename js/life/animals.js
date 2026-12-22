@@ -125,10 +125,10 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
       if (K.shy && a.state !== 'flee' && dYat < K.shy) { a.state = 'flee'; a.t = 0; a.away = Math.atan2(a.pos.x - Y.pos.x, a.pos.y - Y.pos.z); play(a, K.run, 0.2); }
       // the naga rears if you come too close, and goes its way if you stand and let it
       if (K.naga) {
-        if (dYat < 3.2 && a.state !== 'rear' && a.state !== 'go') { a.state = 'rear'; a.t = 0; play(a, K.rear, 0.2); sfx?.('hiss', 0.4); }
+        if (dYat < 3.2 && !Y.ride && a.state !== 'rear' && a.state !== 'go') { a.state = 'rear'; a.t = 0; play(a, K.rear, 0.2); sfx?.('hiss', 0.4); }
         if (a.state === 'rear') { a.heading = Math.atan2(Y.pos.x - a.pos.x, Y.pos.z - a.pos.y);
           // pressed upon, it strikes (once in a while: it is warning, not hunting)
-          if (dYat < 2.2 && Y.speed > 0.3 && t - (a.bit || -99) > 4) { a.bit = t; play(a, K.rear, 0.05); onBite?.(a); }
+          if (dYat < 2.2 && !Y.ride && Y.speed > 0.3 && t - (a.bit || -99) > 4) { a.bit = t; play(a, K.rear, 0.05); onBite?.(a); }
           if (dYat > 4.5) { a.state = 'rest'; a.wait = 2; play(a, K.idle[0]); }
           else if (a.t > 3 && Y.speed < 0.2 && !a.spared && !a.hurt) { a.spared = true; a.state = 'go'; a.t = 0; a.away = a.heading + Math.PI; play(a, K.walk); onSpare?.(a); } }
       }
@@ -151,7 +151,7 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
       if (near) a.mixer?.update(dt);
     }
     // the prompt to feed a cow
-    const cow = nearest(4.5, (x) => x.K.tend && t - x.tended >= 90);
+    const cow = !Y.ride && nearest(4.5, (x) => x.K.tend && t - x.tended >= 90);
     if (!!cow !== !!prompt?.on) { prompt?.set(!!cow); }
   }
   function turn(a, want, dt) { let d = want - a.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); a.heading += d * Math.min(1, dt * 4); }

@@ -18,10 +18,11 @@ import { createBirth } from './birth.js';
 import { createWeather } from './weather.js';
 import { createWaterfall } from './waterfall.js';
 import { createSound } from './sound.js';
-import { gfxChoice, gfxLow, gfxLite, gfxPR, frameGate } from './gfx.js';
+import { gfxChoice, gfxLow, gfxLite, gfxPR, frameGate, fitFor, saveFit } from './gfx.js';
 import { t } from '../i18n/index.js';
 import { ICON } from './icons.js';
 import { createWorldMap } from './worldMap.js';
+import { createVehicles } from './vehicles.js';
 
 // ---- small helpers ----
 const C = (h) => new THREE.Color(h);
@@ -49,7 +50,9 @@ const STEP = 0.8, REACH = 2.8, JUMP = 8, GRAVITY = 22;
 // weather: a life in Bhurloka has seasons (weather.js); reduceFlash() tells whether the player asked for less flashing
 // relics: { found(i), onFind(i, ruin) } for the palm-leaf manuscripts the ruins keep (realWorlds.js ruins)
 // finds: { found(id), onFind(item), onFollow(item), night() } for the things to be found (realWorlds.js finds)
-export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, life, startAt = 0, nextPlace, mapMarks, mapPanel, onDiscover, finds = null, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
+// settled: onReady waits until the world has finished arriving and its quality is chosen (a life's veil hides both);
+// bornNow: a birth is made ready behind the veil, and birth() plays it
+export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, life, settled = false, bornNow = false, startAt = 0, nextPlace, mapMarks, mapPanel, onDiscover, finds = null, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(gfxPR()); // Graphics: Low draws no extra pixels, a phone at most 1.5 a pixel (gfx.js)
@@ -180,7 +183,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   if (world.id !== 'bhur') scene.add(cloud(T.kind === 'naraka' ? 2600 : real ? 260 : 1600, (i, c) => { c.set(T.motes).multiplyScalar(0.6 + Math.random() * 0.8); return { p: [(Math.random() - 0.5) * 180, Math.random() * 40, centre.y + (Math.random() - 0.5) * (span * 2 + 60)], s: 0.8 + Math.random() * 1.8 }; }, pointsMat(T.rise * 1.2, 40)));
 
   // ---- the path of lamps that links the stations ----
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, ST[0].pos[1] + 30), ...ST.map((s) => new THREE.Vector3(s.pos[0], 0, s.pos[1]))], false, 'centripetal');
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, ST[0].pos[1] + 30), ...ST.map((s) => new THREE.Vector3((s.foot || s.pos)[0], 0, (s.foot || s.pos)[1]))], false, 'centripetal');
   {
     const L = curve.getLength(), n = Math.floor(L / 2.2);
     scene.add(cloud(n * 2, (i, c) => {
@@ -431,7 +434,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   ST.forEach((s, i) => {
     const g = new THREE.Group(); g.position.set(s.pos[0], heightAt(s.pos[0], s.pos[1]) * (real ? 1 : 0.2), s.pos[1]);
     // face the station toward the approaching path
-    const prev = i ? ST[i - 1].pos : [s.pos[0], s.pos[1] + 30];
+    // (one that stands above the path looks the way its climb comes up, with Meru beyond: Shiva's on Kailasa)
+    const prev = s.foot ? [0, 0] : i ? ST[i - 1].foot || ST[i - 1].pos : [s.pos[0], s.pos[1] + 30];
     if (s.kind !== 'river' && s.kind !== 'narakas') g.rotation.y = Math.atan2(prev[0] - s.pos[0], prev[1] - s.pos[1]);
     // a naturalistic world may build the station itself, and place its devatas with the shared statue maker
     const view = real?.station(s, g, { statue: (def, holder, opts) => statues.push(makeStatue(def, holder, opts)) }) || (B[s.kind] || B.landmark)(s, g);
@@ -564,6 +568,12 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       shalagrama: { glow: '#a8d4ff', size: 2.4, make: () => new THREE.Mesh(own(new THREE.SphereGeometry(0.22, 14, 10).scale(1, 0.8, 1)), M('#17171c', { roughness: 0.2, metalness: 0.3 })) },
       leaf: { glow: '#ffd77a', size: 3.2, make: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(leafGeo, leafMat)); for (const y of [-0.075, 0.075]) { const b = new THREE.Mesh(boardGeo, boardMat); b.position.y = y; g.add(b); } return g; } },
       gold: { glow: '#ffcf5a', size: 2.6, make: () => new THREE.Mesh(own(new THREE.DodecahedronGeometry(0.2, 0)), M('#f2c24a', { metalness: 1, roughness: 0.22, emissive: '#5a3a00', emissiveIntensity: 0.5 })) },
+      // a conch, white and rose, its spire wound; a golden flower of Nandana, open in the air
+      shankha: { glow: '#ffe9e0', size: 3, make: () => { const g = new THREE.Group(), w = M('#f6ece0', { roughness: 0.35 }), r = M('#e39a8c', { roughness: 0.4 });
+        for (let k = 0; k < 9; k++) { const u = k / 8, b = new THREE.Mesh(own(new THREE.SphereGeometry(0.3 * Math.sin(0.35 + u * 2.5) + 0.04, 14, 10)), w); b.position.set(Math.sin(k * 1.4) * 0.05, -0.32 + u * 0.72, Math.cos(k * 1.4) * 0.05); b.scale.y = 0.62; g.add(b); }
+        const lip = new THREE.Mesh(own(new THREE.SphereGeometry(0.2, 14, 10).scale(0.5, 1.2, 0.3)), r); lip.position.set(0, -0.06, 0.25); g.add(lip); g.rotation.z = 0.5; const o = new THREE.Group(); o.add(g); return o; } },
+      parijata: { glow: '#ffd76a', size: 13, make: () => { const g = new THREE.Group(), p = M('#ffcf5a', { roughness: 0.4, emissive: '#c67a10', emissiveIntensity: 0.6, side: THREE.DoubleSide }), geo = own(new THREE.SphereGeometry(1, 12, 8).scale(0.42, 0.1, 1).translate(0, 0, 1));
+        for (let k = 0; k < 8; k++) { const q = new THREE.Mesh(geo, p); q.rotation.set(-0.45, k * 0.785, 0, 'YXZ'); g.add(q); } g.add(new THREE.Mesh(own(new THREE.SphereGeometry(0.4, 12, 8)), M('#e0562e', { emissive: '#7a1e08' }))); return g; } },
       veda: { glow: '#ffe3a8', size: 3, make: () => { const g = new THREE.Group(); const b = new THREE.Mesh(own(new THREE.BoxGeometry(0.62, 0.16, 0.42)), M('#a3262a', { roughness: 0.7 })); g.add(b); const band = new THREE.Mesh(own(new THREE.BoxGeometry(0.64, 0.17, 0.08)), M('#e0b24a', { metalness: 0.9, roughness: 0.3 })); g.add(band); return g; } },
     };
     const items = real.finds.filter((q) => LOOK[q.set] && !finds.found(q.id)).map((q, i) => {
@@ -581,20 +591,31 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       lost.forEach((q, i) => {
         const root = new THREE.Group(), m = clone(gl.scene); m.scale.setScalar(sc); m.position.y = -box.min.y * sc; m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); root.add(m); scene.add(root);
         const mixer = new THREE.AnimationMixer(m), acts = {}; for (const clip of gl.animations) acts[clip.name.split('|').pop()] = mixer.clipAction(clip);
-        // (home already: in the village, at its own place round the edge of the yard)
-        const pen = village ? new THREE.Vector2(village.x + Math.sin(i * 0.9 + 2) * 15, village.z + Math.cos(i * 0.9 + 2) * 15) : new THREE.Vector2(q.x, q.z);
-        const home = finds.found(q.id), c = { q, root, mixer, acts, cur: null, state: home ? 'home' : 'lost', pos: home ? pen.clone() : new THREE.Vector2(q.x, q.z), pen, heading: i, shine: null };
+        // (home already: at its own place in the cattle shed or its pen)
+        const P = real.pens?.[i], pen = P ? new THREE.Vector2(P.x, P.z) : new THREE.Vector2(q.x, q.z);
+        const home = finds.found(q.id), c = { q, root, mixer, acts, cur: null, state: home ? 'home' : 'lost', pos: home ? pen.clone() : new THREE.Vector2(q.x, q.z), pen, gate: P ? new THREE.Vector2(P.gate.x, P.gate.z) : pen, way: home ? 1 : 0, rest: P?.h ?? i, heading: home && P ? P.h : i, shine: null, stuck: 0, turn: 0, y: null };
         if (!home) { c.shine = glow('#fff1c8', 3, 0.5); c.shine.position.y = 3.2; root.add(c.shine); }
         herd.push(c); act(c, 'Idle'); mixer.update(Math.random() * 3);
       });
     }).catch((e) => console.warn('The lost cows did not come', e));
+    // a step the way it wants to go, or as near to it as the walls allow: it keeps to the side it began to go round by,
+    // and never climbs what is in its way (real.open: a wall is no ground). Held fast for three seconds, it is let through
+    const stepCow = (c, dx, dz, s) => {
+      const a0 = Math.atan2(dx, dz), side = c.turn || 1;
+      for (const a of [0, 0.5 * side, 1 * side, 1.5 * side, -0.5 * side, -1 * side, -1.5 * side, 2.1 * side]) {
+        const sx = Math.sin(a0 + a), sz = Math.cos(a0 + a);
+        if (!(real.open(c.pos.x + sx * s, c.pos.y + sz * s) && real.open(c.pos.x + sx * (s + 1.3), c.pos.y + sz * (s + 1.3)))) continue;
+        c.pos.x += sx * s; c.pos.y += sz * s; if (a) c.turn = Math.sign(a); else if (Math.random() < 0.02) c.turn = 0; c.stuck = Math.max(0, c.stuck - s * 0.1); return a0 + a;
+      }
+      c.turn = -side; return null;
+    };
     const act = (c, name) => { const a = c.acts[name]; if (!a || c.cur === a) return; a.reset().fadeIn(0.4).play(); c.cur?.fadeOut(0.4); c.cur = a; };
     const tick = (dt, t) => {
       const night = finds.night?.() ?? 0;
       for (let k = items.length - 1; k >= 0; k--) { const it = items[k], q = it.q, shown = !q.night || night > 0.5;
         it.g.visible = shown; if (!shown) continue;
         it.g.rotation.y = t * 0.8 + it.i; it.g.position.y = q.y + 0.5 + Math.sin(t * 2 + it.i) * 0.1; it.shine.material.opacity = 0.55 + 0.25 * Math.sin(t * 3 + it.i);
-        if (Math.hypot(Y.pos.x - q.x, Y.pos.z - q.z) < 1.7 && Math.abs(Y.foot - q.y) < 1.2) { scene.remove(it.g); items.splice(k, 1); sound?.play('found', 0.5, { dur: 5 }); finds.onFind(q); }
+        if (q.sky ? Math.hypot(Y.pos.x - q.x, Y.foot - q.y, Y.pos.z - q.z) < 9 : Math.hypot(Y.pos.x - q.x, Y.pos.z - q.z) < 1.7 && Math.abs(Y.foot - q.y) < 1.2) { scene.remove(it.g); items.splice(k, 1); sound?.play('found', 0.5, { dur: 5 }); finds.onFind(q); }
       }
       let n = 0;
       for (const c of herd) {
@@ -603,12 +624,15 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         else if (c.state === 'follow') {
           // (in a line behind the yatri; at the village, home)
           const back = 3 + n++ * 2.4; to = c.to || (c.to = new THREE.Vector2()); to.set(Y.pos.x - Math.sin(Y.heading) * back, Y.pos.z - Math.cos(Y.heading) * back);
-          if (village && Math.hypot(c.pos.x - village.x, c.pos.y - village.z) < 26) { c.state = 'home'; finds.onFind(c.q); }
+          // (left far behind, by a rath or over a mountain, it comes up again on its own, out of the yatri's sight)
+          { const far = Math.hypot(to.x - c.pos.x, to.y - c.pos.y); if (!Y.ride && (far > 80 || (far > 25 && c.stuck > 3))) { const bx = Y.pos.x - Math.sin(Y.heading) * 16, bz = Y.pos.z - Math.cos(Y.heading) * 16; if (real.open(bx, bz)) { c.pos.set(bx + n * 0.4, bz); c.stuck = 0; c.y = null; } } }
+          if (village && Math.hypot(c.pos.x - village.x, c.pos.y - village.z) < 34) { c.state = 'home'; finds.onFind(c.q); }
         }
-        if (c.state === 'home') to = c.pen;
-        if (to) { const dx = to.x - c.pos.x, dz = to.y - c.pos.y, d = Math.hypot(dx, dz); if (d > 0.6) { sp = Math.min(d * 1.6, c.state === 'home' ? 1.6 : 11); c.pos.x += (dx / d) * sp * dt; c.pos.y += (dz / d) * sp * dt; const want = Math.atan2(dx, dz); c.heading += Math.atan2(Math.sin(want - c.heading), Math.cos(want - c.heading)) * Math.min(1, dt * 5); } }
+        if (c.state === 'home') { if (!c.way && c.pos.distanceTo(c.gate) < 2) c.way = 1; to = c.way ? c.pen : c.gate; }
+        if (to) { const dx = to.x - c.pos.x, dz = to.y - c.pos.y, d = Math.hypot(dx, dz); if (d > 0.6) { sp = Math.min(d * 1.6, c.state === 'home' ? 2.6 : 11); let want = stepCow(c, dx, dz, sp * dt); if (want == null) { c.stuck += dt; want = Math.atan2(dx, dz); if (c.stuck > 3) { c.pos.x += (dx / d) * 1.2 * dt; c.pos.y += (dz / d) * 1.2 * dt; } else sp = 0; } c.heading += Math.atan2(Math.sin(want - c.heading), Math.cos(want - c.heading)) * Math.min(1, dt * 5); }
+          else if (c.state === 'home' && c.way) c.heading += Math.atan2(Math.sin(c.rest - c.heading), Math.cos(c.rest - c.heading)) * Math.min(1, dt * 1.5); }
         act(c, sp > 4.5 ? 'Run' : sp > 0.4 ? 'WalkSlow' : 'Idle');
-        c.root.position.set(c.pos.x, real.standHeight(c.pos.x, c.pos.y), c.pos.y); c.root.rotation.y = c.heading;
+        { const gy = real.floorHeight(c.pos.x, c.pos.y); c.y = c.y == null || Math.abs(gy - c.y) > 3 ? gy : c.y + (gy - c.y) * (1 - Math.exp(-9 * dt)); c.root.position.set(c.pos.x, c.y, c.pos.y); } c.root.rotation.y = c.heading;
         if (c.shine) c.shine.material.opacity = 0.35 + 0.15 * Math.sin(t * 2 + n);
       }
     };
@@ -625,7 +649,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     tickers.add((dt, t) => fall.update(t));
   });
   if (Y && life) lifeSys = life({ scene, own, time, renderer, camera, controls, glowTex, Y, real, container, weather, sfx: (n, v, o) => sound?.play(n, v, o),
-    ground: (x, z) => real.standHeight(x, z), walkable: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
+    // (for its creatures and its cart: the ground, and never a wall or a roof; stands: where the yatri's own feet may be)
+    ground: (x, z) => real.floorHeight(x, z), walkable: (x, z) => real.open(x, z), stands: (x, z) => real.walkable(x, z, real.standHeight(x, z)),
     stations: stations.map((st, i) => ({ i, s: st.s, x: st.g.position.x, z: st.g.position.z, r: Y.spots[i].r, yard: Y.spots[i].yard, at: Y.spots[i].at })), trail: Y.trail });
   let earT = -1;
   function ambience(t) {
@@ -655,7 +680,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const WALK = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'run', ShiftRight: 'run' };
   // ---- a jump, or a climb onto a ledge in front (Space; the touch button beside run) ----
   function jump() {
-    if (!Y || Y.dead || Y.frozen || Y.air || Y.mantle || Y.sit) return;
+    if (!Y || Y.dead || Y.frozen || Y.air || Y.mantle || Y.sit || Y.ride) return;
     // a ledge just ahead, higher than a step but within reach of the hands: climb onto it
     for (const d of [1.2, 1.8, 2.4]) {
       const ax = Y.pos.x + Math.sin(Y.heading) * d, az = Y.pos.z + Math.cos(Y.heading) * d, top = real.standHeight(ax, az), rise = top - Y.foot;
@@ -667,6 +692,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   }
   const onWalkKey = (e) => {
     if (!Y || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
+    // (in the viman, Space rises and C comes down: vehicles.js)
+    const lift = Y.ride?.K.flies || e.type === 'keyup' ? { Space: 'up', KeyC: 'down' }[e.code] : null;
+    if (lift && (Y.ride || Y.keys.has(lift))) { if (e.type === 'keydown') { Y.keys.add(lift); e.preventDefault(); } else Y.keys.delete(lift); return; }
     if (e.key === ' ' || e.code === 'Space') { if (e.type === 'keydown' && !e.repeat) { e.preventDefault(); jump(); } return; }
     const k = WALK[e.code] || (e.key === 'Shift' ? 'run' : WALK[e.key]); if (!k) return;
     if (e.type === 'keydown') { Y.keys.add(k); if (k !== 'run') Y.auto = Y.held = null; if (e.key.startsWith('Arrow')) e.preventDefault(); } else Y.keys.delete(k);
@@ -710,10 +738,17 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // (the long walk is a run the legs can keep up with: yatri.js steps the feet to the ground covered)
     const target = amount > 0.05 ? (Y.auto?.far && amount ? 14 : run ? 13 : 6.5) * amount * (Y.speedMul || 1) : 0;
     // speed and heading eased by 1 − e^(−rate·dt): the same feel at 30 frames a second as at 144
-    Y.speed += (target - Y.speed) * (1 - Math.exp(-6 * dt));
-    if (amount > 0.05) { mv.normalize(); const want = Math.atan2(mv.x, mv.z); let dh = want - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * (1 - Math.exp(-10 * dt)); }
     const px = Y.pos.x, pz = Y.pos.z;
     Y.moved ??= 0;
+    // riding, the vehicle has the reins (vehicles.js): the yatri stands in it, and only the camera below is the walk's
+    if (Y.ride) {
+      controls.minDistance = Y.camTo ? 5 : Y.ride.K.cam * 0.7;
+      V.drive(dt, t, amount > 0.05 ? Math.atan2(mv.x, mv.z) : Y.heading, amount, run); ambience(t);
+      Y.y.root.position.set(Y.pos.x, Y.vy, Y.pos.z); Y.y.root.rotation.set(Y.tilt?.[0] || 0, Y.heading, Y.tilt?.[1] || 0, 'YXZ'); Y.y.update(dt, 0, t, 0, 0, 0);
+    } else {
+    if (Y.minD == null) controls.minDistance = 5;
+    Y.speed += (target - Y.speed) * (1 - Math.exp(-6 * dt));
+    if (amount > 0.05) { mv.normalize(); const want = Math.atan2(mv.x, mv.z); let dh = want - Y.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); Y.heading += dh * (1 - Math.exp(-10 * dt)); }
     if (Y.speed > 0.01) {
       nxt.set(Y.pos.x + Math.sin(Y.heading) * Y.speed * dt, 0, Y.pos.z + Math.cos(Y.heading) * Y.speed * dt);
       // walk around station cores: a step into one keeps only its sideways part, and a step straight at its
@@ -780,6 +815,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // in the air the body leans into the leap; on landing it dips (the sage has no clip for either: a pose, Y.land)
     Y.y.root.position.set(Y.pos.x, Y.vy - (Y.land || 0) * 0.6, Y.pos.z); Y.y.root.rotation.set(Y.air ? 0.16 : Y.mantle ? -0.25 : 0, Y.heading, 0);
     Y.y.update(dt, Y.speed / 6.5, t, 0, Y.sit || 0, Y.speed);
+    }
     // the camera travels with the yatri; while walking (and not being dragged) it swings gently back behind them
     const dx = Y.pos.x - px, dz = Y.pos.z - pz, dy = Y.vy + 2.4 - controls.target.y;
     Y.moved += Math.hypot(dx, dz); // how far the yatri has walked in all (the first-walk guide waits for a few steps)
@@ -787,12 +823,21 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // over the shoulder (the camera-systems skill: the framing eased by 1 − e^(−rate·dt)): the view is aimed a little to
     // the yatri's right, so they stand left of centre with the way ahead open; in a fight it centres and pulls back,
     // so the monsters are seen. The camera moves with any change of the offset, so the orbit itself never drifts
-    const fight = !!Y.busy?.(), shWant = fight || Y.sit ? 0 : CAM.shoulder;
+    const fight = !!Y.busy?.(), shWant = fight || Y.sit || Y.ride || Y.inside ? 0 : CAM.shoulder;
     Y.sh = (Y.sh ?? shWant) + (shWant - (Y.sh ?? shWant)) * (1 - Math.exp(-3 * dt));
     const ox = right.x * Y.sh, oz = right.z * Y.sh, ddx = ox - (Y.shx || 0), ddz = oz - (Y.shz || 0); Y.shx = ox; Y.shz = oz;
     camera.position.x += ddx; camera.position.z += ddz;
     controls.target.set(Y.pos.x + ox, Y.vy + CAM.up0, Y.pos.z + oz);
     if (fight) { const off = camOff.subVectors(camera.position, controls.target), d = off.length(); if (d < CAM.fight) camera.position.copy(controls.target).addScaledVector(off.normalize(), d + (CAM.fight - d) * (1 - Math.exp(-2 * dt))); }
+    // a while after getting on or off, or going out of a door, the camera finds its new distance and height
+    if (Y.camTo) {
+      const Q = Y.camTo, e = 1 - Math.exp(-3 * dt), off = camOff.subVectors(camera.position, controls.target), d = Math.hypot(off.x, off.z) || 1, k = (d + (Q.d - d) * e) / d;
+      if (Y.dragging || (Q.t -= dt) <= 0) Y.camTo = null; else camera.position.set(controls.target.x + off.x * k, controls.target.y + off.y + (Q.up - off.y) * e, controls.target.z + off.z * k);
+    }
+    // in a house's room the roof is off and the view comes down from above, over the walls
+    { const inside = !Y.ride && !!real.indoors?.(Y.pos.x, Y.pos.z); if (Y.inside && !inside) Y.camTo = { d: CAM.back, up: CAM.up - CAM.up0, t: 1.6 }; Y.inside = inside;
+      const off = camOff.subVectors(camera.position, controls.target), polar = Math.atan2(Math.hypot(off.x, off.z), off.y); Y.polar ??= 1.42;
+      if (inside) Y.polar = Math.max(0.72, Math.min(Y.polar, polar + 0.02) - dt * 1.6); else Y.polar = Math.min(1.42, Y.polar + dt * 1.4); controls.maxPolarAngle = Y.polar; }
     // only when heading forward (or walking to a station): swinging behind a sidestep would turn it into a circle
     if (Y.speed > 0.5 && !Y.dragging && (iy > 0.3 || (Y.auto && amount > 0.05 && Math.abs(ix) + Math.abs(iy) < 0.05))) {
       const off = camOff.subVectors(camera.position, controls.target), dist = Math.hypot(off.x, off.z), cur = Math.atan2(off.x, off.z), behind = Y.heading + Math.PI;
@@ -812,16 +857,33 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         if (Math.abs(da) < 0.01 && Math.abs(dh) < 0.01) Y.face = null;
       }
     }
-    camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 1.2);
+    // (on a mountain's side the view is drawn in toward the yatri instead: drawnIn, below)
+    if (!steepHere()) camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 1.2);
     // inside the cave's hall the camera is kept within it, and may come closer than it otherwise would
     if (real?.camClamp?.(camera.position, controls.target)) { if (Y.minD == null) Y.minD = controls.minDistance; controls.minDistance = 1.2; }
     else if (Y.minD != null) { controls.minDistance = Y.minD; Y.minD = null; }
     // reaching a station opens it; walking well away from it closes it
     let near = -1, best = 1e9;
-    Y.spots.forEach((s, i) => { const d = Math.hypot(Y.pos.x - s.x, Y.pos.z - s.z); if (d < s.open && d < best) { best = d; near = i; } });
+    // (not one ridden or flown past: a shrine is come to on foot)
+    if (!Y.ride) Y.spots.forEach((s, i) => { const d = Math.hypot(Y.pos.x - s.x, Y.pos.z - s.z); if (d < s.open && d < best) { best = d; near = i; } });
     // on the way to a chosen station, the ones passed by stay closed
     if (near >= 0 && near !== current && !(Y.auto && Y.auto.i != null && near !== Y.auto.i)) arrive(near);
     else if (near < 0 && current >= 0 && !(Y.auto && Y.auto.i === current)) { /* not while still on the way to it */ const s = Y.spots[current]; if (Math.hypot(Y.pos.x - s.x, Y.pos.z - s.z) > s.open + 5) { current = -1; stations.forEach((st) => st.label.element.classList.remove('here')); onLeave?.(); } }
+  }
+
+  // ---- the nauka, the rath and the viman (vehicles.js), where the world has a place for them ----
+  const V = Y && real?.moorings?.length ? createVehicles({ scene, own, real, Y, container, glow, sound }) : null;
+  if (V) tickers.add((dt, t) => V.update(dt, t));
+  // on Kailasa, and beside a house, what stands between the camera and the yatri would hide them: for the drawing of a
+  // frame the camera is brought in along its own line to this side of it (and put back, so the orbit never drifts)
+  const steepHere = () => !!real?.mountain?.at(Y.pos.x, Y.pos.z) && !(Y.ride?.high > 12);
+  const pullOff = new THREE.Vector3(); let pull = 1;
+  function drawnIn(dt) {
+    if (!Y || !real?.cover || flight) return false;
+    const T = controls.target, P = camera.position; let f = 1;
+    if (!Y.inside) for (let k = 2; k <= 14; k++) { const q = k / 14; if (real.cover(T.x + (P.x - T.x) * q, T.z + (P.z - T.z) * q) + 0.7 > T.y + (P.y - T.y) * q) { f = Math.max(0.16, (k - 1.4) / 14); break; } }
+    pull += (f - pull) * (1 - Math.exp(-(f < pull ? 14 : 2.5) * dt)); if (pull > 0.995) return false;
+    P.sub(pullOff.subVectors(P, T).multiplyScalar(1 - pull)); return true;
   }
 
   // ---- the map (worldMap.js): a small one in the corner, the whole land when opened; no guide walks the yatri ----
@@ -830,7 +892,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     return { x, z, r: Math.max(...Y.spots.map((s) => Math.hypot(s.x - x, s.z - z))) + 80 }; })();
   const map = Y ? createWorldMap({ container, world, real, bounds: mapBounds, Y, titles: stations.map((st) => st.s.title),
     spots: Y.spots.map((sp, i) => ({ x: sp.x, z: sp.z, r: sp.r, id: stations[i].s.id })),
-    nextPlace: nextPlace || (() => -1), marks: mapMarks || (() => []), onDiscover: onDiscover, extraPanel: mapPanel }) : null;
+    nextPlace: nextPlace || (() => -1), marks: () => [...(mapMarks?.() || []), ...(V?.marks() || []), ...(real?.mountain ? [{ kind: 'ride', x: real.mountain.foot.x, z: real.mountain.foot.z, label: t('The way up Kailasa'), hidden: true }] : [])], onDiscover: onDiscover, extraPanel: mapPanel }) : null;
   // ---- post-processing: a soft bloom on everything that glows ----
   // in daylight only the brightest highlights (gold, lamps, the sun's glints) bloom
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), real ? 0.32 : 0.75, real ? 0.4 : 0.55, real ? 0.92 : 0.78);
@@ -848,9 +910,9 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // its water (water.js): clear shallows, the sun's glitter, and on a computer the world mirrored in it
   const waterFx = real?.water ? createWater({ renderer, scene, camera, own }, real.water, { lite: gfxLite() }) : null;
 
-  function resize() { const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  function resize() { const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); B0?.resize(w, h);
     const narrow = w < 700; camera.fov = narrow ? 64 : Y ? 55 : 52; /* (the free walk keeps its narrower lens: above) */ camera.updateProjectionMatrix(); statues.forEach((st) => st.U && (st.U.uScale.value = h / 420)); scaleNow = h / 420; }
-  let scaleNow = 1;
+  let scaleNow = 1, B0 = null; // (B0: a birth, made ready or playing: birth.js)
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
 
   // ---- walking: fly the camera along a gentle arc to a station ----
@@ -882,7 +944,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // walking freely: to any point of the land (a mission's site), along the path and then straight to it
   // the yatri set down at a point at once (prapti; coming back from another world), the camera with them
   function place(x, z, heading) {
-    if (!Y) return;
+    if (!Y) return; V?.leave(); Y.camTo = null;
     Y.pos.set(x, real.standHeight(x, z), z); Y.vy = Y.foot = Y.pos.y; Y.air = false; Y.mantle = null; Y.fall = 0; Y.auto = Y.held = null; Y.speed = 0; if (heading != null) Y.heading = heading;
     // the camera comes too: behind the way the yatri faces, at its usual distance and height
     const h = Y.heading; camera.position.set(x - Math.sin(h) * CAM.back, Y.pos.y + CAM.up, z - Math.cos(h) * CAM.back); controls.target.set(Y.pos.x, Y.pos.y + CAM.up0, Y.pos.z); Y.shx = Y.shz = 0; Y.sh = 0;
@@ -954,8 +1016,14 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     shakeOff.set((Math.sin(q * 41) + Math.sin(q * 67.3)) * 0.3 * s, (Math.sin(q * 53.1) + Math.sin(q * 29.7)) * 0.2 * s, (Math.sin(q * 47.9) + Math.sin(q * 71.2)) * 0.3 * s);
     camera.position.add(shakeOff); return true;
   }
-  renderer.setAnimationLoop((now) => {
-    const t0 = clock.getElapsedTime(), still = !first && isStill(now, t0) && !trauma;
+  let opened = !settled, openBy = 0, bornRuns = false, soloAt = 0;
+  const loop = (now) => {
+    const t0 = clock.getElapsedTime(), still = !first && opened && isStill(now, t0) && !trauma;
+    // a birth has a small scene of its own: while it plays (or waits, ready, under the veil) the world is not drawn
+    if (B0?.solo) {
+      if (!gate(now)) return; const dt = bornRuns ? Math.min(0.1, (now - soloAt) / 1000) : 0; soloAt = now; lastT = t0; probe = null;
+      B0.update(dt); if (B0.solo) { renderer.render(B0.scene, B0.camera); return; }
+    }
     if (!gate(now, still)) return;
     const t = t0; time.value = reduce ? 0 : t;
     if (flight) {
@@ -964,6 +1032,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       controls.target.lerpVectors(flight.t0, flight.t1, e);
       if (k >= 1) { const f = flight; flight = null; f.then?.(); }
     }
+    const dtF = Math.max(0, t - lastT);
     if (Y) { walk(Math.min(0.05, t - lastT), t); map?.update(t); lifeSys?.update(Math.min(0.05, t - lastT), t); }
     for (const f of tickers) f(Math.min(0.05, t - lastT), t); // (a birth being shown, the weather: things that play over the world)
     if (weather && Y) weather.update(Math.min(0.05, t - lastT), Y.pos);
@@ -991,13 +1060,17 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // only nearby stations are named, so distant labels never pile up
     stations.forEach((st, i) => { const far = i === current || camera.position.distanceTo(st.g.position) > 52; if (st.far !== far) { st.far = far; st.label.element.classList.toggle('far', far); } });
     pits.forEach((p, i) => { p.disk.rotation.z = t * (0.4 + (i % 3) * 0.15); p.glow.material.opacity = 0.55 + 0.25 * Math.sin(t * 1.7 + i); });
-    const shook = shaken(now);
+    const near = drawnIn(Math.min(0.05, dtF)), shook = shaken(now);
     waterFx?.update(t);
     composer.render(); labels.render(scene, camera);
     if (shook) camera.position.sub(shakeOff);
-    if (first) { first = false; onReady?.(); }
-    adapt(t, still);
-  });
+    if (near) camera.position.add(pullOff);
+    if (first) { first = false; openBy = t + 20; if (opened) onReady?.(); }
+    B0?.update(0);
+    if (opened) { adapt(t, still); return; }
+    // (the veil is still up: the world settles, then its quality is chosen; never longer than twenty seconds)
+    if ((!real?.settling && fit(t)) || t > openBy) { opened = true; probe = null; if (bornNow && Y && !reduce) readyBirth(); onReady?.(); }
+  };
 
   // ---- adaptive resolution: a world that cannot keep up renders fewer pixels, never below the screen's own size;
   // one that later keeps up with room to spare wins them back, a step at a time, never to a size that was too slow ----
@@ -1006,6 +1079,31 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const PR_MAX = renderer.getPixelRatio();
   let probe = null, prevT = -1, ceil = Infinity, lite = false;
   const setPR = (pr) => { renderer.setPixelRatio(pr); composer.setPixelRatio(pr); PR.value = pr; resize(); };
+  // Auto, and still too slow at the screen's own size: the shadows and the bloom go
+  function goLite() {
+    lite = true; renderer.shadowMap.enabled = false; bloom.enabled = false; if (waterFx) waterFx.off = true; container.classList.toggle('graded', !!Y);
+    scene.traverse((o) => [].concat(o.material || []).forEach((m) => { m.needsUpdate = true; }));
+  }
+  const area = () => container.clientWidth * container.clientHeight;
+  const keepFit = () => saveFit(world.id, area(), { pr: renderer.getPixelRatio(), lite, off: !!waterFx?.off });
+  const applyFit = () => { const f = fitFor(world.id, area()); if (!f) return false; if (f.off && waterFx) waterFx.off = true; if (f.lite) goLite(); if (f.pr < renderer.getPixelRatio()) setPR(Math.max(1, f.pr)); return true; };
+  // the quality chosen behind the veil: a few frames are timed, and what is too slow given up, all at once if far too
+  // slow; true once a measure changes nothing (or after seven seconds). A device already measured starts from its fit
+  let known = false, fitEnd = 0, skip = 0, fitPrev = 0, fitFt = [];
+  function fit(t) {
+    if (!fitEnd) { fitEnd = t + 7; skip = 2; }
+    if (skip-- > 0) { fitPrev = t; return known && skip < 0; }
+    if (known) return true;
+    fitFt.push(t - fitPrev); fitPrev = t; if (fitFt.length < 5) return t > fitEnd;
+    const fps = 1 / Math.max(1e-4, fitFt.sort((a, b) => a - b)[2]), pr = renderer.getPixelRatio(), auto = gfxChoice() === 'auto'; fitFt = []; skip = 2;
+    if (fps >= 45) { keepFit(); return true; }
+    if (auto && fps < 18 && !lite) { goLite(); if (pr > 1) setPR(1); }
+    else if (auto && waterFx?.mirror && !waterFx.off) waterFx.off = true;
+    else if (pr > 1) setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25)));
+    else if (auto && fps < 30 && !lite) goLite();
+    else { keepFit(); return true; }
+    keepFit(); return t > fitEnd;
+  }
   function adapt(t, still) {
     const ft = t - prevT; prevT = t;
     // (held to 30 while still, the frames say nothing of what the device could do: not measured then)
@@ -1017,13 +1115,10 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const s = probe.ft.sort((a, b) => a - b), fps = 1 / Math.max(1e-4, s[s.length >> 1]), pr = renderer.getPixelRatio();
     probe = { from: t + 1, ft: [] }; // measured again, a second after any change
     // (Graphics: Auto: the water's mirror goes first, as it costs the same at any size: water.js)
-    if (fps < 45 && waterFx?.mirror && gfxChoice() === 'auto') waterFx.off = true;
-    else if (fps < 45 && pr > 1) { ceil = pr; setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25))); }
-    else if (fps < 30 && gfxChoice() === 'auto' && !lite) {
-      // Graphics: Auto, and still too slow at the screen's own size: the shadows and the bloom go
-      lite = true; renderer.shadowMap.enabled = false; bloom.enabled = false; if (waterFx) waterFx.off = true; container.classList.toggle('graded', !!Y);
-      scene.traverse((o) => [].concat(o.material || []).forEach((m) => { m.needsUpdate = true; }));
-    } else if (fps > 57 && pr < PR_MAX && pr + 0.25 < ceil) setPR(Math.min(PR_MAX, pr + 0.25));
+    if (fps < 45 && waterFx?.mirror && !waterFx.off && gfxChoice() === 'auto') { waterFx.off = true; keepFit(); }
+    else if (fps < 45 && pr > 1) { ceil = pr; setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25))); keepFit(); }
+    else if (fps < 30 && gfxChoice() === 'auto' && !lite) { goLite(); keepFit(); }
+    else if (fps > 57 && pr < PR_MAX && pr + 0.25 < ceil) { setPR(Math.min(PR_MAX, pr + 0.25)); keepFit(); }
     else probe.from = t + 5; // steady: look again in a while
   }
 
@@ -1032,6 +1127,21 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (e.key === 'ArrowRight') { e.preventDefault(); go(current + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(current - 1); } };
   addEventListener('keydown', onKey);
 
+  // ---- a birth, made ready behind the veil and drawn once there, so that its first frame is not a slow one ----
+  let bornDone = null;
+  function readyBirth() {
+    B0 = createBirth({ glowTex, container, sound, quality: gfxLite() || lite ? 'low' : 'high' }, () => { B0 = null; bornDone?.(); });
+    B0.resize(container.clientWidth || 1, container.clientHeight || 1); B0.prime(renderer);
+  }
+
+  // ---- the start: every shader is asked for at once and waited for without holding the page still (where the browser
+  // can compile them side by side), then the world is drawn ----
+  known = applyFit();
+  { const go0 = () => { if (!disposed) renderer.setAnimationLoop(loop); };
+    renderer.setRenderTarget(bloom.enabled ? composer.composer.readBuffer : null);
+    const compiled = renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(); renderer.setRenderTarget(null);
+    Promise.race([compiled, new Promise((r) => setTimeout(r, 12000))]).then(go0, go0); }
+
   return {
     count: stations.length, get current() { return current; }, get pit() { return currentPit; },
     // walking freely: the station last reached or set out for, so "walk on" continues from there
@@ -1039,18 +1149,19 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     trauma(n) { trauma = Math.min(1, trauma + Math.max(0, n)); touched(); }, camera, weather, ruins: real?.ruins || [], finds: real?.finds || [], jump: () => jump(), air: airFx, water: waterFx,
     // a new life's birth, shown where the yatri stands (birth.js); resolves when it is over or skipped
     birth() {
-      if (!Y) return Promise.resolve();
+      if (!Y || reduce) return Promise.resolve();
       return new Promise((res) => {
-        const end = () => { endBirth = null; tickers.delete(tick); removeEventListener('keydown', skipKey); renderer.domElement.removeEventListener('pointerdown', skip); res(); };
-        const b = createBirth({ scene, camera, glowTex, Y, flyTo, sound, reduce, quality: gfxLow() ? 'low' : 'high' }, end); endBirth = end; // (dispose() ends it too)
-        const tick = (dt) => { b.update(dt); touched(); }, skip = () => b.skip(), skipKey = (e) => { if (!e.repeat) b.skip(); };
-        tickers.add(tick); addEventListener('keydown', skipKey); renderer.domElement.addEventListener('pointerdown', skip);
+        if (!B0) readyBirth();
+        const b = B0, skip = () => b.skip(), skipKey = (e) => { if (!e.repeat) b.skip(); };
+        // (dispose() ends it too)
+        bornDone = endBirth = () => { endBirth = bornDone = null; if (B0 === b) { B0 = null; b.dispose(); } removeEventListener('keydown', skipKey); removeEventListener('pointerdown', skip); touched(); res(); };
+        soloAt = performance.now(); bornRuns = true; addEventListener('keydown', skipKey); addEventListener('pointerdown', skip);
       });
     },
-    go, place, showMap: (mark) => map?.open(mark), next: () => go(current + 1), prev: () => go(current - 1), pickPit,
+    go, place, vehicles: V, real, showMap: (mark) => map?.open(mark), next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
-      disposed = true; endBirth?.(); renderer.setAnimationLoop(null); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
+      disposed = true; endBirth?.(); B0?.dispose(); B0 = null; renderer.setAnimationLoop(null); V?.dispose(); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
       removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('blur', onBlur); map?.dispose();
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);

@@ -82,7 +82,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
   const arrow = (g, x, y, ang, r, col) => { g.save(); g.translate(x, y); g.rotate(ang); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.72, r * 0.8); g.lineTo(0, r * 0.42); g.lineTo(-r * 0.72, r * 0.8); g.closePath();
     g.fillStyle = col; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4; g.fill(); g.lineWidth = Math.max(1, r * 0.14); g.strokeStyle = '#1a1206'; g.stroke(); g.restore(); };
   const dot = (g, x, y, r, fill, ring) => { g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fillStyle = fill; g.fill(); if (ring) { g.lineWidth = Math.max(1, r * 0.35); g.strokeStyle = ring; g.stroke(); } };
-  const markCol = { site: '#7fd8ff', cow: '#f2e7c8', item: '#ffd77a' };
+  const markCol = { site: '#7fd8ff', cow: '#f2e7c8', item: '#ffd77a', ride: '#ffb0c8' };
   // the yatri faces (sin h, cos h) in x and z; on the map x runs right and z down, so the arrow turns by π − h
   const yAng = () => Math.PI - (Y.heading || 0);
 
