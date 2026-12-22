@@ -203,9 +203,14 @@ export function createYatri(own) {
   }
   load(pilgrimKind());
 
-  let phase = 0, amt = 0;
+  let phase = 0, amt = 0, grown = 1;
   return Object.assign(out, {
     root, flame,
+    // the story game's ages: a child is drawn smaller (1 = grown). The gait is measured on the grown figure, so the
+    // speed is taken back to its scale in update and the feet stay planted at any size.
+    // (out.grown is a plain field, kept in step here: Object.assign would copy a getter's value, not the getter)
+    grow(s) { s = Math.max(0.4, Math.min(1, +s || 1)); if (Math.abs(s - grown) < 1e-3) return; grown = out.grown = s; root.scale.setScalar(s); },
+    grown: 1,
     // change between the man and the woman (remembered for later visits)
     setKind(k) { saveKind(k); load(k); },
     choice: pilgrimKind,
@@ -214,6 +219,7 @@ export function createYatri(own) {
     // bow01: 0 upright, 1 bowed low with joined hands (namaskara)
     // sit01: 0 standing, 1 seated in meditation (the story game's tapas)
     update(dt, speed01, t, bow01 = 0, sit01 = 0, speed = speed01 * 6.5) {
+      speed /= grown; // (the ground covered, in the grown figure's own measure)
       if (fig) {
         // The gait follows the ground actually covered, so the feet stay planted (no skating):
         // - slow, the walk; quicker, the run, blended between the two by speed against each clip's own pace (gait);

@@ -34,7 +34,7 @@ export function createBirth(ctx, onDone) {
   let t = 0, done = false, landed = false;
 
   // reduced motion: the yatri is simply there, and the life begins (a soft fade is enough)
-  if (ctx.reduce) { root.visible = true; root.scale.setScalar(1); queueMicrotask(() => onDone?.()); return { update() {}, skip() {}, dispose() {}, get done() { return true; } }; }
+  if (ctx.reduce) { root.visible = true; root.scale.setScalar(Y.y.grown ?? 1); queueMicrotask(() => onDone?.()); return { update() {}, skip() {}, dispose() {}, get done() { return true; } }; }
   root.visible = false;
 
   // ---- the camera: from high above, looking down at the place, in one long eased flight to behind the yatri ----
@@ -113,10 +113,10 @@ export function createBirth(ctx, onDone) {
       fallGeo.attributes.position.needsUpdate = true; fall.material.opacity = clamp01(u / 0.2) * (1 - clamp01((u - 3) / 1));
     }
     // the yatri rises out of the light: small to full, with a little overshoot
-    if (t >= T_BODY) { root.visible = true; root.scale.setScalar(Math.max(0.05, easeOutBack(clamp01((t - T_BODY) / 0.9)))); }
+    if (t >= T_BODY) { root.visible = true; root.scale.setScalar(Math.max(0.05, easeOutBack(clamp01((t - T_BODY) / 0.9))) * (Y.y.grown ?? 1)); }
     if (t >= T_END) finish();
   }
-  function finish() { if (done) return; done = true; root.visible = true; root.scale.setScalar(1); ctx.camera.position.copy(behind); dispose(); onDone?.(); }
+  function finish() { if (done) return; done = true; root.visible = true; root.scale.setScalar(Y.y.grown ?? 1); ctx.camera.position.copy(behind); dispose(); onDone?.(); }
   function dispose() { made.forEach((x) => x.dispose?.()); made.length = 0; }
   // skipped (a tap, a key): the camera is behind the yatri at once, and the life begins
   function skip() { finish(); }

@@ -6,9 +6,15 @@ import { mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const root = fileURLToPath(new URL('..', import.meta.url));
-const { rule, verdict, birthOf, seeded, SIDDHIS } = await import(pathToFileURL(root + '/js/life/karma.js'));
+const { rule, verdict, birthOf, seeded, SIDDHIS, samskaraOf } = await import(pathToFileURL(root + '/js/life/karma.js'));
 const { SITUATIONS, YAKSHA } = await import(pathToFileURL(root + '/js/data/janma.js'));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+
+// what carries over: the guna that led; a life that did nothing (all three level) is not sent back sattvic after Yama
+// has said it lived by rajas, and sattva carries only when it truly led
+const leanOf = (g) => samskaraOf({ g, yields: {} }, 'bhur').lean;
+ok(leanOf({ s: 0, r: 0, t: 0 }) === 'r' && /^Rajas/.test(samskaraOf({ g: { s: 0, r: 0, t: 0 }, yields: {} }, 'bhur').why), 'a life with no guna leading carries rajas, as the verdict says');
+ok(leanOf({ s: 2, r: 0, t: 0 }) === 's' && leanOf({ s: 1, r: 1, t: 0 }) === 'r' && leanOf({ s: 1, r: 0, t: 1 }) === 't' && leanOf({ s: 0, r: 0, t: 2 }) === 't', 'sattva only when it leads; ties go to rajas, then tamas');
 
 const tmp = mkdtempSync(join(tmpdir(), 'lok-judge-'));
 mkdirSync(join(tmp, 'js/life'), { recursive: true }); mkdirSync(join(tmp, 'js/data'), { recursive: true });

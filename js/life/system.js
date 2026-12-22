@@ -182,13 +182,15 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
       get tithi() { return ((L.tithi0 || 0) + DN.day) % 30; },
       update(dt, t) {
         strikeCd -= dt; dodgeCd -= dt; dodgeT -= dt; t0 = t;
-        A.update(dt, t, Y.frozen && !Y.dead);
+        // a life event, or the full map (worldMap.js Y.mapOpen): the world waits, so no one starves while reading it
+        const held = (Y.frozen || Y.mapOpen) && !Y.dead;
+        A.update(dt, t, held);
         // the dash of a dodge
         if (Y.dash && Y.dash.t > 0) { const s = 22 * dt, x = Y.pos.x + Y.dash.x * s, z = Y.pos.z + Y.dash.z * s; if (walkable(x, z)) { Y.pos.x = x; Y.pos.z = z; } Y.dash.t -= dt; }
         // the strike: a flash of gold in front of the yatri
         swing = Math.max(0, swing - dt);
         slash.material.opacity = swing * 3.2; slash.position.set(Y.pos.x + Math.sin(Y.heading) * 2.6, Y.pos.y + 2, Y.pos.z + Math.cos(Y.heading) * 2.6);
-        if (Y.frozen && !Y.dead) return; // a life event is open: the world waits
+        if (held) return;
         // the monsters hold still for the heartbeat of a landed blow, and move slowly after a perfect dodge
         stopT -= dt; slowT -= dt; critT -= dt;
         if (combo && t - comboAt > 2.2) { combo = 0; fight.onCombo?.(0); }
@@ -198,6 +200,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         // the rhythm of a fight, on the buttons: dodge as the red ring closes in, strike while a monster reels within reach
         pad.classList.toggle('warn', M.list.some((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - 0.45)); // (the last moment, when a dodge works)
         pad.classList.toggle('open', M.list.some((m) => m.state === 'open' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 5.2));
+        // a child of five is drawn about three fifths grown, and is full grown by sixteen (yatri.js grow)
+        { const a = Math.max(0, Math.min(1, ((L.age || 0) - 5) / 11)); Y.y?.grow?.(0.62 + 0.38 * a * a * (3 - 2 * a)); }
         if (!Y.dead) { Sd.update(dt, t, nearShrine()); As.update(dt); }
         St.update(dt, t);
         if (Y.dead) return;

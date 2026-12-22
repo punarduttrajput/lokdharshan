@@ -57,7 +57,7 @@ export function titleView() {
           ${L && !L.cause ? `<div class="ts-punya"><span class="ts-bar" role="progressbar" aria-valuenow="${Math.round(prana)}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Prana')}"><i style="width:${prana}%"></i></span><span><b>${N(L.punya)}</b> ${t('punya')} · <b>${N(L.papa)}</b> ${t('papa')}</span></div>` : ''}</div>
       </div>
       <div class="ts-right"><dl class="ts-stats">
-        <div><dt>${t('Lives')}</dt><dd>${N(S.lives)}</dd></div>
+        <div><dt>${t('Lives')}</dt><dd>${N(S.lives) + (L?.cause ? 1 : 0)}</dd></div>
         <div><dt>${t('Endings')}</dt><dd>${ends}<small>/6</small></dd></div>
       </dl>${accountChip()}</div>
     </header>

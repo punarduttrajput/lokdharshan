@@ -35,6 +35,7 @@ const setOf = (id) => (id.startsWith('relic:') ? 'leaf' : id.split(':')[0]);
 const haveOf = (L, set) => Object.keys(L.found || {}).filter((id) => setOf(id) === set).length;
 
 const art = (id) => `img/devatas/art/${id}.webp`;
+const MERIT_TOLD = 'lokdharshan.meritTold';
 const sky = (id) => `url("${new URL(`img/sky/${id}.webp`, document.baseURI)}")`;
 const HOUR_TOAST = {
   night: ['Night falls', 'Bhutas roam in the dark, and see further. Keep your flame close'],
@@ -260,10 +261,18 @@ function live(q) {
   const fast = q?.has('fast') && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 25 : 1;
 
   // ---- the seeker's road (merit.js, fx.js): merit, the rank's perks, the day's sankalpa, and how a fight feels ----
-  const fx = createFx(document.querySelector('.life-ui')), P = merit.perks();
+  // a monster is coming at the yatri or striking: the notices that can wait (the season, the day's festival) wait
+  const fighting = () => !!sys?.monsters.list.some((m) => m.state === 'hunt' || m.state === 'wind' || m.state === 'lunge' || m.state === 'open');
+  const fx = createFx(document.querySelector('.life-ui'), { busy: fighting }), P = merit.perks();
   // the rank's prana, given once to each life (and again if the rank rises while it is lived)
   if ((L.perkPrana || 0) !== P.prana) { L.pranaMax += P.prana - (L.perkPrana || 0); L.prana = Math.min(L.pranaMax, L.prana + Math.max(0, P.prana - (L.perkPrana || 0))); L.perkPrana = P.prana; }
-  function gain(n, at) { const r = merit.add(n, L); if (at && n > 0) fx.merit(n, at.x, at.y); if (r) fx.rank(r); fx.drawPanel(); }
+  function gain(n, at) {
+    const r = merit.add(n, L); if (at && n > 0) fx.merit(n, at.x, at.y); if (r) fx.rank(r); fx.drawPanel();
+    // merit and punya are different things, and a new player saw "+5 merit" while punya stayed still: the first merit
+    // of all says once what it is
+    if (n > 0) { let told = true; try { told = !!localStorage.getItem(MERIT_TOLD); if (!told) localStorage.setItem(MERIT_TOLD, '1'); } catch { /* told this visit only */ }
+      if (!told) setTimeout(() => toast('Merit raises your rank as a seeker', 'It is not punya: Chitragupta reads only punya and papa', { calm: true }), 3400); }
+  }
   // ---- a quiet HUD: after four seconds with nothing changed it fades to the realm's name and the prana; any change,
   // a fight, a key or a tap brings it back (an adventure is played looking at the world, not at the numbers) ----
   let quietKey = '', quietAt = 0;
@@ -603,7 +612,7 @@ function live(q) {
       // the day that ended: Ekadashi is kept by a day without a meal, with darshan of Vishnu
       if (V?.fest === 'Ekadashi' && !V.ate && V.vishnu) vow('Ekadashi');
       const F = today(); L.vrata = { day, fest: F?.name || null, ate: false, vishnu: false, night: 0 };
-      if (F && !L.seen['v:' + F.name]) toast(`Today is ${F.name} · ${F.sa}`, F.text);
+      if (F && !L.seen['v:' + F.name]) toast(`Today is ${F.name} · ${F.sa}`, F.text, { calm: true });
     }
     if (L.vrata.fest === 'Shivaratri' && sys.siddhis.state.sitting && sys.hours.night() > 0.5 && (L.vrata.night += 0.2) >= 20) vow('Shivaratri');
   }
@@ -652,8 +661,11 @@ function live(q) {
   // ---- a toast inside the world ----
   // (a mission's completion has its own banner (fx.js), so a toast does not say it again; and no more than two
   // toasts are on the screen at once: a third sends the oldest away)
-  function toast(title, sub) {
+  // calm: news that can wait (the day's festival) is held while a monster is coming, so the first fight's lesson and
+  // the monster are not hidden behind it; it is told when the fight is over
+  function toast(title, sub, { calm = false } = {}) {
     if (/^Mission complete/.test(title)) return;
+    if (calm && fighting()) { if (open) open.timers.push(setTimeout(() => toast(title, sub, { calm }), 1500)); return; }
     if (/^Mission complete/.test(sub || '')) sub = '';
     const el = document.createElement('div'); el.className = 'life-toast'; el.innerHTML = `<b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
     const ui = document.querySelector('.life-ui'), up = [...(ui?.querySelectorAll('.life-toast:not(.out)') || [])];

@@ -17,7 +17,8 @@ export function feel() {
 }
 export function setFeel(p) { try { localStorage.setItem(FEEL, JSON.stringify({ ...feel(), ...p })); } catch { /* kept for this visit only */ } }
 
-export function createFx(ui) {
+// busy(): a fight is on (live.js), so a banner that only tells the time of year waits for it to end
+export function createFx(ui, { busy = () => false } = {}) {
   let sound = null, comboEl = null, comboT = 0, world = null;
   const timers = new Set(), later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
   const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -51,6 +52,9 @@ export function createFx(ui) {
   function next() {
     const b = queue.shift(); if (!b || !ui?.isConnected) { showing = false; return; }
     showing = true;
+    // the turning of a season is not news in the middle of a fight: it is told once the fight is over (a banner won
+    // in the fight, behind it, goes first)
+    if (b.kind === 'season' && busy()) { const k = queue.findIndex((x) => x.kind !== 'season'); if (k >= 0) { queue.splice(k + 1, 0, b); next(); return; } queue.unshift(b); later(next, 1500); return; }
     const el = document.createElement('div'); el.className = `fx-banner ${b.kind}`; el.setAttribute('role', 'status');
     el.innerHTML = `<small></small><b></b>${b.sub ? '<span></span>' : ''}`;
     el.querySelector('small').textContent = b.kicker; el.querySelector('b').textContent = b.title; if (b.sub) el.querySelector('span').textContent = b.sub;

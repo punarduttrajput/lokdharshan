@@ -1118,6 +1118,8 @@ export default {
   "Jump or climb": "कूदें या चढ़ें",
   // ---- the map (worldMap.js) ----
   "A new place on your map": "आपके नक्शे पर एक नया स्थान",
+  "Merit raises your rank as a seeker": "योग्यता साधक के रूप में आपका पद बढ़ाती है",
+  "It is not punya: Chitragupta reads only punya and papa": "यह पुण्य नहीं है: चित्रगुप्त केवल पुण्य और पाप पढ़ते हैं",
   "Go home to the village to eat (it is marked on your map), or take prasad at a shrine": "खाने के लिए गाँव में घर जाएँ (यह आपके नक्शे पर अंकित है), या किसी मंदिर में प्रसाद लें",
   "No monster hunts you until you are {0}. Open your map (M) to find the shrines": "{0} वर्ष के होने तक कोई राक्षस आपका पीछा नहीं करता। मंदिर खोजने के लिए अपना नक्शा (M) खोलें",
   "Show on the map": "नक्शे पर दिखाएँ",

@@ -77,6 +77,9 @@ The project `ngjdmsynsgthmlfbjgtx` was set up on 2026-12-10 through the Supabase
   The 2026-12-20 hardening (deployed 2026-12-22): `20261220000000_soul_hardening.sql` applied as `soul_hardening`
   through the MCP server, then `judge` and `birth` deployed again with the data copy (the yaksha's answers are carried
   whole, so `supabase/deploy/js/data/janma.js` was uploaded with them): version 9 of both.
+  The 2026-12-22 play-test fixes (`samskaraOf` breaks a guna tie toward rajas, so sattva carries over only when it
+  led): `birth` version 10, `judge` version 11 (its version 10 went up with a stale `worlds.js` copy and was replaced
+  at once).
 
 ## Things to know
 

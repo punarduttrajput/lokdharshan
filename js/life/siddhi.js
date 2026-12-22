@@ -114,8 +114,8 @@ export function createSiddhis(api, L, M, { onGain, onUse, onShow, onBroken, onBl
     tfx.update(dt, t, nx ? Math.max(0, Math.min(1, (L.tapas - from) / (nx.need - from))) : 1, L.tags?.renounced ? 0 : SIDDHIS.filter(has).length);
     Y.lift = lag ? 0.35 + Math.sin(t * 3) * 0.12 : tfx.lift;
     M.setHidden(ani);
-    // the yatri's size: tiny, vast, or as born
-    const want = ani ? 0.22 : mah ? 3.4 : 1, sc = Y.y.root.scale.x;
+    // the yatri's size: tiny, vast, or as the years have grown it (yatri.js grow: a child is smaller)
+    const want = (ani ? 0.22 : mah ? 3.4 : 1) * (Y.y.grown ?? 1), sc = Y.y.root.scale.x;
     Y.y.root.scale.setScalar(sc + (want - sc) * Math.min(1, dt * (mah ? 9 : 6)));
     // the aura
     const on = Object.keys(active)[0];

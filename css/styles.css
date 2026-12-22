@@ -10,7 +10,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); }
-body { min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }
+body { min-height: 100vh; min-height: 100dvh; overflow-x: hidden; font-variant-numeric: lining-nums; } /* (Cormorant's old-style figures make 1 a Roman I and 0 an o) */
 a { color: var(--gold-hi); text-decoration: none; }
 a:hover { text-decoration: underline; }
 button { font: inherit; color: inherit; }
@@ -884,7 +884,7 @@ body.title-on .cosmos-ui, body.title-on .cosmos-label { visibility: hidden; }
 .ts-stats { display: flex; gap: 8px; margin: 0; }
 .ts-stats div { text-align: center; min-width: 78px; background: rgba(7, 11, 26, .6); border: 1px solid var(--line); border-radius: 12px; padding: 7px 10px; backdrop-filter: blur(8px); }
 .ts-stats dt { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
-.ts-stats dd { margin: 0; font: 700 22px/1.2 var(--display); color: var(--ink); }
+.ts-stats dd { margin: 0; font: 700 22px/1.2 var(--display); color: var(--ink); font-variant-numeric: lining-nums tabular-nums; } /* (Cormorant's old-style 1 reads as a Roman I) */
 .ts-stats dd small { font-size: 13px; color: var(--dim); font-family: var(--sans); font-weight: 500; }
 
 /* title and menu */
@@ -1101,6 +1101,11 @@ body.select-on { --top: 0px; background: radial-gradient(120% 80% at 50% 0%, #1c
 html[lang="hi"] { --sans: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif; --display: 'Cormorant Garamond', 'Noto Sans Devanagari', Georgia, serif; }
 html[lang="ta"] { --sans: 'Inter', 'Noto Sans Tamil', system-ui, sans-serif; --display: 'Cormorant Garamond', 'Noto Serif Tamil', Georgia, serif; }
 html[lang="hi"] body *:not(.sa):not([lang="sa"]), html[lang="ta"] body *:not(.sa):not([lang="sa"]) { letter-spacing: 0 !important; text-transform: none !important; }
+/* the gold title is painted through its letters (background-clip): Devanagari's reph and matras rise above the
+   tight Latin line box and were cut off (लोकदर्शन showed as लोकदशन), so these scripts get room above and below */
+html[lang="hi"] .ts-title h1, html[lang="ta"] .ts-title h1 { line-height: 1.35; padding-top: .08em; margin-top: 0; }
+html[lang="ta"] .ts-title h1 { font-size: clamp(34px, min(7.4vw, 12vh), 100px); }
+html[lang="hi"] .ts-kicker, html[lang="ta"] .ts-kicker { font-size: 14px; line-height: 1.5; font-weight: 500; }
 html[lang="ta"] .tm-label, html[lang="ta"] .ts-today b { font-size: .86em; line-height: 1.25; }
 html[lang="hi"] .tm-item small, html[lang="ta"] .tm-item small, html[lang="hi"] .coach p, html[lang="ta"] .coach p { line-height: 1.55; }
 
@@ -1165,6 +1170,8 @@ body > .title-card::before { background: radial-gradient(ellipse at center, rgba
 .jg b { display: block; height: 100%; border-radius: inherit; transition: width .6s; }
 .jg-s b { background: #f6e7b0; box-shadow: 0 0 10px #f6e7b0; } .jg-r b { background: #e8743b; } .jg-t b { background: #5b5f86; }
 .jm-scene, .jm-end { display: grid; grid-template-columns: minmax(120px, 220px) 1fr; gap: 22px; align-items: center; }
+/* a scene with no picture (the preta's days), or whose picture failed to load and was removed: the text takes the card */
+.jm-scene:not(:has(> .jm-art)), .jm-end:not(:has(> .jm-art)) { grid-template-columns: 1fr; }
 .jm-art { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 14px; border: 1px solid var(--line2); background: #000; }
 .jm-record { margin: 10px 0 14px; padding-left: 18px; color: var(--ink); font-size: 14.5px; display: grid; gap: 4px; }
 .jm-naraka { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255, 106, 42, .45); background: rgba(255, 70, 30, .08); }

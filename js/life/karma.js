@@ -142,7 +142,9 @@ export function birthOf({ samskara = null, boons = [], practice = 0 } = {}, rand
 // what carries into the next birth
 export function samskaraOf(L, end) {
   if (end === 'grace') return { lean: 's', g: { s: 2 }, ripu: null, why: 'Grace leaves a turn toward the Lord' };
-  const lean = ['s', 'r', 't'].reduce((m, k) => (L.g[k] > L.g[m] ? k : m), 's');
+  // the guna that led the life; a tie goes to rajas, the guna of action that brings a soul back to act again
+  // (Gita 14.15), and sattva carries over only when it truly led (a life that did nothing was not a sattvic one)
+  const lean = ['r', 't', 's'].reduce((m, k) => (L.g[k] > L.g[m] ? k : m), 'r');
   const ripu = Object.entries(L.yields).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   const G = { s: 'Sattva', r: 'Rajas', t: 'Tamas' }[lean], R = ripu && ripu[0].toUpperCase() + ripu.slice(1);
   return { lean, g: { [lean]: 1 }, ripu, why: R ? `${G} from the life before, and a pull toward ${R}` : `${G} from the life before` };
