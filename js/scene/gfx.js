@@ -7,8 +7,16 @@ const KEY = 'lokdharshan.gfx';
 export const gfxChoice = () => { try { const v = localStorage.getItem(KEY); return v === 'low' || v === 'high' ? v : 'auto'; } catch { return 'auto'; } };
 export const setGfx = (v) => { try { localStorage.setItem(KEY, v); } catch { /* the choice lasts this visit */ } };
 const small = () => matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+// The Low data setting (title screen), for slow or metered connections: the walks' ambient sound loops are not
+// fetched (sound.js) and the scenery is the lighter one. Until chosen it follows the browser's Data Saver.
+const DATA_KEY = 'lokdharshan.lowdata';
+export const lowData = () => {
+  try { const v = localStorage.getItem(DATA_KEY); if (v === '1' || v === '0') return v === '1'; } catch { /* no storage: ask the browser */ }
+  return !!navigator.connection?.saveData;
+};
+export const setLowData = (on) => { try { localStorage.setItem(DATA_KEY, on ? '1' : '0'); } catch { /* the choice lasts this visit */ } };
 // lighter scenery: fewer models and smaller shadow maps
-export const gfxLite = () => { const c = gfxChoice(); return c === 'low' || (c === 'auto' && small()); };
+export const gfxLite = () => { const c = gfxChoice(); return lowData() || c === 'low' || (c === 'auto' && small()); };
 // the lowest: no shadows, no bloom, no extra pixels
 export const gfxLow = () => gfxChoice() === 'low';
 // a phone (or any touch screen): the battery and the heat matter more than the last few pixels

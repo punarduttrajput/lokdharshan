@@ -36,7 +36,43 @@ export function openAccount() {
     // this browser's own save failing (its storage full or blocked): play goes on, but only in memory
     if (st.saveFailing) d.insertAdjacentHTML('beforeend', `<p class="acct-msg" role="alert">${t('This browser could not keep your save (its storage may be full). Play goes on, but may be lost when the page closes.')}</p>`);
     if (msg) d.insertAdjacentHTML('beforeend', `<p class="acct-msg" role="status">${esc(msg)}</p>`);
+    d.insertAdjacentHTML('beforeend', '<section class="acct-board" data-board hidden></section>');
+    shownEmail = st.email; drawBoard();
   };
+  // ---- the weekly board: shown only when the server has one (cloud.leaderboard() is null until it does) ----
+  // (the name being typed survives a redraw; boardMsg is the last answer to saving it)
+  let board = null, shownEmail = null, nameDraft = null, boardMsg = '';
+  const boardList = (rows, val) => (rows.length
+    ? `<ol class="board-list">${rows.slice(0, 10).map((r) => `<li><span class="board-name">${esc(r.name)}</span><span class="board-val">${val(r)}</span></li>`).join('')}</ol>`
+    : `<p class="muted">${t('No one yet')}</p>`);
+  const drawBoard = () => {
+    const el = d.querySelector('[data-board]'); if (!el) return;
+    if (!board) { el.hidden = true; el.innerHTML = ''; return; }
+    const st = cloud.status();
+    el.hidden = false;
+    el.innerHTML = `<h3>${t('Leaderboard')}</h3>
+      <div class="board-cols"><div><h4>${t('Highest punya this week')}</h4>${boardList(board.punya, (r) => `${Number(r.punya) || 0} ${t('punya')}`)}</div>
+      <div><h4>${t('Fastest moksha')}</h4>${boardList(board.moksha, (r) => (Number(r.lives) === 1 ? t('1 life') : t('{n} lives', { n: Number(r.lives) || 0 })))}</div></div>
+      <p class="muted">${t('Only players with a public name appear here.')}</p>
+      ${st.email ? `<form class="board-name-form" data-board-name><label for="acctName">${t('Your public name')}</label>
+        <input id="acctName" maxlength="20" autocomplete="nickname" placeholder="${esc(t('Leave empty to stay off the board'))}" value="${esc(nameDraft ?? board.me ?? '')}">
+        <div class="row"><button class="btn gold" type="submit">${t('Save name')}</button>${board.me ? `<button class="btn" type="submit" data-clear>${t('Clear name')}</button>` : ''}</div></form>` : ''}
+      ${boardMsg ? `<p class="acct-msg" role="status">${esc(boardMsg)}</p>` : ''}`;
+    const f = el.querySelector('[data-board-name]'); if (!f) return;
+    const input = f.querySelector('#acctName');
+    input.oninput = () => { nameDraft = input.value; };
+    // (its own handler: the dialog's onsubmit is the sign-in's)
+    f.onsubmit = async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const clear = !!e.submitter?.hasAttribute('data-clear');
+      f.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      try { const kept = await cloud.setName(clear ? '' : input.value); nameDraft = null; boardMsg = kept ? t('Name saved') : t('Name cleared'); }
+      catch (err) { boardMsg = `${t('Could not save the name')}: ${err.message || err}`; }
+      await loadBoard();
+      drawBoard();
+    };
+  };
+  const loadBoard = () => cloud.leaderboard().then((b) => { board = b; drawBoard(); }, () => { board = null; drawBoard(); });
   d.onclick = async (e) => {
     // the backdrop closes it, but not a click on the dialog's own padding (the target is the dialog for both)
     const r = d.getBoundingClientRect(), out = e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
@@ -62,7 +98,12 @@ export function openAccount() {
     try { await cloud.signIn(email); askCode(email); }
     catch (err) { btn.disabled = false; draw(`${t('Could not send the email')}: ${err.message || err}`); }
   };
-  const off = cloud.onChange(() => { if (d.open && !d.querySelector('input')) draw(); });
+  // (not while the email or the code is being typed; the public name being typed is kept across the redraw)
+  const off = cloud.onChange((st) => {
+    if (!d.open || d.querySelector('[data-acct-form], [data-acct-code]') || d.querySelector('#acctName') === document.activeElement) return;
+    const who = shownEmail; draw();
+    if (st.email !== who) { nameDraft = null; boardMsg = ''; loadBoard(); } // (signed in or out: whose name to show)
+  });
   d.addEventListener('close', off, { once: true });
-  draw(); d.showModal();
+  draw(); d.showModal(); loadBoard();
 }

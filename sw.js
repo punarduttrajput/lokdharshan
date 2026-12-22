@@ -12,12 +12,12 @@
 //   worker (and the cache) their page began with, so a page never gets half its modules from one deploy and half
 //   from the next; the next visit starts wholly on the new version.
 // Bump VERSION on each deploy that changes the precached files or these rules; old caches are cleared on activate.
-const VERSION = 'lokdharshan-v4';
-const CORE = `${VERSION}-core`, RUNTIME = `${VERSION}-media`, THREE = 'lokdharshan-three-0.160.0';
+const VERSION = 'lokdharshan-v5';
+const CORE = `${VERSION}-core`, RUNTIME = `${VERSION}-media`, THREE = 'lokdharshan-three-0.160.0-min'; // (renamed with the switch to three.module.min.js, so the old build's cache is cleared)
 const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
-const CODE = /\.(?:html|js|mjs|css|json)$|\/$/;
+const CODE = /\.(?:html|js|mjs|css|json|webmanifest)$|\/$/;
 const MAX_RUNTIME = 150;
-const PRECACHE = ['./', 'index.html', 'css/styles.css', ...[
+const PRECACHE = ['./', 'index.html', 'css/styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', ...[
   ['', 'config main'],
   ['art/', 'celestial emblems lokaScenes'],
   ['data/', 'bhumandala devatas grahas janma kala lokas ripus sources verses worlds'],
@@ -56,7 +56,7 @@ self.addEventListener('fetch', (e) => {
   }
   if (!keepable) return;
   e.respondWith(caches.open(RUNTIME).then(async (c) => {
-    const hit = await c.match(req);
+    const hit = (await c.match(req)) || (await caches.match(req)); // (the app's icons are precached with the core)
     const fresh = fetch(req).then((res) => { if (res.ok) e.waitUntil(c.put(req, res.clone()).then(() => trim(c))); return res; }).catch(() => hit || Response.error());
     if (hit) e.waitUntil(fresh.catch(() => {}));
     return hit || fresh;

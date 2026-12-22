@@ -296,12 +296,15 @@ export function createReal(ctx) {
     return U;
   }
   function splatShader(m, U) {
+    const peaks = kind === 'earth'; // (Bhurloka's snow and bare rock on its mountains, sharpened per pixel)
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, { uTexOn: U.on });
       sh.vertexShader = 'attribute vec4 splat; varying vec4 vSplat; varying vec3 vWP, vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);`);
-      const S = (low ? '#define SPLAT_LITE\n' : '') + `uniform sampler2D d_grass, d_ground, d_sand, d_rock, n_grass, n_ground, n_sand, n_rock; uniform float uTexOn, uMatch;
+      const S = (low ? '#define SPLAT_LITE\n' : '') + (peaks ? '#define SPLAT_PEAKS\n' : '') + `uniform sampler2D d_grass, d_ground, d_sand, d_rock, n_grass, n_ground, n_sand, n_rock; uniform float uTexOn, uMatch;
         varying vec4 vSplat; varying vec3 vWP, vWN;
+        float pkH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float pkN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(pkH(i), pkH(i + vec2(1, 0)), f.x), mix(pkH(i + vec2(0, 1)), pkH(i + vec2(1, 1)), f.x), f.y); }
         // two scales of a surface, the larger turned, so its repeats do not line up. Read with the gradients worked
         // out beforehand, so each surface can be read only where it lies (a read inside a branch cannot find its own)
         vec4 tg(sampler2D t, vec2 p, vec2 dx, vec2 dy){
@@ -342,11 +345,27 @@ export function createReal(ctx) {
               if (b.z > .01) { tex += two(d_rock, pZ / 9., xZ / 9., yZ / 9.).rgb * b.z; tnS += two(n_rock, pZ / 9., xZ / 9., yZ / 9.).xyz * b.z; wn += b.z; }
             }
           }
-          vec3 hue = vColor / max(.002, dot(vColor, vec3(.3, .59, .11)));
+          vec3 pc = vColor;
+          #ifdef SPLAT_PEAKS
+          // the snowfields (painted white, no surface laid): per pixel, the snow slides off where the face turns sheer,
+          // its edge broken by noise, and dark banded rock shows through; the snow itself mottled a little, so a
+          // mountain is not one flat white (the vertices alone are metres apart; they decide where snow lies)
+          float snowW = (1. - wsum) * smoothstep(.42, .78, dot(vColor, vec3(.3, .59, .11)));
+          if (snowW > .01) {
+            float nz = pkN(vWP.xz * .11 + vWP.y * .05);
+            #ifndef SPLAT_LITE
+            nz = nz * .6 + pkN(vWP.xz * .43 - vWP.y * .2 + 7.) * .4;
+            #endif
+            float keep = smoothstep(.14, .32, normalize(vWN).y + (nz - .5) * .3);
+            vec3 rockP = mix(vec3(.085, .078, .07), vec3(.2, .185, .16), nz) * (.8 + .4 * smoothstep(-.5, .5, sin(vWP.y * .42 + nz * 5.)));
+            pc = mix(vColor, mix(rockP, vColor * (.9 + .14 * nz), keep), snowW);
+          }
+          #endif
+          vec3 hue = pc / max(.002, dot(pc, vec3(.3, .59, .11)));
           tex = mix(tex, hue * dot(tex, vec3(.3, .59, .11)) * 1.08, .55);
-          tex *= mix(1., dot(vColor, vec3(.3, .59, .11)) / .16, uMatch);
-          tex += vColor * (1. - wsum);
-          diffuseColor.rgb *= mix(vColor, tex, NR);`)
+          tex *= mix(1., dot(pc, vec3(.3, .59, .11)) / .16, uMatch);
+          tex += pc * (1. - wsum);
+          diffuseColor.rgb *= mix(pc, tex, NR);`)
         .replace('#include <color_fragment>', '');
       // the lite path reads no relief: the surfaces' normal maps are neither fetched nor read
       if (low) { sh.fragmentShader = F.replace(/tnS \+= two\(n_\w+, [^;]*;/g, ''); return; }
@@ -356,7 +375,7 @@ export function createReal(ctx) {
           vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
           if (NR > 0.) mapN = normalize(mix(mapN, tnS * 2. - wn + vec3(0., 0., 1. - min(1., wn)), NR * .9));`);
     };
-    m.customProgramCacheKey = () => (low ? 'splat-lite' : 'splat');
+    m.customProgramCacheKey = () => (low ? 'splat-lite' : 'splat') + (peaks ? '-peaks' : '');
   }
   function sheet(level, mat, repeat = 16, size = 1400) {
     const wg = own(new THREE.PlaneGeometry(size, size)); wg.rotateX(-Math.PI / 2); wg.translate(O.x, level, O.y);
@@ -402,9 +421,14 @@ export function createReal(ctx) {
     instanced(tree(3.4, BROAD, 1, leaf, bark), mat, scatter(Math.round(n * 0.6), n * 8, ok), () => { const s = 0.85 + R() * 0.75; return [s, s * (0.9 + R() * 0.25), s]; }, true, tt);
     instanced(tree(3.8, TALL, 9, leaf, bark), mat, scatter(Math.round(n * 0.4), n * 8, ok), () => { const s = 0.8 + R() * 0.6; return [s, s * (0.95 + R() * 0.3), s]; }, true, tt);
   }
+  // a rock's height, given the ground under its middle (y, less any sink): lowered to the lowest ground under its
+  // footprint (radius r), so on a slope its downhill side meets the ground instead of hanging over it
+  const seatY = (x, z, y, r) => { const g0 = field(x, z); let lo = g0; for (let a = 0; a < 8; a++) lo = Math.min(lo, field(x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r)); return y - (g0 - lo); };
+  // rocks lie where the ground is no steeper than this (on a cliff a rock only hangs off the face)
+  const ROCK_STEEP = 0.5;
   function boulders(n, ok, lo = '#6e6860', hi = '#9a948a', sink = 0.3) {
     const geo = own(tint(lump(1, 40, 0.65, 0.9, 2), (cc, x, y) => cc.copy(C(lo)).lerp(C(hi), smooth(-0.6, 0.7, y) * 0.8)));
-    instanced(geo, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), scatter(n, n * 14, ok).map(([x, y, z]) => [x, y - sink, z]),
+    instanced(geo, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), scatter(n, n * 14, ok).map(([x, y, z]) => [x, seatY(x, z, y - sink, 3), z]),
       () => { const s = 0.4 + Math.pow(R(), 2.4) * 3.2; return [s * (0.8 + R() * 0.5), s * (0.6 + R() * 0.4), s * (0.8 + R() * 0.5)]; });
   }
   function grass(n, ok, hue = [78, 102], tintC = '#d9e4b0') {
@@ -458,6 +482,7 @@ export function createReal(ctx) {
     beds.forEach((b) => { b.entries = []; b.pts.forEach(([x, y, z]) => {
       const name = b.names[Math.floor(rnd() * b.names.length)], p = { name, x, y, z, s: b.size(), ry: rnd() * 6.283, c: b.tint ? b.tint() : null, cast: b.cast };
       if (inYard(x, z) || inCave(x, z)) return; // (the village's own ground is kept clear; dropped only after its draws, so nothing else moves)
+      if (b.seat) p.y = seatY(x, z, y, b.seat * p.s);
       p.m = at(p, p.s); if (b.far) p.fm = at(p, p.s * b.far.scale);
       put[name].push(p); b.entries.push(p);
     }); });
@@ -754,7 +779,7 @@ export function createReal(ctx) {
       const GRASS = C('#46672a'), GRASS2 = C('#6f8231'), DRY = C('#9c9156'), DIRT = C('#7b6346'), SAND = C('#c8b287'), ROCK = C('#7a746b'), ROCK2 = C('#5b554e'), SNOW = C('#f2f5f8'), BED = C('#3a4a40');
       // each layer laid over the last, in colour and in what surface lies there (w: grass, earth, sand, rock)
       const lay = (w, i, a) => { for (let k = 0; k < 4; k++) w[k] *= 1 - a; if (i >= 0) w[i] += a; };
-      const LUSH = C('#2f5a22'), STRAW = C('#b09a5c'), FROST = C('#9fae9c');
+      const LUSH = C('#2f5a22'), STRAW = C('#b09a5c'), FROST = C('#9fae9c'), OCHRE = C('#8a7357'), rockC = new THREE.Color();
       ground(shape, (c, x, y, z, slope, w) => { const m = fbm(x * 0.02, z * 0.02, 4), r = Math.hypot(x, z), co = coast(x, z), cz = climate(x, z);
         c.copy(GRASS).lerp(GRASS2, m).lerp(DRY, smooth(0.52, 0.78, fbm(x * 0.006 + 11, z * 0.006, 3)) * 0.6);
         lay(w, 1, smooth(0.6, 0.85, fbm(x * 0.03 + 3, z * 0.03, 3)) * 0.5); // patches of bare earth in the grass
@@ -764,15 +789,21 @@ export function createReal(ctx) {
         const dryW = cz.arid * (0.55 + 0.45 * m); c.lerp(STRAW, dryW * 0.85);
         lay(w, 1, cz.arid * smooth(0.42, 0.62, fbm(x * 0.025 + 7, z * 0.025, 3)) * 0.7); lay(w, 2, cz.arid * smooth(0.6, 0.78, fbm(x * 0.018 - 3, z * 0.018 + 9, 3)) * 0.6);
         const icy = cz.cold + cz.alpine + cz.himavan; c.lerp(FROST, icy * 0.5);
-        const rk = Math.max(smooth(0.16, 0.36, slope), smooth(14, 40, y) * 0.85); c.lerp(m > 0.5 ? ROCK : ROCK2, rk); lay(w, 3, rk);
-        // the snow line: high in the south and west, lower in the north, and lowest on Meru's heights; and in the
-        // north and round Meru, snow lying in drifts on the flat ground too
-        // (and the Himalaya and Kailasa white from low down, the snow holding even on their steep faces, with only
-        // the sheerest rock showing through)
-        const snowLine = 55 - 42 * cz.cold - 38 * cz.alpine - 49 * cz.himavan;
+        // bare rock on the steep faces and the heights: grey to brown by patches, an ochre stain here and there, and
+        // level bands of lighter and darker stone (so a cliff reads as rock, not as one flat colour)
+        const rn = fbm(x * 0.07 + 5, z * 0.07 - 2, 2);
+        rockC.copy(ROCK2).lerp(ROCK, smooth(0.3, 0.7, m)).lerp(OCHRE, smooth(0.55, 0.72, rn) * 0.55)
+          .multiplyScalar(0.78 + 0.34 * smooth(-0.6, 0.6, Math.sin(y * 0.42 + rn * 7)));
+        const rk = Math.max(smooth(0.16, 0.36, slope), smooth(14, 40, y) * 0.85); c.lerp(rockC, rk); lay(w, 3, rk);
+        // the snow line: high in the south and west, lower in the north, and lowest on Meru's heights and in the
+        // Himalaya; and in the north and round Meru, snow lying in drifts on the flat ground too. Snow lies on what is
+        // level enough to hold it (the higher, the steeper it can cling), so the steep faces stand out in dark rock
+        // under white tops and ledges (Kailasa's faces too, below its white dome)
+        const snowLine = 55 - 42 * cz.cold - 38 * cz.alpine - 34 * cz.himavan;
         const drift = icy * smooth(0.46, 0.62, fbm(x * 0.035 + 13, z * 0.035 - 5, 4)) * smooth(0.3, 0.12, slope) * smooth(-0.5, 1.5, y);
-        const kw = kailasaW(x, z) * smooth(8, 30, y), sHi = 0.42 + 0.46 * cz.himavan + 0.2 * kw, sLo = 0.18 + 0.42 * cz.himavan + 0.2 * kw;
-        let sn = Math.max(smooth(snowLine, snowLine + 13, y + m * 12) * smooth(sHi, sLo, slope), drift * 0.9);
+        const kw = kailasaW(x, z) * smooth(8, 30, y), cling = smooth(snowLine + 10, snowLine + 70, y) * 0.22;
+        const sHi = 0.4 + 0.12 * cz.himavan + 0.3 * kw + cling, sLo = 0.2 + 0.08 * cz.himavan + 0.22 * kw + cling;
+        let sn = Math.max(smooth(snowLine, snowLine + 13, y + m * 12) * smooth(sHi, sLo, slope + (rn - 0.5) * 0.12), drift * 0.9);
         // Kailasa's faces are banded: level strata of dark rock showing through the snow where the faces are steep
         if (kw > 0) sn *= 1 - kw * smooth(0.3, 0.55, slope) * smooth(0.55, 0.8, Math.sin(y * 0.33 + fbm(x * 0.04, z * 0.04, 2) * 2.4) * 0.5 + 0.5) * 0.85;
         c.lerp(SNOW, sn); lay(w, -1, sn);
@@ -851,7 +882,7 @@ export function createReal(ctx) {
       // the wood where a life begins is a deeper, wetter green
       const lushTint = () => C('#ffffff').lerp(C(R() < 0.5 ? '#9fd27a' : '#6fae5a'), 0.25 + R() * 0.35);
       const s0 = curve.getPointAt(0), nearStart = (x, z, r) => Math.hypot(x - s0.x, z - s0.z) < r;
-      const rockOk = (x, z, h) => h > WL - 0.3 && land(x, z) && pathD(x, z) > 4 && stationD(x, z) > 13;
+      const rockOk = (x, z, h) => h > WL - 0.3 && land(x, z) && pathD(x, z) > 4 && stationD(x, z) > 13 && steep(x, z) < ROCK_STEEP;
       const farMat = windMat({ vertexColors: true, roughness: 0.85 });
       modelBeds([
         { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 350 : 840, 14000, (x, z, h) => h > WL + 0.8 && h < 22 && steep(x, z) < 0.5 && wild(x, z, h)), size: () => 0.85 + R() * 0.5, cast: true, tint: leafTint,
@@ -859,7 +890,7 @@ export function createReal(ctx) {
         { names: ['pine1', 'pine2'], pts: scatter(low ? 160 : 380, 14000, (x, z, h) => h > 14 && h < 42 && steep(x, z) < 0.65 && wild(x, z, h)), size: () => 0.9 + R() * 0.5, cast: true, tint: leafTint,
           far: { geo: tree(2.6, TALL, 9, ['#1f3a22', '#40683a'], '#4a3626'), mat: farMat, scale: 0.8 } },
         { names: ['twisted'], pts: scatter(10, 6000, (x, z, h) => h > WL + 1 && h < 14 && steep(x, z) < 0.3 && pathD(x, z) > 14 && pathD(x, z) < 40 && stationD(x, z) > 30 && riverD(x, z) > 14), size: () => 0.55 + R() * 0.2, cast: true },
-        { names: ['rock1', 'rock2'], pts: scatter(low ? 210 : 460, 8000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.25 + Math.pow(R(), 2.4) * 1.7, cast: true },
+        { names: ['rock1', 'rock2'], pts: scatter(low ? 210 : 460, 8000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.25 + Math.pow(R(), 2.4) * 1.7, cast: true, seat: 1.3 },
         { names: ['bush'],pts: scatter(low ? 130 : 280, 10000, byPath(5, 30)), size: () => 0.8 + R() * 0.6 },
         { names: ['flowers', 'plant_big'], pts: scatter(low ? 140 : 340, 13000, byPath(3, 18)), size: () => 0.42 + R() * 0.3 },
         { names: ['fern'], pts: scatter(low ? 50 : 120, 8000, (x, z, h) => riverD(x, z) > 8 && riverD(x, z) < 35 && h > WL + 0.5 && steep(x, z) < 0.45 && pathD(x, z) > 3.5 && stationD(x, z) > 10 && land(x, z)), size: () => 0.28 + R() * 0.12 },
@@ -923,8 +954,8 @@ export function createReal(ctx) {
       modelBeds([
         { names: ['bush'], pts: Array.from({ length: low ? 50 : 130 }, () => { for (let k = 0; k < 60; k++) { const x = O.x + (mr() - 0.5) * SPREAD, z = O.y + (mr() - 0.5) * SPREAD, h = field(x, z); if (bank(0.3, 1.6, 4)(x, z, h)) return [x, h, z]; } return null; }).filter(Boolean),
           size: () => 0.7 + mr() * 0.7, tint: () => C('#ffffff').lerp(C(mr() < 0.5 ? '#8fc46a' : '#6c9a4a'), 0.2 + mr() * 0.3) },
-        { names: ['rock1', 'rock2'], pts: Array.from({ length: low ? 40 : 90 }, () => { for (let k = 0; k < 60; k++) { const x = O.x + (mr() - 0.5) * SPREAD, z = O.y + (mr() - 0.5) * SPREAD, h = field(x, z); if (bank(-0.7, 0.9, 5)(x, z, h)) return [x, h - 0.2, z]; } return null; }).filter(Boolean),
-          size: () => 0.4 + Math.pow(mr(), 2) * 1.4, cast: true },
+        { names: ['rock1', 'rock2'], pts: Array.from({ length: low ? 40 : 90 }, () => { for (let k = 0; k < 60; k++) { const x = O.x + (mr() - 0.5) * SPREAD, z = O.y + (mr() - 0.5) * SPREAD, h = field(x, z); if (bank(-0.7, 0.9, 5)(x, z, h) && steep(x, z) < ROCK_STEEP) return [x, h - 0.2, z]; } return null; }).filter(Boolean),
+          size: () => 0.4 + Math.pow(mr(), 2) * 1.4, cast: true, seat: 1.3 },
       ], () => {}, { rnd: mr, moss: true });
       // Meru: golden, broader at the summit than at the foot (SB 5.16.7), Brahmapuri shining on top among the
       // eight cities of the dikpalas
@@ -2092,13 +2123,13 @@ export function createReal(ctx) {
       instanced(spire, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })), scatter(low ? 90 : 200, 4000, (x, z, h) => pathD(x, z) > 8 && stationD(x, z) > 16 && h > WL), () => { const s = 0.6 + R() * 2.2; return [s * (0.7 + R() * 0.6), s * (1 + R() * 1.4), s * (0.7 + R() * 0.6)]; }, false);
       // modelled rocks, and the gardens of the bila-svargas (SB 5.24.9): trees, ferns and flowers lit in the
       // cavern's own jewel colour, thickest along the way
-      const rockOk = (x, z, h) => h > WL - 0.3 && pathD(x, z) > 4 && stationD(x, z) > 12;
+      const rockOk = (x, z, h) => h > WL - 0.3 && pathD(x, z) > 4 && stationD(x, z) > 12 && steep(x, z) < ROCK_STEEP;
       const jewel = () => C(glow).lerp(C('#ffffff'), 0.25 + R() * 0.4);
       const nearWay = (lo, hi) => (x, z, h) => pathD(x, z) > lo && pathD(x, z) < hi && stationD(x, z) > 10 && h > WL + 0.5 && steep(x, z) < 0.4 && inBounds(x, z);
       modelBeds([
         { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 40 : 90, 5000, (x, z, h) => h > WL + 0.8 && h < 12 && steep(x, z) < 0.4 && pathD(x, z) > 9 && pathD(x, z) < 70 && stationD(x, z) > 22), size: () => 0.7 + R() * 0.4, cast: false, tint: jewel,
           far: { geo: tree(3.6, BROAD, 1, [C(glow).multiplyScalar(0.4).getStyle(), glow], '#3a2e30'), mat: windMat({ vertexColors: true, roughness: 0.85, emissive: C(glow), emissiveIntensity: 0.15 }), scale: 1.05 } },
-        { names: ['rock1', 'rock2'], pts: scatter(low ? 120 : 260, 5000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, tint: () => C('#8a7f94').lerp(C(glow), R() * 0.15) },
+        { names: ['rock1', 'rock2'], pts: scatter(low ? 120 : 260, 5000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, seat: 1.3, tint: () => C('#8a7f94').lerp(C(glow), R() * 0.15) },
         { names: ['fern', 'plant_big'], pts: scatter(low ? 60 : 140, 6000, nearWay(3, 22)), size: () => 0.3 + R() * 0.2, tint: jewel },
         { names: ['flowers'], pts: scatter(low ? 50 : 120, 6000, nearWay(2.6, 14)), size: () => 0.4 + R() * 0.3, tint: jewel },
       ], () => boulders(low ? 100 : 220, rockOk, '#3a3340', '#6a6070'), { grey: LEAVES });
@@ -2137,12 +2168,12 @@ export function createReal(ctx) {
       const parts = [new THREE.CylinderGeometry(0.15, 0.32, 5, 6).translate(0, 2.5, 0)];
       for (let k = 0; k < 4; k++) { const b = new THREE.CylinderGeometry(0.05, 0.12, 2 + k * 0.4, 5); b.translate(0, (2 + k * 0.4) / 2, 0); b.rotateZ(0.7 + k * 0.15); b.rotateY(k * 1.7); b.translate(0, 2.4 + k * 0.6, 0); parts.push(b); }
       const deadOk = (x, z, h) => h > LV + 0.6 && h < 25 && pathD(x, z) > 8 && stationD(x, z) > 22;
-      const rockOk = (x, z, h) => h > LV && pathD(x, z) > 4 && stationD(x, z) > 14;
+      const rockOk = (x, z, h) => h > LV && pathD(x, z) > 4 && stationD(x, z) > 14 && steep(x, z) < ROCK_STEEP;
       // the modelled trees, leafless and burnt black; the same rocks as the earth's, charred
       const char = () => C('#2a1e1a').lerp(C('#4a2a1e'), R());
       modelBeds([
         { names: ['twisted', 'tree1', 'tree3'], pts: scatter(low ? 50 : 110, 3000, deadOk), size: () => 0.6 + R() * 0.45, cast: false, tint: char },
-        { names: ['rock1', 'rock2'], pts: scatter(low ? 100 : 220, 4000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, tint: () => C('#3a2c28').lerp(C('#5a3a2e'), R()) },
+        { names: ['rock1', 'rock2'], pts: scatter(low ? 100 : 220, 4000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, seat: 1.3, tint: () => C('#3a2c28').lerp(C('#5a3a2e'), R()) },
       ], () => {
         const dead = own(tint(plain(mergeGeometries(parts.map((p) => p.toNonIndexed()))), (c) => c.set('#1c1411')));
         instanced(dead, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), scatter(low ? 60 : 140, 3000, deadOk), () => { const s = 0.8 + R() * 0.8; return [s, s, s]; }, false);
@@ -2182,7 +2213,7 @@ export function createReal(ctx) {
       // rocks along the shores, and a little green on the islets: bushes and grass where the sand is high and dry
       const isle = (x, z, h) => h > 0.9 && pathD(x, z) > 4 && stationD(x, z) > 12 && steep(x, z) < 0.45 && inBounds(x, z);
       modelBeds([
-        { names: ['rock1', 'rock2'], pts: scatter(low ? 70 : 160, 6000, (x, z, h) => h > -1.2 && h < 1.6 && pathD(x, z) > 5 && stationD(x, z) > 13 && inBounds(x, z)).map(([x, y, z]) => [x, y - 0.3, z]), size: () => 0.3 + Math.pow(R(), 2.2) * 1.8, cast: true, tint: () => C('#d8d0c4').lerp(C('#9a948a'), R()) },
+        { names: ['rock1', 'rock2'], pts: scatter(low ? 70 : 160, 6000, (x, z, h) => h > -1.2 && h < 1.6 && pathD(x, z) > 5 && stationD(x, z) > 13 && inBounds(x, z)).map(([x, y, z]) => [x, y - 0.3, z]), size: () => 0.3 + Math.pow(R(), 2.2) * 1.8, cast: true, seat: 1.3, tint: () => C('#d8d0c4').lerp(C('#9a948a'), R()) },
         { names: ['bush', 'plant_big'], pts: scatter(low ? 40 : 90, 6000, isle), size: () => 0.6 + R() * 0.5 },
         { names: ['grass_wispy', 'grass_tall'], pts: scatter(low ? 120 : 300, 8000, isle), size: () => 0.55 + R() * 0.35 },
       ], () => {});

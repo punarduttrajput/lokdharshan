@@ -10,7 +10,7 @@ import { lokaById } from './data/lokas.js';
 import { grahaById } from './data/grahas.js';
 import * as yatra from './game/yatra.js';
 import { prashnaView, mountPrashna } from './game/prashna.js';
-import { titleView, mountTitle } from './views/titleView.js';
+import { titleView, mountTitle, setInstallPrompt } from './views/titleView.js';
 import { createCosmicSound } from './scene/cosmicSound.js';
 import { worldSelectView } from './views/worldSelect.js';
 import { cardsView, mountCards } from './views/cardsView.js';
@@ -391,6 +391,12 @@ dlg.addEventListener('click', (e) => { const r = dlg.getBoundingClientRect(); if
 applyLang();
 watchText();
 render();
+
+// installable as an app: the browser's own offer is held back and given to the title screen's "Install app" button.
+// (Never offered once installed: the browser does not fire the event then, and a page opened as the app ignores it.)
+const asApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+addEventListener('beforeinstallprompt', (e) => { if (asApp()) return; e.preventDefault(); setInstallPrompt(e); });
+addEventListener('appinstalled', () => setInstallPrompt(null));
 
 // offline and faster repeat visits (see sw.js); left off on a local preview so edits always show at once
 if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {

@@ -2,6 +2,15 @@ import { soul as soulState, reset as resetSoul } from '../life/soul.js';
 import { esc } from './pages.js';
 import { accountChip, watchChip, openAccount } from './accountView.js';
 import { t, lang, langName, nextLang, setLang } from '../i18n/index.js';
+import { lowData, setLowData } from '../scene/gfx.js';
+
+// "Install app": the browser's install offer (beforeinstallprompt, caught in main.js) kept until it is used. The button
+// shows only while there is one: never if the browser does not offer it, or once the game is installed.
+let installEv = null;
+export function setInstallPrompt(ev) {
+  installEv = ev;
+  document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = !ev; });
+}
 
 // The title screen: the entry to the game, over the slowly turning Brahmanda. The yatri's standing, the
 // main menu (continue the walk, choose a world, explore the egg freely, the games, the library) and a few
@@ -16,6 +25,7 @@ const setting = {
   pilgrim: () => (get('pilgrim') === 'woman' ? 'Woman' : 'Man'),
   narrate: () => (get('narrate') === '1' ? 'On' : 'Off'),
   gfx: () => ({ low: 'Low', high: 'High' }[get('gfx')] || 'Auto'),
+  lowdata: () => (lowData() ? 'On' : 'Off'),
   lang: () => langName(),
 };
 const shown = (k) => (k === 'lang' ? setting.lang() : t(setting[k]()));
@@ -78,10 +88,11 @@ export function titleView() {
         <button data-ts="pilgrim" aria-label="${t('Walk as')}">${t('Pilgrim')} <b>${shown('pilgrim')}</b></button>
         <button data-ts="sound" aria-label="${t('Sound')}">${t('Sound')} <b>${shown('sound')}</b></button>
         <button data-ts="gfx" aria-label="${t('Graphics quality: Auto, Low for older phones, or High')}" title="${t('Low: fewer trees, no shadows, for older phones')}">${t('Graphics')} <b>${shown('gfx')}</b></button>
+        <button data-ts="lowdata" aria-label="${t('Low data')}" title="${t('Low data: no background sound loops and lighter scenery, to save mobile data')}">${t('Low data')} <b>${shown('lowdata')}</b></button>
         <button data-ts="lang" aria-label="Language · भाषा · மொழி" title="${lang() === 'en' ? 'हिन्दी, தமிழ்' : t('Draft translation: the place texts are still in English')}">${t('Language')} <b>${shown('lang')}</b></button>
       </div></div>
     </div>
-    <footer class="ts-foot"><span class="ts-press"><kbd>↑</kbd><kbd>↓</kbd> ${t('choose')} · <kbd>Enter</kbd> ${t('select')}</span><a href="#/about">${t('About & credits').replace('&', '&amp;')}</a></footer>
+    <footer class="ts-foot"><button type="button" class="ts-install" data-install${installEv ? '' : ' hidden'}>${t('Install app')}</button><span class="ts-press"><kbd>↑</kbd><kbd>↓</kbd> ${t('choose')} · <kbd>Enter</kbd> ${t('select')}</span><a href="#/about">${t('About & credits').replace('&', '&amp;')}</a></footer>
   </section>`;
 }
 
@@ -116,9 +127,11 @@ export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () =>
       if (k === 'pilgrim') set('pilgrim', setting.pilgrim() === 'Man' ? 'woman' : 'man');
       if (k === 'narrate') set('narrate', setting.narrate() === 'On' ? '0' : '1');
       if (k === 'gfx') set('gfx', GFX[(GFX.indexOf(setting.gfx().toLowerCase()) + 1) % GFX.length]);
+      if (k === 'lowdata') setLowData(!lowData());
       s.querySelector('b').textContent = shown(k);
       return;
     }
+    if (e.target.closest('[data-install]')) { const ev = installEv; if (ev) { setInstallPrompt(null); ev.prompt(); ev.userChoice?.catch(() => {}); } return; } // (an offer can be shown once)
     if (e.target.closest('[data-acct]')) { openAccount(); return; }
     if (e.target.closest('[data-explore]')) { e.preventDefault(); onExplore(); }
     // a new soul: every life, ending and boon is forgotten (asked first: it cannot be undone)

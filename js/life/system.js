@@ -125,6 +125,9 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     // hunger: it grows with the years; eat at home in the village or take prasad at a shrine. Starving, prana fails
     L.hunger ??= 0; let hungerWarned = false;
     const HUNGER_PER_YEAR = 14; // about seven years from fed to starving
+    // the soul's first life is learned in: hunger grows a third slower, and is told sooner (a play-test's new player
+    // starved while still looking round)
+    const FIRST = L.n === 1, HUNGER_EASE = FIRST ? 0.65 : 1, HUNGER_WARN = FIRST ? 55 : 70;
 
     // ---- the hours: day, dusk, night, Brahma muhurta; bhutas roam the night and fade at dawn ----
     const DN = dayNight(api, { speed: Math.min(fast, 10), still: below });
@@ -201,7 +204,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         pad.classList.toggle('warn', M.list.some((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - 0.45)); // (the last moment, when a dodge works)
         pad.classList.toggle('open', M.list.some((m) => m.state === 'open' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 5.2));
         // a child of five is drawn about three fifths grown, and is full grown by sixteen (yatri.js grow)
-        { const a = Math.max(0, Math.min(1, ((L.age || 0) - 5) / 11)); Y.y?.grow?.(0.62 + 0.38 * a * a * (3 - 2 * a)); }
+        { const a = Math.max(0, Math.min(1, ((L.age || 0) - 5) / 11)); Y.y?.grow?.(0.62 + 0.38 * a * a * (3 - 2 * a)); Y.y?.look?.({ age: L.age || 0, lean: L.lean }); }
         if (!Y.dead) { Sd.update(dt, t, nearShrine()); As.update(dt); }
         St.update(dt, t);
         if (Y.dead) return;
@@ -210,8 +213,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         const part = DN.update(L.played, t); M.setNight(DN.night());
         if (part) { if (part.id === 'night') nightfall(); else if (part.id === 'dawn') daybreak(); onHour?.(part); }
         const years = (dt / 60) * YEARS_PER_MINUTE * fast;
-        L.hunger = Math.min(100, L.hunger + years * HUNGER_PER_YEAR * (L.setBoons?.cow ? 0.75 : 1)); // (Sarama's cows all home: slower)
-        if (L.hunger > 70 && !hungerWarned) { hungerWarned = true; onHungry?.(); } else if (L.hunger < 50) hungerWarned = false;
+        L.hunger = Math.min(100, L.hunger + years * HUNGER_PER_YEAR * HUNGER_EASE * (L.setBoons?.cow ? 0.75 : 1)); // (Sarama's cows all home: slower)
+        if (L.hunger > HUNGER_WARN && !hungerWarned) { hungerWarned = true; onHungry?.(); } else if (L.hunger < HUNGER_WARN - 20) hungerWarned = false;
         if (venom > 0) { venom -= dt; hurt(null, dt * 4, { kind: 'snakebite' }, false); }
         if (L.hunger >= 100) hurt(null, dt * 1.6, { kind: 'starvation' }, false);
         calmT += dt; if (calmT > 5 && !M.active().length && venom <= 0 && L.hunger < 100) L.prana = Math.min(L.pranaMax, L.prana + dt * perks.regen);

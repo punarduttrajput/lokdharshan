@@ -10,6 +10,8 @@ const KEY = 'lokdharshan.pilgrim';
 export const KINDS = ['sage', 'man', 'woman'];
 // the saffron sage is the yatri unless the player has chosen otherwise
 export const pilgrimKind = () => { try { const k = localStorage.getItem(KEY); return KINDS.includes(k) ? k : 'sage'; } catch { return 'sage'; } };
+// the story game's clothes, after the birth's leaning: an ashram's saffron, a city's maroon, a village's earth
+const LEAN_CLOTH = { s: '#d4772a', r: '#8e2c48', t: '#6b5a3e' }, GREY = C('#cfcac2');
 const saveKind = (k) => { try { localStorage.setItem(KEY, k); } catch { /* the choice lasts this visit only */ } };
 
 // each figure: its file, its clips, the bones the lamp and the bow use, and its new colours
@@ -148,6 +150,7 @@ export function createYatri(own) {
   const shared = new Set(), share = (x) => { if (x && !shared.has(x)) { shared.add(x); own(x); } };
   const letGo = (f) => { if (!f) return; root.remove(f.holder); f.mixer.stopAllAction(); f.mixer.uncacheRoot(f.mixer.getRoot()); f.mine.forEach((x) => x.dispose()); };
   function dress(scene, F, mine) {
+    let band = null; // (the woman's palette, kept so look() can paint her hair and blouse again)
     scene.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true; o.frustumCulled = false; // a skinned figure's bounds do not follow its pose
@@ -165,16 +168,17 @@ export function createYatri(own) {
         const cv = document.createElement('canvas'); cv.width = cv.height = 32; const cx = cv.getContext('2d');
         F.bands.forEach(([a, b, c]) => { cx.fillStyle = c; cx.fillRect(0, a, 32, b - a); });
         const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
-        mine.push(t); m.map = t;
+        mine.push(t); m.map = t; band = { cv, t };
       }
     });
+    return band;
   }
   function load(k) {
     if (k === kind || k === want) return; want = k;
     const F = FIGURES[k];
     fetchFigure(k).then(({ g, clone }) => {
       if (gone || want !== k) return;
-      const scene = clone(g.scene), mine = []; dress(scene, F, mine);
+      const scene = clone(g.scene), mine = [], band = dress(scene, F, mine);
       if (F.still) holdBindPose(scene, F.still);
       // stand it on the ground at the pilgrim's height, facing the way the yatri walks (+z)
       scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(scene), s = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
@@ -192,7 +196,7 @@ export function createYatri(own) {
       if (act.walk) act.walk.timeScale = 0; if (act.run) act.run.timeScale = 0;
       const bone = (n) => scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n)); // the loader drops dots from names
       letGo(fig);
-      fig = { holder, mixer, act, mine, gait, phase: 0, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, once: F.once || [], w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
+      fig = { holder, mixer, act, mine, gait, band, phase: 0, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, once: F.once || [], w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
       root.add(holder); body.visible = false; root.add(lampHolder); lampHolder.scale.setScalar(SIMPLE);
       fig.mala = wearMala(scene, mine);
       // the sage's lamp is the chakra in his hand: its glow rides at the disc's middle, and no diya is shown
@@ -203,8 +207,26 @@ export function createYatri(own) {
   }
   load(pilgrimKind());
 
-  let phase = 0, amt = 0, grown = 1;
+  let phase = 0, amt = 0, grown = 1, lookKey = '';
+  // the story game's look: hair greying from middle age, clothes after the birth's leaning (LEAN_CLOTH), and a child
+  // who chose the sage walks as a boy until fourteen (a bearded sadhu of five was a play-test's complaint)
+  function look({ age = 30, lean = null } = {}) {
+    const chosen = pilgrimKind(), k = chosen === 'sage' && age < 14 ? 'man' : chosen; load(k);
+    const grey = THREE.MathUtils.smoothstep(age, 45, 72), robe = LEAN_CLOTH[lean] || null;
+    const key = `${kind}|${grey.toFixed(2)}|${robe}`; if (key === lookKey) return; lookKey = key;
+    const aged = (h) => C(h).lerp(GREY, grey);
+    hair.color.copy(aged('#231912')); shawl.color.set(robe || '#d4772a');
+    if (!fig) return;
+    const F = FIGURES[kind];
+    fig.holder.traverse((o) => { const m = o.material; if (!m || Array.isArray(m)) return;
+      if (m.name === 'Hair' && F.colours?.Hair) m.color.copy(aged(F.colours.Hair));
+      if (m.name === 'Shirt' && F.colours?.Shirt) m.color.set(robe || F.colours.Shirt); });
+    if (fig.band && F.bands) { const cx = fig.band.cv.getContext('2d');
+      F.bands.forEach(([a, b, c], i) => { cx.fillStyle = i === 2 ? `#${aged(c).getHexString()}` : i === 3 && robe ? robe : c; cx.fillRect(0, a, 32, b - a); });
+      fig.band.t.needsUpdate = true; }
+  }
   return Object.assign(out, {
+    look,
     root, flame,
     // the story game's ages: a child is drawn smaller (1 = grown). The gait is measured on the grown figure, so the
     // speed is taken back to its scale in update and the feet stay planted at any size.

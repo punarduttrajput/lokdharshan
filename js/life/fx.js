@@ -23,6 +23,24 @@ export function createFx(ui, { busy = () => false } = {}) {
   const timers = new Set(), later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
   const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const play = (n, v, o) => sound?.play?.(n, v, o);
+  // ---- a drum under a blow that lands: a dhol's low thump with the slap of its skin, made here (no file to fetch),
+  // and only while the life's sound is on ----
+  let drumCtx = null;
+  function drum(big = false) {
+    if (!sound?.on) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { drumCtx ??= new AC(); } catch { return; }
+    const c = drumCtx; if (c.state === 'suspended') c.resume().catch(() => {});
+    const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(big ? 110 : 150, t); o.frequency.exponentialRampToValueAtTime(big ? 48 : 70, t + 0.18);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(big ? 0.55 : 0.32, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + (big ? 0.42 : 0.26));
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.5);
+    // the slap: a breath of noise, high and short
+    const n = c.createBufferSource(), b = c.createBuffer(1, Math.floor(c.sampleRate * 0.05), c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const hp = c.createBiquadFilter(), ng = c.createGain(); hp.type = 'highpass'; hp.frequency.value = 1800; ng.gain.value = big ? 0.18 : 0.1;
+    n.buffer = b; n.connect(hp); hp.connect(ng); ng.connect(c.destination); n.start(t);
+  }
 
   // ---- a number or word that rises and fades: at a point on the screen, or under the HUD's karma ----
   function pop(text, { x, y, cls = '' } = {}) {
@@ -79,8 +97,9 @@ export function createFx(ui, { busy = () => false } = {}) {
 
   return {
     setSound(s) { sound = s; }, setWorld(w) { world = w; },
-    pop, shake, combo, drawPanel,
-    hit(x, y, n, tier) { const big = tier === 'large'; pop(big ? `${n}!` : `${n}`, { x, y, cls: big ? 'crit' : 'hit' }); shake(tier); play('coin', big ? 0.35 : 0.2, { rate: big ? 1.9 : 2.4 }); },
+    pop, shake, combo, drawPanel, banner, drum,
+    festival(F, n) { banner('A festival kept', `${F.name} · ${F.sa}`, `+${n} merit`, 'mission'); play('ghanta', 0.5, { dur: 5 }); },
+    hit(x, y, n, tier) { const big = tier === 'large'; pop(big ? `${n}!` : `${n}`, { x, y, cls: big ? 'crit' : 'hit' }); shake(tier); drum(big); play('coin', big ? 0.35 : 0.2, { rate: big ? 1.9 : 2.4 }); },
     hurt(n) { shake(n >= 15 ? 'large' : 'medium'); pop(`−${Math.round(n)}`, { cls: 'hurt' }); },
     perfect(x, y) { pop('Perfect dodge!', { x, y: y - 30, cls: 'perfect' }); play('found', 0.35, { rate: 1.6, dur: 2 }); },
     punya(n) { pop(`+${n} punya`, { cls: 'punya' }); play('coin', 0.12, { rate: 1.3 }); }, // (small: a tick, no shake)
@@ -90,7 +109,7 @@ export function createFx(ui, { busy = () => false } = {}) {
     season(R) { banner('The season turns', `${R.name} · ${R.sa}`, R.line, 'season'); play('ghanta', 0.25, { dur: 4 }); },
     mission(title) { banner('Mission complete', title, `+${MISSION_MERIT} merit`, 'mission'); play('ghanta', 0.45, { dur: 5 }); },
     goal(text, all) { banner(all ? 'The day’s sankalpa is kept' : 'Sankalpa kept', text, `+${all ? merit.GOAL_MERIT + merit.ALL_MERIT : merit.GOAL_MERIT} merit`, 'goal'); play('found', 0.4, { dur: 4 }); drawPanel(); },
-    dispose() { timers.forEach(clearTimeout); timers.clear(); queue.length = 0; panel?.remove(); comboEl?.remove(); panel = comboEl = null; },
+    dispose() { drumCtx?.close().catch(() => {}); drumCtx = null; timers.forEach(clearTimeout); timers.clear(); queue.length = 0; panel?.remove(); comboEl?.remove(); panel = comboEl = null; },
   };
 }
 export const MISSION_MERIT = 30;

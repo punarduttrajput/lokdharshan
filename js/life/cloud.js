@@ -233,6 +233,30 @@ function reconcile(L, row) {
   if (Number.isFinite(row.tapas0) && Number.isFinite(was.tapas)) L.tapas = Math.max(0, (L.tapas || 0) + row.tapas0 - was.tapas);
 }
 
+// ---- the weekly board (migration 20261222000000_leaderboard.sql) ----
+// { punya: [{ name, punya }], moksha: [{ name, lives }], me: this player's public name or null }. Null, quietly, when
+// there is no board to show: no project, offline, slow, or the migration not applied yet (the RPC is not there).
+export async function leaderboard() {
+  if (!enabled) return null;
+  try {
+    const c = await withTimeout(client(), 6000);
+    const { data, error: e } = await withTimeout(c.rpc('leaderboard'), 6000);
+    if (e || !Array.isArray(data?.punya) || !Array.isArray(data?.moksha)) return null;
+    const uid = session?.user?.id;
+    const mine = uid ? await withTimeout(c.from('souls').select('name').eq('user_id', uid).maybeSingle(), 6000).catch(() => null) : null;
+    return { punya: data.punya, moksha: data.moksha, me: mine?.data?.name ?? null };
+  } catch { return null; }
+}
+// the player's public name; empty clears it (and takes them off the board). Returns the name as the server kept it
+// (trimmed, inner spaces made one), or null. Throws the server's refusal: taken, not a name, or no soul row yet.
+export async function setName(name) {
+  const c = await client();
+  if (!c || !session) throw new Error('Sign in first');
+  const { data, error: e } = await withTimeout(c.rpc('set_name', { p_name: String(name ?? '').trim() || null }), 8000);
+  if (e) throw e;
+  return data ?? null;
+}
+
 // ---- the server's two judgements; null means play on with the browser's own ----
 async function call(name, body, ms) {
   if (!enabled || !session) return null;

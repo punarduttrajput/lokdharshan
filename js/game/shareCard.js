@@ -58,7 +58,8 @@ export async function shareCard(card) {
   const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
   const name = `lokdharshan-${(card.title || 'yatra').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
   const file = new File([blob], name, { type: 'image/png' });
-  const text = `${card.kicker} ${card.title}. ${t('Lokdharshan, a pilgrimage through the Puranic cosmos:')} ${site(true)}`;
+  // (card.text: the caller's own line to go with the picture, such as a verdict's challenge to a friend)
+  const text = card.text ? `${card.text} ${site(true)}` : `${card.kicker} ${card.title}. ${t('Lokdharshan, a pilgrimage through the Puranic cosmos:')} ${site(true)}`;
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], text, title: 'Lokdharshan' }); return 'shared'; }
     catch (e) { if (e.name === 'AbortError') return 'cancelled'; /* fall through to saving */ }

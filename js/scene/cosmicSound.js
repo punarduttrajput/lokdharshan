@@ -7,6 +7,7 @@
 // It follows the Sound setting (lokdharshan.sound), and like all sound in a browser it waits for a first
 // tap or key press, then fades in.
 import { soundOn, UNLOCK } from './sound.js';
+import { lowData } from './gfx.js';
 
 // Kept between visits to the title screen: the recordings, fetched and decoded once (in a context of their own, so
 // closing a sound never cuts a decoding short), and the reverb, made once for the device's sample rate.
@@ -60,7 +61,11 @@ export function createCosmicSound() {
     s.buffer = buf[name]; s.loop = true; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = cutoff; g.gain.value = v;
     s.connect(f); f.connect(g); g.connect(bus); g.connect(verb); s.start(0, Math.random() * buf[name].duration);
   };
-  const loaded = Promise.all(['drone', 'wind', 'found'].map((n) => decode(n, ctx).then((b) => { buf[n] = b; }).catch(() => { /* a missing sound is simply silent */ })));
+  // (fetched only once sound is on, and never on Low data: the drone made here plays without them)
+  let loaded = null, looped = false;
+  const recordings = () => { if (closed || looped || lowData()) return;
+    (loaded ??= Promise.all(['drone', 'wind', 'found'].map((n) => decode(n, ctx).then((b) => { buf[n] = b; }).catch(() => { /* a missing sound is simply silent */ }))))
+      .then(() => { if (closed || looped) return; looped = true; loop('drone', 0.5, 520, 0.5); loop('wind', 0.6, 900, 0.22); setTimeout(() => bowl(0.26, 0.5), 2500); }); };
 
   // a singing bowl struck somewhere far off: low, soft, ringing into the reverb
   function bowl(v = 0.22, rate) {
@@ -76,14 +81,10 @@ export function createCosmicSound() {
   // everything starts together once the browser allows sound, and fades in over a few seconds
   function begin() {
     if (began || closed || ctx.state !== 'running') return; began = true;
-    loaded.then(() => {
-      if (closed) return;
-      loop('drone', 0.5, 520, 0.5); loop('wind', 0.6, 900, 0.22);
-      [...voices, breath, sweep].forEach((o) => o.start());
-      pad.gain.setTargetAtTime(0.18, ctx.currentTime, 3);
-      master.gain.setTargetAtTime(soundOn() ? LEVEL : 0, ctx.currentTime, 1.6);
-      setTimeout(() => bowl(0.26, 0.5), 2500); nextBowl();
-    });
+    [...voices, breath, sweep].forEach((o) => o.start());
+    pad.gain.setTargetAtTime(0.18, ctx.currentTime, 3);
+    master.gain.setTargetAtTime(soundOn() ? LEVEL : 0, ctx.currentTime, 1.6);
+    if (soundOn()) recordings(); nextBowl();
   }
   const unlock = () => { if (ctx.state === 'suspended') ctx.resume().then(begin); else begin(); };
   UNLOCK.forEach((ev) => addEventListener(ev, unlock));
@@ -93,7 +94,7 @@ export function createCosmicSound() {
     get waiting() { return ctx.state !== 'running'; },
     // a soft high chime as the menu selection moves
     tick() { if (began && soundOn()) bowl(0.06, 2 + Math.random() * 0.2); },
-    setOn(on) { master.gain.setTargetAtTime(on && began ? LEVEL : 0, ctx.currentTime, 0.4); if (on) unlock(); },
+    setOn(on) { master.gain.setTargetAtTime(on && began ? LEVEL : 0, ctx.currentTime, 0.4); if (on) { unlock(); if (began) recordings(); } },
     // fade out, then let go of everything
     dispose() {
       if (closed) return; quiet();
