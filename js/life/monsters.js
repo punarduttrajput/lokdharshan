@@ -77,13 +77,18 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, d = Math.hypot(dx, dz);
       // (a monster at the yatri's side, or right on them after its lunge, is in reach whichever way they face)
       if (d > 5.2 || (d > 1.6 && (dx * fx + dz * fz) / d < 0.2)) continue;
-      const dmg = m.state === 'open' || crit ? 2 : 1; m.hp -= dmg; m.f.U.uFlash.value = 1; m.sq = SQUASH; hit++; hits.push({ m, dmg, crit: dmg > 1 });
-      // pushed back a step (not out of reach of the next blow), and its wind-up broken
-      glide(m, m.pos.x + (dx / (d || 1)) * 1.6, m.pos.z + (dz / (d || 1)) * 1.6, 100, 1);
-      if (m.state === 'wind') { m.state = 'hunt'; m.t = 0; }
-      if (m.hp <= 0) { m.state = 'dying'; m.t = 0; sfx('dissolve', 0.8); onSlay?.(m); }
+      hit++; wound(m, m.state === 'open' || crit ? 2 : 1);
     }
     return hit;
+  }
+  // a blow landed on one of them: by the sword (above), or by an arrow from the rath (system.js)
+  function wound(m, dmg) {
+    const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, d = Math.hypot(dx, dz) || 1;
+    m.hp -= dmg; m.f.U.uFlash.value = 1; m.sq = SQUASH; hits.push({ m, dmg, crit: dmg > 1 });
+    // pushed back a step (not out of reach of the next blow), and its wind-up broken
+    glide(m, m.pos.x + (dx / d) * 1.6, m.pos.z + (dz / d) * 1.6, 100, 1);
+    if (m.state === 'wind') { m.state = 'hunt'; m.t = 0; }
+    if (m.hp <= 0) { m.state = 'dying'; m.t = 0; sfx('dissolve', 0.8); onSlay?.(m); }
   }
   const active = () => list.filter((m) => foe(m) && m.state !== 'idle');
   // one gone (dissolved, or calmed and walked away): out of the scene, its own materials and figure freed
@@ -185,5 +190,5 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   // garima: a monster that strikes a yatri as heavy as a mountain is left reeling
   const stun = (m, s = 2.6) => { if (m && m.state !== 'dying' && m.state !== 'gone') { m.state = 'open'; m.t = 0; m.stun = s; } };
   let nightK = 0, lostTo = false;
-  return { add, strike, hits, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { lostTo = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; list.forEach(release); list.length = 0; } };
+  return { add, strike, wound, hits, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { lostTo = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; list.forEach(release); list.length = 0; } };
 }

@@ -1,0 +1,31 @@
+# The monsters of the sky (js/life/skysea.js): Z up, metres, each facing -y (the game's +z), the chest at the origin.
+#   khechara        a rakshasa that goes through the air, leaning into his flight: horned head, clawed arms, legs behind
+#   khechara_wing   his right wing, the shoulder at the origin, reaching along +x (set at x = +/- 0.55, y = 0.45, z = 0.45)
+#   chakra_head     the whirlwind demon's head and claws of cloud, over the funnel that is drawn in code
+
+def _sd(a) = sin(a * pi / 180)
+def _cd(a) = cos(a * pi / 180)
+_gold = (0.9, 0.64, 0.24)
+_skin = (0.36, 0.09, 0.1)
+
+_kb = [sphere(1, segs=14, rings=9) | scale(0.85, 0.95, 0.62), sphere(1, segs=12, rings=8) | scale(0.62, 0.95, 0.48) | move(0, 1.15, -0.12), sphere(0.36, segs=9, rings=7, at=(-0.86, -0.2, 0.12)), sphere(0.36, segs=9, rings=7, at=(0.86, -0.2, 0.12)), cyl(0.27, 0.7, segs=9, axis=y, at=(0, -1.0, 0.22)), sphere(1, segs=12, rings=9) | scale(0.48, 0.55, 0.52) | move(0, -1.55, 0.36)] | mat("skin_sky", color=_skin, roughness=0.55)
+_kl = [tube([(sx * 0.88, -0.2, 0.1), (sx * 1.2, -0.85, -0.45), (sx * 0.95, -1.7, -0.65)], r=0.18, segs=7) for sx in [-1, 1]] + [tube([(sx * 0.32, 1.7, -0.15), (sx * 0.42, 2.6, -0.35), (sx * 0.38, 3.5, 0.0)], r=0.21, segs=7) for sx in [-1, 1]] | mat("skin_sky", color=_skin, roughness=0.55)
+_kcl = [cone(0.06, 0.005, 0.5, segs=5, rot=(105, 0, (((q - q % 2) / 2) - 1) * 18), at=((2 * (q % 2) - 1) * 0.95 + (((q - q % 2) / 2) - 1) * 0.13, -1.98, -0.72)) for q in range(6)] + [cone(0.06, 0.005, 0.4, segs=5, rot=(-70, 0, (((q - q % 2) / 2) - 1) * 18), at=((2 * (q % 2) - 1) * 0.38 + (((q - q % 2) / 2) - 1) * 0.12, 3.75, 0.06)) for q in range(6)] + [cone(0.05, 0.005, 0.26, segs=5, at=(sx * 0.17, -2.03, 0.22)) for sx in [-1, 1]] | mat("tooth", color=(0.95, 0.92, 0.8), roughness=0.35)
+_kh = [tube([(sx * 0.3, -1.5, 0.75), (sx * 0.62, -1.4, 1.05), (sx * 0.72, -1.65, 1.4), (sx * 0.55, -1.95, 1.55)], r=0.085, segs=5) for sx in [-1, 1]] | mat("horn", color=(0.16, 0.12, 0.1), roughness=0.5)
+_khair = [tube([(0.32 * _cd(k * 36), -1.35, 0.6 + 0.25 * _sd(k * 36)), (0.42 * _cd(k * 36), -0.7, 0.8 + 0.25 * _sd(k * 36)), (0.5 * _cd(k * 36), 0.05, 0.85 + 0.2 * _sd(k * 36))], r=0.1, segs=5) for k in range(6)] | mat("hair_fire", color=(0.75, 0.2, 0.05), roughness=0.8)
+_key = [sphere(0.1, segs=8, rings=6, at=(sx * 0.2, -2.02, 0.5)) for sx in [-1, 1]] | mat("bloom_eye", color=(1, 0.8, 0.2), emissive=(1, 0.55, 0.05), roughness=0.3)
+_kg = [pipe(0.4, 0.3, 0.12) | rot(90, 0, 0) | move(0, -0.92, 0.2), pipe(0.66, 0.52, 0.16) | rot(90, 0, 0) | move(0, 1.35, -0.12)] | mat("gold", color=_gold, metallic=1, roughness=0.32)
+_kd = cone(0.62, 0.85, 0.95, segs=10, rot=(-90, 0, 0)) | scale(1, 1, 0.7) | move(0, 1.9, -0.14) | mat("cloth_red", color=(0.5, 0.1, 0.1), roughness=0.9)
+khechara = [_kb, _kl, _kcl, _kh, _khair, _key, _kg, _kd] | smooth(42)
+_bone = [tube([(0, 0, 0), (1.5, -0.5, 0.35), (3.1, -0.25, 0.2), (4.6, 0.7, -0.1)], r=0.1, segs=5)] + [tube([(1.5 + 0.55 * k, -0.45 + 0.1 * k, 0.3), (1.7 + 0.75 * k, 1.2, 0.12), (1.3 + 0.95 * k, 2.6 - 0.32 * k, -0.05)], r=0.045, segs=5) for k in range(4)] | mat("horn", color=(0.16, 0.12, 0.1), roughness=0.5)
+_mem = sheet([[(i * 0.2875, (0.7 * (i / 16) * (i / 16) - 0.5 * _sd(i * 12.5)) * (1 - j / 4) + (2.6 - 1.9 * (i / 16) * (i / 16) + 0.22 * _sd(i * 90)) * (j / 4), 0.35 * _sd(i * 10.6) * (1 - j / 5) - 0.02) for j in range(5)] for i in range(17)], t=0.03) | mat("wing", color=(0.55, 0.1, 0.07), roughness=0.7)
+khechara_wing = [_bone, _mem] | smooth(42)
+
+_dust = (0.5, 0.42, 0.34)
+_hh = [sphere(1, segs=16, rings=10) | scale(1.5, 1.4, 1.6), sphere(0.62, segs=10, rings=7) | scale(1.2, 0.8, 0.6) | move(0, -1.0, -0.95), sphere(0.32, segs=8, rings=6, at=(0, -1.45, -0.1))] + [sphere(1, segs=8, rings=5) | scale(0.62, 0.3, 0.17) | rot(0, sx * 24, 0) | move(sx * 0.6, -1.22, 0.62) for sx in [-1, 1]] | mat("cloud_skin", color=_dust, roughness=0.95)
+_hc = [tube([(1.3 * _cd(k * 36), 1.2 * _sd(k * 36), 0.7), (2.1 * _cd(k * 36 + 45), 1.9 * _sd(k * 36 + 45), 1.35), (2.4 * _cd(k * 36 + 95), 2.2 * _sd(k * 36 + 95), 1.0)], r=0.24, segs=7) for k in range(10)] + [tube([(sx * 1.6, 0, -1.6), (sx * 3.1, -0.7, -1.2), (sx * 3.3, -2.2, -0.6)], r=0.42, segs=7) for sx in [-1, 1]] | mat("cloud_dark", color=(0.3, 0.25, 0.22), roughness=0.95)
+_hcl = [cone(0.15, 0.01, 1.2, segs=5, rot=(100, 0, (((q - q % 2) / 2) - 1) * 22), at=((2 * (q % 2) - 1) * 3.3 + (((q - q % 2) / 2) - 1) * 0.35, -2.9, -0.5)) for q in range(6)] + [cone(0.13, 0.01, 0.6, segs=5, rot=(180, 0, 0), at=(sx * 0.42, -1.5, -0.75)) for sx in [-1, 1]] | mat("tooth", color=(0.95, 0.92, 0.8), roughness=0.35)
+_hey = [sphere(0.21, segs=8, rings=6, at=(sx * 0.58, -1.25, 0.34)) for sx in [-1, 1]] | mat("bloom_eye", color=(1, 0.6, 0.2), emissive=(1, 0.35, 0.05), roughness=0.3)
+_hmo = sphere(1, segs=12, rings=6) | scale(0.68, 0.3, 0.3) | move(0, -1.32, -0.72) | mat("tongue", color=(0.4, 0.05, 0.04), roughness=0.6)
+_hcr = [pipe(1.38, 1.2, 0.34, at=(0, 0, 1.0))] + [cone(0.2, 0.02, 0.9, segs=5, at=(1.28 * _cd(k * 45), 1.28 * _sd(k * 45), 1.55)) for k in range(8)] | mat("gold", color=_gold, metallic=1, roughness=0.32)
+chakra_head = [_hh, _hc, _hcl, _hey, _hmo, _hcr] | smooth(42)

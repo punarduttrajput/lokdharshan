@@ -1,0 +1,65 @@
+# The monsters of the ocean (js/life/skysea.js): Z up, metres, each facing -y (the game's +z), the middle of the body
+# at the origin. Exported with --scene and picked by name; the tails, jaws and arms are parts of their own, hinged at
+# their origins, so they move.
+#   makara          the front of it, 5 long: a crocodile's head with a curled trunk, scaled back, two fins
+#   makara_tail     its fish's tail, reaching along +y (set at y = 1.9)
+#   makara_jaw      its lower jaw, reaching along -y (set at y = -1.7, z = -0.1)
+#   timingila       the swallower of whales, 11 long without its tail
+#   timingila_tail  its tail and flukes (set at y = 5)
+#   timingila_jaw   its lower jaw (set at y = -2.2, z = -0.7)
+#   chhaya          the shadow-seizer from the waist up, risen out of the sea (the waterline at z = 0)
+#   chhaya_arm      its right arm, the shoulder at the origin, reaching up (set at x = +/- 1.25, z = 3.3)
+
+def _sd(a) = sin(a * pi / 180)
+def _cd(a) = cos(a * pi / 180)
+_gold = (0.9, 0.64, 0.24)
+
+# ---- the makara ----
+_mb = [sphere(1, segs=14, rings=8) | scale(0.92, 2.5, 0.78), sphere(0.78, segs=14, rings=9, at=(0, -1.9, 0.12))] | mat("hide_sea", color=(0.1, 0.36, 0.34), roughness=0.45)
+_msn = [cone(0.6, 0.3, 2.1, segs=10, rot=(90, 0, 0)) | scale(1, 1, 0.62) | move(0, -3.1, 0.12), tube([(0, -4.0, 0.2), (0, -4.6, 0.3), (0, -5.0, 0.75), (0, -4.8, 1.25), (0, -4.35, 1.25), (0, -4.3, 0.95)], r=0.17, segs=7)] | mat("hide_sea", color=(0.1, 0.36, 0.34), roughness=0.45)
+_mbel = sphere(1, segs=14, rings=8) | scale(0.8, 2.3, 0.5) | move(0, -0.1, -0.36) | mat("belly_sea", color=(0.75, 0.68, 0.45), roughness=0.6)
+_mscu = [cone(0.17, 0.02, 0.5, segs=4, rot=(20, 0, 0), at=((2 * (q % 2) - 1) * 0.34, -1.7 + ((q - q % 2) / 2) * 0.52, 0.86 - 0.03 * (((q - q % 2) / 2) - 3) * (((q - q % 2) / 2) - 3))) for q in range(14)] | mat("scale_gold", color=(0.72, 0.5, 0.16), metallic=0.6, roughness=0.4)
+_mfin = [sphere(1, segs=8, rings=5) | scale(1.15, 0.5, 0.08) | rot(0, sx * 24, sx * -24) | move(sx * 1.45, -0.7, -0.35) for sx in [-1, 1]] + [sphere(1, segs=8, rings=5) | scale(0.06, 0.8, 0.75) | move(0, 0.5, 0.85)] | mat("fin_sea", color=(0.85, 0.32, 0.14), roughness=0.5)
+_mtee = [cone(0.075, 0.005, 0.34, segs=5, rot=(180, 0, 0), at=((2 * (q % 2) - 1) * (0.26 + 0.045 * ((q - q % 2) / 2)), -3.95 + ((q - q % 2) / 2) * 0.32, -0.2)) for q in range(12)] | mat("tooth", color=(0.95, 0.92, 0.8), roughness=0.35)
+_meye = [sphere(0.17, segs=8, rings=6, at=(sx * 0.52, -2.3, 0.62)) for sx in [-1, 1]] | mat("bloom_eye", color=(1, 0.75, 0.2), emissive=(1, 0.5, 0.08), roughness=0.3)
+_mear = [cone(0.2, 0.02, 0.75, segs=6, rot=(-55, sx * 25, 0), at=(sx * 0.55, -1.75, 0.95)) for sx in [-1, 1]] | mat("fin_sea", color=(0.85, 0.32, 0.14), roughness=0.5)
+makara = [_mb, _msn, _mbel, _mscu, _mfin, _mtee, _meye, _mear] | smooth(75)
+_mt = tube([(0, -0.5, 0), (0, 0.8, 0.05), (0, 2.0, 0.25), (0, 3.1, 0.6)], r=0.42, segs=7) | mat("hide_sea", color=(0.1, 0.36, 0.34), roughness=0.45)
+_mtj = [sphere(0.72, segs=12, rings=8) | scale(0.95, 1.3, 0.8), sphere(0.55, segs=10, rings=7) | scale(0.9, 1.4, 0.85) | move(0, 1.2, 0.08)] | mat("hide_sea", color=(0.1, 0.36, 0.34), roughness=0.45)
+_mtf = [sphere(1, segs=8, rings=5) | scale(0.1, 1.15, 0.5) | rot(a, 0, 0) | move(0, 3.8, 0.7 + s * 0.55) for (a, s) in [(38, 1), (-38, -1)]] + [cone(0.14, 0.02, 0.42, segs=4, at=(0, k * 0.6, 0.72 - k * 0.07)) for k in range(5)] | mat("fin_sea", color=(0.85, 0.32, 0.14), roughness=0.5)
+makara_tail = [_mt, _mtj, _mtf] | smooth(75)
+_mj = cone(0.5, 0.2, 2.2, segs=10, rot=(90, 0, 0)) | scale(1, 1, 0.36) | move(0, -1.1, -0.16) | mat("hide_sea", color=(0.1, 0.36, 0.34), roughness=0.45)
+_mjt = [cone(0.07, 0.005, 0.3, segs=5, at=((2 * (q % 2) - 1) * (0.18 + 0.045 * ((q - q % 2) / 2)), -2.0 + ((q - q % 2) / 2) * 0.32, 0.08)) for q in range(10)] | mat("tooth", color=(0.95, 0.92, 0.8), roughness=0.35)
+_mtg = sphere(1, segs=8, rings=5) | scale(0.2, 0.9, 0.07) | move(0, -0.95, 0.02) | mat("tongue", color=(0.7, 0.12, 0.12), roughness=0.5)
+makara_jaw = [_mj, _mjt, _mtg] | smooth(75)
+
+# ---- the timingila ----
+_tb = [sphere(1, segs=18, rings=10) | scale(2.1, 5.6, 1.9), sphere(1, segs=14, rings=8) | scale(1.95, 2.9, 1.35) | move(0, -3.3, 0.35)] | mat("hide_deep", color=(0.07, 0.12, 0.2), roughness=0.4)
+_tbel = sphere(1, segs=14, rings=8) | scale(1.8, 5.0, 1.5) | move(0, 0.2, -0.55) | mat("belly_deep", color=(0.6, 0.64, 0.66), roughness=0.55)
+_tfin = [sphere(1, segs=8, rings=6) | scale(2.3, 0.85, 0.14) | rot(0, sx * 22, sx * -30) | move(sx * 3.0, -0.6, -0.7) for sx in [-1, 1]] + [sphere(1, segs=8, rings=6) | scale(0.12, 1.25, 1.35) | rot(-24, 0, 0) | move(0, 1.5, 1.9)] | mat("hide_deep", color=(0.07, 0.12, 0.2), roughness=0.4)
+_tteeth = [cone(0.17, 0.01, 0.85, segs=5, rot=(180, 0, 0), at=(1.6 * _cd(200 + k * 11.7), -3.3 + 2.6 * _sd(200 + k * 11.7), -0.75)) for k in range(13)] | mat("tooth", color=(0.95, 0.92, 0.8), roughness=0.35)
+_teye = [sphere(0.24, segs=10, rings=7, at=(sx * 1.72, -4.1, 0.6)) for sx in [-1, 1]] | mat("bloom_eye", color=(1, 0.4, 0.2), emissive=(1, 0.2, 0.05), roughness=0.3)
+_tbar = [sphere(0.16 + 0.05 * (k % 3), segs=5, rings=3, at=(0.8 * _sd(k * 97), -4.6 + k * 0.55, 1.62 - 0.02 * (k - 6) * (k - 6))) for k in range(9)] | mat("barnacle", color=(0.6, 0.58, 0.5), roughness=0.9)
+_trid = [cone(0.24, 0.02, 0.8, segs=4, rot=(24, 0, 0), at=(0, 2.7 + k * 0.6, 1.85 - k * 0.22)) for k in range(4)] | mat("fin_deep", color=(0.18, 0.4, 0.5), roughness=0.5)
+timingila = [_tb, _tbel, _tfin, _tteeth, _teye, _tbar, _trid] | smooth(75)
+_tt = [cone(1.05, 0.34, 4.4, segs=14, rot=(-90, 0, 0)) | move(0, 1.9, 0), sphere(1.1, segs=12, rings=8)] | mat("hide_deep", color=(0.07, 0.12, 0.2), roughness=0.4)
+_tfl = [sphere(1, segs=8, rings=6) | scale(1.9, 0.75, 0.13) | rot(0, 0, sx * 30) | move(sx * 1.55, 4.7, 0) for sx in [-1, 1]] | mat("fin_deep", color=(0.18, 0.4, 0.5), roughness=0.5)
+timingila_tail = [_tt, _tfl] | smooth(75)
+_tj = sphere(1, segs=16, rings=9) | scale(1.75, 2.5, 0.6) | move(0, -1.5, -0.3) | mat("belly_deep", color=(0.6, 0.64, 0.66), roughness=0.55)
+_tjt = [cone(0.16, 0.01, 0.8, segs=5, at=(1.45 * _cd(200 + k * 14), -1.5 + 2.1 * _sd(200 + k * 14), 0.35)) for k in range(11)] | mat("tooth", color=(0.95, 0.92, 0.8), roughness=0.35)
+_tmo = sphere(1, segs=12, rings=6) | scale(1.4, 2.0, 0.24) | move(0, -1.3, 0.16) | mat("tongue", color=(0.55, 0.08, 0.1), roughness=0.5)
+timingila_jaw = [_tj, _tjt, _tmo] | smooth(75)
+
+# ---- the chhayagraha ----
+_sk = (0.13, 0.1, 0.2)
+_cb = [sphere(1, segs=12, rings=8) | scale(1.05, 0.72, 1.3) | move(0, 0, 2.4), cone(1.5, 0.85, 2.4, segs=14, at=(0, 0, 0.5)), sphere(0.42, segs=10, rings=8, at=(-1.12, 0, 3.25)), sphere(0.42, segs=10, rings=8, at=(1.12, 0, 3.25)), cyl(0.34, 0.8, segs=10, at=(0, -0.05, 3.85)), sphere(1, segs=12, rings=8) | scale(0.68, 0.7, 0.85) | move(0, -0.2, 4.75)] | mat("skin_shadow", color=_sk, roughness=0.55)
+_cha = [tube([(0.5 * _cd(20 + k * 17.5), 0.1 + 0.4 * _sd(20 + k * 17.5), 5.4), (1.0 * _cd(20 + k * 17.5), 0.55 + 0.7 * _sd(20 + k * 17.5), 4.3), (1.25 * _cd(20 + k * 17.5), 0.7 + 0.8 * _sd(20 + k * 17.5), 2.6), (1.7 * _cd(20 + k * 17.5), 1.0 + 1.1 * _sd(20 + k * 17.5), 0.5)], r=0.17, segs=6) for k in range(9)] + [sphere(1, segs=12, rings=8) | scale(0.76, 0.72, 0.62) | move(0, 0.05, 5.15)] | mat("hair_weed", color=(0.05, 0.16, 0.14), roughness=0.8)
+_cey = [sphere(0.13, segs=8, rings=6, at=(sx * 0.27, -0.82, 4.9)) for sx in [-1, 1]] | mat("bloom_eye", color=(0.8, 0.5, 1), emissive=(0.6, 0.25, 1), roughness=0.3)
+_cmo = sphere(1, segs=8, rings=6) | scale(0.32, 0.14, 0.2) | move(0, -0.82, 4.4) | mat("tongue", color=(0.5, 0.05, 0.1), roughness=0.5)
+_cfa = [cone(0.05, 0.005, 0.3, segs=5, rot=(180, 0, 0), at=(sx * 0.17, -0.95, 4.4)) for sx in [-1, 1]] | mat("tooth", color=(0.95, 0.92, 0.8), roughness=0.35)
+_cgo = [pipe(0.5, 0.36, 0.1, at=(0, -0.05, 3.62)), pipe(1.12, 0.98, 0.14, at=(0, 0, 1.6))] + [sphere(0.12, segs=6, rings=5, at=(sx * 0.7, -0.1, 4.45)) for sx in [-1, 1]] | mat("gold", color=_gold, metallic=1, roughness=0.32)
+chhaya = [_cb, _cha, _cey, _cmo, _cfa, _cgo] | smooth(75)
+_car = [tube([(0, 0, 0), (0.55, -0.15, 1.1), (0.45, -0.45, 2.5), (0.15, -0.75, 3.7)], r=0.24, segs=7), sphere(0.32, segs=8, rings=6, at=(0.15, -0.78, 3.85))] | mat("skin_shadow", color=_sk, roughness=0.55)
+_cfi = [cone(0.09, 0.01, 0.95, segs=5, rot=(20, (k - 2) * 18, 0), at=(0.15 + (k - 2) * 0.19, -0.92, 4.4)) for k in range(5)] | mat("skin_shadow", color=_sk, roughness=0.55)
+_cbn = pipe(0.36, 0.26, 0.24, at=(0.42, -0.5, 2.7)) | mat("gold", color=_gold, metallic=1, roughness=0.32)
+chhaya_arm = [_car, _cfi, _cbn] | smooth(75)

@@ -69,8 +69,13 @@ export function createVehicles({ scene, own, real, Y, container, glow, sound }) 
   // ---- one frame of riding: `want` the way asked for, `amount` how hard (0..1); keys 'up' and 'down' for the viman ----
   function drive(dt, time, want, amount, run) {
     const v = Y.ride, K = v.K; if (v.landing) amount = 0;
-    const target = amount > 0.05 ? (run ? K.run : K.go) * amount : 0;
+    // (hold: how much of its way it keeps, when something in the sea has it by its shadow; set anew each frame, skysea.js)
+    const target = amount > 0.05 ? (run ? K.run : K.go) * amount * (v.hold ?? 1) : 0; if (v.hold != null) { v.speed *= 1 - ease(2.5, dt); v.hold = null; }
     v.speed += (target - v.speed) * ease(target > v.speed ? K.ease : K.ease * 1.4, dt);
+    // a surge (Q): a leap ahead, out of the way of a blow (system.js)
+    if (v.surge > 0) { v.surge -= dt; v.speed = Math.max(v.speed, K.run * 1.5); }
+    // drawn aside, by a whirlwind or by the shadow-seizer below
+    if (v.pull) { const [px, py, pz] = v.pull, x = v.pos.x + px * dt, z = v.pos.z + pz * dt; if (bad[v.kind](v, x, z, v.heading) <= bad[v.kind](v, v.pos.x, v.pos.z, v.heading)) { v.pos.x = x; v.pos.z = z; } if (K.flies) v.pos.y += py * dt; v.pull = null; }
     const h0 = v.heading;
     if (amount > 0.05) { const dh = wrap(want - v.heading); v.heading = wrap(v.heading + Math.max(-K.turn * dt, Math.min(K.turn * dt, dh))); if (Math.abs(dh) > 1.1) v.speed *= 1 - 1.6 * dt; }
     if (v.speed > 0.05) {
@@ -138,7 +143,7 @@ export function createVehicles({ scene, own, real, Y, container, glow, sound }) 
   }
   const closest = () => { let b = null, bd = 1e9; for (const v of list) { const d = Math.hypot(v.pos.x - Y.pos.x, v.pos.z - Y.pos.z); if (d < v.K.near && d < bd && Math.abs(v.pos.y - Y.foot) < 4) { bd = d; b = v; } } return b; };
   const able = () => !Y.dead && !Y.frozen && !Y.mapOpen && !Y.sit && !Y.air && !Y.mantle;
-  function board(v) { Y.ride = v; Y.auto = Y.held = null; Y.face = null; v.landing = false; Y.dash = null; Y.camTo = { d: v.K.cam, up: v.K.up, t: 2.2 }; sound?.play(v.kind === 'rath' ? 'chime' : 'shankh', 0.3, { dur: 4 }); seat(v); told = null; say(v.K.flies ? (touch ? t('The arrows raise and lower it') : t('Space rises · C descends')) : ''); }
+  function board(v) { Y.ride = v; v.surge = 0; v.pull = v.hold = null; Y.auto = Y.held = null; Y.face = null; v.landing = false; Y.dash = null; Y.camTo = { d: v.K.cam, up: v.K.up, t: 2.2 }; sound?.play(v.kind === 'rath' ? 'chime' : 'shankh', 0.3, { dur: 4 }); seat(v); told = null; say(v.K.flies ? (touch ? t('The arrows raise and lower it') : t('Space rises · C descends')) : ''); }
   function step(v) { // off, onto the ground beside it
     const p = ashore(v, v.kind === 'nauka' ? 1.8 : v.kind === 'rath' ? 2.6 : 4.2, v.kind === 'nauka' ? 10 : 11); if (!p) { say(NOWHERE[v.kind]()); return false; }
     Y.ride = null; Y.tilt = null; v.left = 0; v.speed = v.vy = 0; Y.pos.set(p[0], p[2], p[1]); Y.foot = Y.vy = p[2]; Y.speed = 0; Y.air = false; Y.keys.delete('up'); Y.keys.delete('down'); Y.camTo = { d: 9, up: 1.5, t: 1.6 }; say(''); return true;

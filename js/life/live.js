@@ -826,7 +826,7 @@ function live(q) {
       nextPlace: () => { if (home && (L.hunger || 0) > 70) return W.stations.findIndex((s) => s.id === 'dwellers'); // hungry: home to eat
         const m = MISSIONS.find((x) => !x.done(L) && x.station && (x.realm || 'bhur') === realm && shownMission(x, L)) || (!home && { station: 'arrive' }); return m ? W.stations.findIndex((s) => s.id === m.station) : -1; },
        // the map: the open missions' sites marked, and a new place found worth a little merit (never karma)
-      mapMarks: () => MISSIONS.filter((m) => m.site && !m.done(L) && (m.realm || 'bhur') === realm && shownMission(m, L)).map((m) => { const p = sys?.sites.at(m.site); return p && { kind: 'site', x: p.x, z: p.z, label: m.title }; }).filter(Boolean),
+      mapMarks: () => [...(sys?.monsters.beasts?.active() || []).map((m) => ({ kind: 'foe', x: m.pos.x, z: m.pos.z, label: m.K.name })), ...MISSIONS.filter((m) => m.site && !m.done(L) && (m.realm || 'bhur') === realm && shownMission(m, L)).map((m) => { const p = sys?.sites.at(m.site); return p && { kind: 'site', x: p.x, z: p.z, label: m.title }; }).filter(Boolean)],
       onDiscover: (i, title) => { gain(5); toast('A new place on your map', `${title} · +5 merit`); },
       onStation, onReady: () => lifeVeil.ready(true),
       onLeave: () => { at = -1; strip.classList.remove('show'); card.classList.remove('show'); clearTimeout(darshanT); },
@@ -850,6 +850,12 @@ function live(q) {
         // the first hunt of a life says how a fight goes
         // the first fight of the soul is taught in two steps: dodge as the ring closes, then strike while it reels
         onHunt: (m) => {
+          // (one of the ocean or the sky: who it is, once for the soul; and in each life, how it is fought from a vehicle)
+          if (m.K.beast) { const lore = soul.soul().lore ??= {}, K = m.K;
+            // (calm: told when the fight is over, so it does not stand in front of it)
+            if (!lore[m.kind]) { lore[m.kind] = 1; toast(`${K.name} · ${K.sa}`, K.lore, { calm: true }); }
+            if (!seen(L, 'h:bow')) { L.seen['h:bow'] = 1; coach('Loose arrows: F', 'As the red ring closes, surge away: Q'); open.timers.push(setTimeout(() => coach(), 7000)); }
+            return; }
           if (m.tag === 'teach') { teaching = 1; coach('A bhuta comes for you', 'Watch its red ring. As it closes on you, dodge: Q'); return; }
           if (seen(L, 'h:hunt')) return; L.seen['h:hunt'] = 1; toast(`${m.K.name} hunts you!`, 'Dodge (Q) when the red ring shows, then strike (F) while it reels'); },
         // the creatures: a line of lore at the first sight of each kind in a life, and the karma of what is done to them

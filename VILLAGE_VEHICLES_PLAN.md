@@ -45,7 +45,7 @@ Written 22 December 2026. The models are made with Sculta (`tools/models/*.scult
 
 - E (or a button on a touch screen) gets on and off. Getting off is allowed only where there is ground to stand on, so no one is stranded.
 - A vehicle left far behind goes back to where it waits.
-- Monsters do not hunt a yatri at sea or in the air.
+- The land’s monsters do not hunt a yatri at sea or in the air. The ocean and the sky have monsters of their own (added later: [SKY_SEA_MONSTERS_PLAN.md](SKY_SEA_MONSTERS_PLAN.md)).
 - What there is to find: three of the small islands the Bhagavata names round Jambudvipa (5.19.29–30), each with a conch, and five flowers of Nandana in the sky. Both are new sets in the collection.
 
 ## Checks

@@ -3,6 +3,7 @@
 // and reports to the page through callbacks; the karma of what happens is written by the page (live.js).
 import * as THREE from 'three';
 import { createMonsters } from './monsters.js';
+import { createSkySea } from './skysea.js';
 import { YEARS_PER_MINUTE, soul } from './soul.js';
 import { dayNight } from './daynight.js';
 import { createAnimals } from './animals.js';
@@ -24,7 +25,14 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     // (SB 5.24.5); the bila-svargas below are lit by jewels, with no day or night and no monsters (SB 5.24.11)
     const earth = realm === 'bhur', below = api.real?.kind === 'cavern', haunted = !below;
     // a blow: garima takes it (and the monster reels), or it lands
-    const M = createMonsters({ ...api, onHit: (m, dmg) => { if (Sd.state.takes(m)) siddhi?.onAbsorb?.(m); else hurt(m, dmg); }, onSlay: (m) => onSlay?.(m), onHunt: (m) => onHunt?.(m), spare: () => L.age < SAFE_AGE });
+    const told = { onHit: (m, dmg) => { if (Sd.state.takes(m)) siddhi?.onAbsorb?.(m); else hurt(m, dmg); }, onSlay: (m) => onSlay?.(m), onHunt: (m) => onHunt?.(m) };
+    const land = createMonsters({ ...api, ...told, spare: () => L.age < SAFE_AGE });
+    // the monsters of the ocean and the sky, where there is a nauka or a viman to meet them from; joined with the land's,
+    // so that the astras, the siddhis, the HUD and the stories need not ask which is which
+    const B = earth && api.real?.moorings?.length ? createSkySea({ ...api, ...told }) : null;
+    const M = !B ? land : { ...land, beasts: B, get list() { return B.list.length ? [...land.list, ...B.list] : land.list; }, active: () => [...land.active(), ...B.active()],
+      blast: (...a) => land.blast(...a) + B.blast(...a), cone: (...a) => land.cone(...a) + B.cone(...a), near: (x, z, r) => land.near(x, z, r) || !!B.nearest(r), nearest: (x, z, r) => B.nearest(r) || land.nearest(x, z, r),
+      calm: (m) => (m.beast ? B : land).calm(m), stun: (m, s) => (m?.beast ? B : land).stun(m, s), setHidden(h) { land.setHidden(h); B.setHidden(h); }, dispose() { land.dispose(); B.dispose(); } };
     // a walk set going by a click pauses while something hunts the yatri, and goes on once it is over (lokaWorld.js)
     Y.busy = () => M.active().length > 0;
 
@@ -57,25 +65,37 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
       return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, behind: v3.z > 1 };
     }
     function strike() {
-      if (Y.dead || Y.frozen || Y.ride || strikeCd > 0) return; strikeCd = perks.strikeCd; swing = 0.25;
+      if (Y.dead || Y.frozen || strikeCd > 0) return; if (Y.ride) { loose(); return; }
+      strikeCd = perks.strikeCd; swing = 0.25;
       const crit = critT > 0, n = M.strike(crit);
       if (!n) { A.struck(); return; }
-      critT = 0; slash.material.color.set(crit ? '#ffffff' : '#ffd77a');
+      critT = 0; landed(crit);
+    }
+    // riding, the yatri has a bow: an arrow of light, which counts double on a monster left open, as the sword does
+    function loose() {
+      if (!B || Y.mapOpen) return; strikeCd = perks.strikeCd * 1.45; const crit = critT > 0;
+      const m = B.shoot(crit, land.list, (h, c) => { M.hits.length = 0; if (h.beast) { const dmg = B.pierce(h, c); if (!dmg) return 0; M.hits.push({ m: h, dmg, crit: dmg > 1 }); } else land.wound(h, h.state === 'open' || c ? 2 : 1); landed(c); return 1; });
+      if (m && !m.under) critT = 0;
+    }
+    function landed(crit) {
+      slash.material.color.set(crit ? '#ffffff' : '#ffd77a');
       combo = t0 - comboAt < 2.2 ? combo + 1 : 1; comboAt = t0; fight.onCombo?.(combo);
       // the tier of the blow (fx.js TIERS): large when it lands hard or ends the monster, medium otherwise. One hit-stop
       // for the strike, however many it reached: the longest asked for, never added up
       for (const h of M.hits) {
         const tier = h.crit || h.m.hp <= 0 ? 'large' : 'medium'; stopT = Math.max(stopT, tier === 'large' ? 0.12 : 0.05);
-        const s = screenOf(h.m.pos); if (!s.behind) fight.onHit?.({ ...s, n: h.dmg, crit: h.crit, tier, m: h.m, combo });
+        const s = screenOf(h.m.pos, h.m.mv ? h.m.mv.mid : 3.5); if (!s.behind) fight.onHit?.({ ...s, n: h.dmg, crit: h.crit, tier, m: h.m, combo });
       }
     }
     function tend() { if (Y.dead || Y.frozen || Y.ride) return; A.tend(t0); }
     function dodge() {
-      if (Y.dead || Y.frozen || Y.ride || dodgeCd > 0) return; dodgeCd = perks.dodgeCd; dodgeT = 0.45;
+      if (Y.dead || Y.frozen || (Y.ride && !B) || dodgeCd > 0) return; dodgeCd = perks.dodgeCd; dodgeT = Y.ride ? 0.8 : 0.45;
       // at the last moment of a monster's wind-up, near enough to have struck: a perfect dodge
-      const close = M.list.find((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - perks.perfect && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 9);
-      if (close) { slowT = 0.6; critT = 1.8; const s = screenOf(Y.pos, 2.5); fight.onPerfect?.(s); }
+      const close = M.list.find((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - perks.perfect && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < (m.beast ? 60 : 9));
+      if (close) { close.dodged = true; slowT = 0.6; critT = 1.8; const s = screenOf(Y.pos, 2.5); fight.onPerfect?.(s); }
       fight.onDodge?.(!!close || M.list.some((m) => m.state === 'wind' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 9));
+      // riding, it is the vehicle that leaps ahead
+      if (Y.ride) { Y.ride.surge = 0.45; api.sfx('wind', 0.4, { rate: 1.8, dur: 0.8 }); return; }
       const k = Y.keys, back = !(k.has('f') || k.has('b') || k.has('l') || k.has('r')) && Math.hypot(Y.joy.x, Y.joy.y) < 0.2;
       const a = Y.heading + (back ? Math.PI : 0); Y.dash = { x: Math.sin(a), z: Math.cos(a), t: 0.25 };
     }
@@ -88,7 +108,9 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     // a shield to dodge with and a sword to strike with (the names are in the labels, which are translated)
     const SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4 5.5v5.8c0 5 3.4 9.2 8 10.7 4.6-1.5 8-5.7 8-10.7V5.5z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.5v12M8 10.5h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
     const SWORD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14l-1-1 9.5-10.5z" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.5 13.5l4 4M8.5 15.5 4.5 19.5M3.5 18.5l2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-    pad.innerHTML = `<button type="button" class="lp-dodge lp-icon" aria-label="Dodge (Q)" title="Dodge (Q)">${SHIELD}<kbd>Q</kbd></button><button type="button" class="lp-strike lp-icon" aria-label="Strike (F)" title="Strike (F)">${SWORD}<kbd>F</kbd></button>`;
+    // (riding, a bow in the sword's place: styles.css shows the one or the other)
+    const BOW = '<svg class="lp-bow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3c9 1 13 5 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 3l14 14M4 20 16.5 7.5M4 20l.6-3.6M4 20l3.6-.6M17 11V7h-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    pad.innerHTML = `<button type="button" class="lp-dodge lp-icon" aria-label="Dodge (Q)" title="Dodge (Q)">${SHIELD}<kbd>Q</kbd></button><button type="button" class="lp-strike lp-icon" aria-label="Strike (F)" title="Strike (F)">${SWORD}${BOW}<kbd>F</kbd></button>`;
     pad.querySelector('.lp-strike').addEventListener('pointerdown', (e) => { e.preventDefault(); strike(); });
     pad.querySelector('.lp-dodge').addEventListener('pointerdown', (e) => { e.preventDefault(); dodge(); });
     container.appendChild(pad);
@@ -157,7 +179,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     const spot = (r0, r1) => { for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, r = r0 + Math.random() * (r1 - r0), x = Y.pos.x + Math.sin(a) * r, z = Y.pos.z + Math.cos(a) * r;
       if (walkable(x, z) && stations.every((s) => Math.hypot(x - s.x, z - s.z) > (s.r || 3) + 12)) return [x, z]; } return null; };
     function stir(dt) {
-      if (!earth || L.age < SAFE_AGE) return;
+      if (!earth || L.age < SAFE_AGE || (Y.ride && Y.ride.kind !== 'rath')) return; // (at sea and in the air: skysea.js)
       if (!taught()) {
         if (teacher && (teacher.state === 'gone' || teacher.state === 'dying')) {
           S.taught = true; teacher = null; M.list.forEach((m) => { if (!m.K.friend) m.dormant = false; }); fight.onTaught?.(); stirT = 30; return;
@@ -198,11 +220,12 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         stopT -= dt; slowT -= dt; critT -= dt;
         if (combo && t - comboAt > 2.2) { combo = 0; fight.onCombo?.(0); }
         M.update(stopT > 0 ? 0 : slowT > 0 ? dt * 0.35 : dt, t, dodgeT > 0 || Sd.state.dodging, dt);
+        B?.update(stopT > 0 ? 0 : slowT > 0 ? dt * 0.35 : dt, t, dodgeT > 0 || Sd.state.dodging, dt, { ok: L.age >= SAFE_AGE && taught() && !Y.dead, age: L.age, night: DN.night() > 0.5 });
         pad.classList.toggle('crit', critT > 0);
         stir(dt);
         // the rhythm of a fight, on the buttons: dodge as the red ring closes in, strike while a monster reels within reach
         pad.classList.toggle('warn', M.list.some((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - 0.45)); // (the last moment, when a dodge works)
-        pad.classList.toggle('open', M.list.some((m) => m.state === 'open' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 5.2));
+        pad.classList.toggle('open', M.list.some((m) => m.state === 'open' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < (m.beast ? 80 : Y.ride ? 34 : 5.2)));
         // a child of five is drawn about three fifths grown, and is full grown by sixteen (yatri.js grow)
         { const a = Math.max(0, Math.min(1, ((L.age || 0) - 5) / 11)); Y.y?.grow?.(0.62 + 0.38 * a * a * (3 - 2 * a)); Y.y?.look?.({ age: L.age || 0, lean: L.lean }); }
         if (!Y.dead) { Sd.update(dt, t, nearShrine()); As.update(dt); }

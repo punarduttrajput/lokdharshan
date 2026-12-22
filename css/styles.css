@@ -1683,8 +1683,17 @@ body.life-dying .life-steps, .life-ui .world-card.show ~ .life-steps { display: 
 .ride-btn:hover, .ride-btn:focus-visible { background: rgba(120, 70, 10, .88); }
 .ride-btn:focus-visible, .ride-v:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .ride-btn:active, .ride-v:active { background: rgba(160, 110, 20, .9); color: #fff; }
-.view:has(.riding) :is(.life-pad, .yatri-jump, .life-siddhis) { visibility: hidden; }
+/* (riding, the sword is a bow and the dodge a surge: skysea.js; the jump and the feeding wait) */
+.view:has(.riding) :is(.lp-feed, .yatri-jump, .life-siddhis) { visibility: hidden; }
+.life-pad .lp-icon .lp-bow, .riding .life-pad .lp-strike svg:not(.lp-bow) { display: none; }
+.riding .life-pad .lp-strike .lp-bow { display: block; }
+@media (max-width: 720px) { .view:has(.riding) .life-foe { top: 200px; bottom: auto; } }
+/* toward a monster of the sea or the sky that is out of sight */
+.beast-mark { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; z-index: 5; color: #ff8a5a; pointer-events: none; filter: drop-shadow(0 0 6px rgba(255, 60, 20, .8)); }
+.beast-mark.hot { color: #ff3a1e; }
+.beast-mark[hidden] { display: none; }
+body.life-dying .beast-mark { display: none; }
 @media (hover: none) { .ride-btn kbd { display: none; } }
-@media (max-width: 720px) { .ride-ui { bottom: 174px; } .riding .ride-ui { bottom: 84px; left: auto; right: 14px; transform: none; justify-items: end; max-width: 218px; } .riding .ride-row { flex-wrap: wrap; justify-content: flex-end; } .riding .ride-btn { order: 3; } .view:has(.riding) .life-steps { display: none; } .free-walk:has(.world-card.show) .ride-ui { display: none; } }
+@media (max-width: 720px) { .ride-ui { bottom: 174px; } .riding .ride-ui { bottom: 180px; left: auto; right: 14px; transform: none; justify-items: end; max-width: 218px; } .riding .ride-row { flex-wrap: wrap; justify-content: flex-end; } .riding .ride-btn { order: 3; } .view:has(.riding) .life-steps { display: none; } .free-walk:has(.world-card.show) .ride-ui { display: none; } }
 @media (max-height: 480px) and (orientation: landscape) { .ride-ui { bottom: 14px; } }
 body.life-dying .ride-ui, body.birth-on .ride-ui { display: none; }

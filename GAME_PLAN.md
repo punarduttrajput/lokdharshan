@@ -333,6 +333,8 @@ light**, the way the six enemies do now.
 - **Astras come later** in the life, earned from rishis (a small set: Agneya, Varuna and Vayavya).
 - **Creatures behave differently.** Animals flee or defend. Rakshasas hunt at night. Pretas can't be fought, only
   freed by rites.
+- **The ocean and the sky** have monsters of their own, fought with a bow from the nauka and the viman (added
+  December 2026: [SKY_SEA_MONSTERS_PLAN.md](SKY_SEA_MONSTERS_PLAN.md)).
 
 ### 3.8 The other lokas, inside the story
 

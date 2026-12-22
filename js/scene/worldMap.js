@@ -4,7 +4,7 @@
 // place is on the map once it has been seen. What is still to be done is marked: the next place, and the sites of
 // the missions open now (given by the life, live.js).
 // What has been seen is kept in this browser, per world, apart from the life and the yatra: it is only a map.
-import { t } from '../i18n/index.js';
+import { t, tx } from '../i18n/index.js';
 
 const STORE = 'lokdharshan.map.';
 const G = 64; // the cells of the fog, across the map
@@ -82,7 +82,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
   const arrow = (g, x, y, ang, r, col) => { g.save(); g.translate(x, y); g.rotate(ang); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.72, r * 0.8); g.lineTo(0, r * 0.42); g.lineTo(-r * 0.72, r * 0.8); g.closePath();
     g.fillStyle = col; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4; g.fill(); g.lineWidth = Math.max(1, r * 0.14); g.strokeStyle = '#1a1206'; g.stroke(); g.restore(); };
   const dot = (g, x, y, r, fill, ring) => { g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fillStyle = fill; g.fill(); if (ring) { g.lineWidth = Math.max(1, r * 0.35); g.strokeStyle = ring; g.stroke(); } };
-  const markCol = { site: '#7fd8ff', cow: '#f2e7c8', item: '#ffd77a', ride: '#ffb0c8' };
+  const markCol = { site: '#7fd8ff', cow: '#f2e7c8', item: '#ffd77a', ride: '#ffb0c8', foe: '#ff5a3a' };
   // the yatri faces (sin h, cos h) in x and z; on the map x runs right and z down, so the arrow turns by π − h
   const yAng = () => Math.PI - (Y.heading || 0);
 
@@ -128,6 +128,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
     if (focus) { const x = sx(focus.x), y = sz(focus.z); g.beginPath(); g.arc(x, y, r * (2.4 + pulse), 0, 6.283); g.lineWidth = Math.max(2, r * 0.45); g.strokeStyle = '#7fd8ff'; g.stroke(); }
   }
   function label(g, text, x, y, r) {
+    text = tx(text); // (a name from the life's own text, in the reader's language)
     if (text.length > 30) text = text.slice(0, 28).trim() + '…'; // (the whole name is in the list beside the map)
     g.font = `600 ${Math.round(r * 2.6)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom';
     const half = g.measureText(text).width / 2 + 4, W = g.canvas.width; x = Math.max(half, Math.min(W - half, x));
