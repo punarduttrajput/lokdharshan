@@ -53,6 +53,27 @@ export function createWaterfall({ scene, own, glowTex, at, facing = 0, height = 
   const N = quality === 'low' ? 10 : 22, mist = [];
   const mm = own(new THREE.SpriteMaterial({ map: glowTex, color: '#eef6ff', transparent: true, opacity: 0.22, depthWrite: false }));
   for (let k = 0; k < N; k++) { const s = new THREE.Sprite(mm); s.userData = { a: Math.random() * 6.28, r: 0.5 + Math.random() * width * 0.5, sp: 0.4 + Math.random() * 0.6, s: 3 + Math.random() * 4 }; g.add(s); mist.push(s); }
+  // the spray where it lands: droplets thrown out and up from the foot, falling back under their own weight, each
+  // on its own loop (all worked out on the graphics card from one seed a droplet; nothing moves them here)
+  const SN = quality === 'low' ? 70 : 280, seeds = new Float32Array(SN * 4), pos = new Float32Array(SN * 3);
+  for (let i = 0; i < SN * 4; i++) seeds[i] = Math.random();
+  const sg = own(new THREE.BufferGeometry()); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('seed', new THREE.BufferAttribute(seeds, 4));
+  sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 2), width + 6);
+  const SU = { uTime: U.uTime, uW: { value: width }, uPx: { value: 900 * Math.min(2, window.devicePixelRatio || 1) } };
+  const spray = new THREE.Points(sg, own(new THREE.ShaderMaterial({ uniforms: SU, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec4 seed; uniform float uTime, uW, uPx; varying float vA;
+      void main() {
+        float life = 1.1 + seed.w * 1.3, t = mod(uTime * (.85 + seed.z * .3) + seed.x * 17.3, life), k = t / life;
+        vec3 v = vec3((seed.y - .5) * 2.6, 2. + seed.z * 3.4, 1. + seed.w * 2.8);
+        vec3 p = vec3((seed.x - .5) * uW * .85, .25, -.7) + v * t + vec3(0., -4.9 * t * t, 0.);
+        p.y = max(p.y, .05);
+        vA = (1. - k) * smoothstep(0., .06, k) * step(.06, p.y);
+        vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
+        gl_PointSize = (.1 + seed.y * .16 + k * .3) * uPx / max(.5, -mv.z);
+      }`,
+    fragmentShader: `varying float vA;
+      void main() { float d = length(gl_PointCoord - .5); if (d > .5) discard; gl_FragColor = vec4(.93, .97, 1., vA * (1. - d * 2.) * .75); }` })));
+  spray.frustumCulled = true; g.add(spray);
   return {
     group: g,
     update(t) {

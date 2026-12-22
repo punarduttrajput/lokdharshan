@@ -18,9 +18,17 @@ export function createWater({ renderer, scene, camera, own }, water, { lite = fa
   for (let i = 0; i < N * N; i++) d8[i] = Math.round(Math.max(0, Math.min(1, (level - g.h[i]) / 8)) * 255);
   const depth = own(new THREE.DataTexture(d8, N, N, THREE.RedFormat, THREE.UnsignedByteType));
   depth.magFilter = depth.minFilter = THREE.LinearFilter; depth.needsUpdate = true;
+  // the flow map: which way the water runs at each texel, and how fast (water.flow, realWorlds.js; still water 0)
+  const f8 = new Uint8Array(N * N * 2).fill(128);
+  if (water.flow) for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
+    const i = iz * N + ix; if (d8[i] === 0) continue;
+    const [fx, fz] = water.flow(g.x0 + ix * g.cell, g.z0 + iz * g.cell); f8[i * 2] = Math.round(fx * 127 + 128); f8[i * 2 + 1] = Math.round(fz * 127 + 128);
+  }
+  const flowMap = own(new THREE.DataTexture(f8, N, N, THREE.RGFormat, THREE.UnsignedByteType));
+  flowMap.magFilter = flowMap.minFilter = THREE.LinearFilter; flowMap.needsUpdate = true;
 
   const U = {
-    uDep: { value: depth }, uDepX: { value: new THREE.Vector4(g.x0, g.z0, 1 / g.cell, N) },
+    uDep: { value: depth }, uFlowM: { value: flowMap }, uDepX: { value: new THREE.Vector4(g.x0, g.z0, 1 / g.cell, N) },
     uRefl: { value: null }, uReflOn: { value: 0 }, uTexM: { value: new THREE.Matrix4() },
     uSunD: { value: water.dir.clone() }, uSunC: { value: new THREE.Color('#ffd49a') }, uLit: { value: 1 }, uWT: { value: 0 },
   };
@@ -30,7 +38,11 @@ export function createWater({ renderer, scene, camera, own }, water, { lite = fa
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vWW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vWW = (modelMatrix * vec4(transformed, 1.)).xyz;');
     sh.fragmentShader = `varying vec3 vWW;
-uniform sampler2D uDep, uRefl; uniform vec4 uDepX; uniform float uReflOn, uLit, uWT; uniform mat4 uTexM; uniform vec3 uSunD, uSunC;
+uniform sampler2D uDep, uRefl, uFlowM; uniform vec4 uDepX; uniform float uReflOn, uLit, uWT; uniform mat4 uTexM; uniform vec3 uSunD, uSunC;
+// the current here (world x, z; length 0..1), and the two half-cycles the ripples are slid along it by: each layer is
+// slid for a while and then faded out as the other comes in, so they never stretch too far (a flow map)
+vec2 flowHere() { vec2 u = ((vWW.xz - uDepX.xy) * uDepX.z + .5) / uDepX.w; return texture2D(uFlowM, u).rg * (255. / 127.) - (128. / 127.); }
+vec3 flowPhase() { float p0 = fract(uWT * .3), p1 = fract(uWT * .3 + .5); return vec3(p0, p1, abs(p0 * 2. - 1.)); }
 ` + sh.fragmentShader.replace('#include <opaque_fragment>', `{
   vec3 V = normalize(cameraPosition - vWW);
   vec3 Nw = normalize((vec4(normal, 0.) * viewMatrix).xyz); // the rippled normal, in the world
@@ -55,10 +67,20 @@ uniform sampler2D uDep, uRefl; uniform vec4 uDepX; uniform float uReflOn, uLit, 
   outgoingLight *= mix(vec3(.9, 1.04, .98), vec3(1.), clear);
   float lap = .12 + .08 * sin(uWT * 1.4 + vWW.x * .35 + vWW.z * .27);
   float fo = (1. - smoothstep(0., lap, dep)) * (.45 + .55 * smoothstep(.35, .75, nf.z * .5 + .5));
+  // and on a running river, flecks and streaks of foam carried down with the current
+  { vec2 fl = flowHere(); vec3 ph = flowPhase(); float fs = min(1., length(fl));
+    float sk = mix(texture2D(normalMap, vWW.xz * vec2(.11, .11) - fl * ph.x * .6).x, texture2D(normalMap, vWW.xz * .11 - fl * ph.y * .6 + .5).x, ph.z);
+    fo = max(fo, smoothstep(.6, .8, sk) * fs * .55 * clear); }
   outgoingLight = mix(outgoingLight, vec3(.78, .8, .78) * (.25 + .75 * uLit), fo * .55);
   diffuseColor.a = max(max(mix(.1, 1., clear), F * .9), fo * .7);
 }
 #include <opaque_fragment>`);
+    // the ripples (the liquid's two sliding layers, realWorlds.js) carried along by the current where the river runs
+    const RIPPLES = 'vec3 mapN = ( texture2D( normalMap, vNormalMapUv + uFlow ).xyz + texture2D( normalMap, vNormalMapUv * 1.63 - uFlow * vec2( -.6, 1.4 ) ).xyz ) - 1.0;';
+    sh.fragmentShader = sh.fragmentShader.replace(RIPPLES, `${RIPPLES}
+      { vec2 fl = flowHere(); vec3 ph = flowPhase(); float fs = min(1., length(fl)); vec2 adv = vec2(fl.x, -fl.y) * .3;
+        vec3 fa = texture2D(normalMap, vNormalMapUv * 1.3 - adv * ph.x).xyz, fb = texture2D(normalMap, vNormalMapUv * 1.3 - adv * ph.y + .37).xyz;
+        mapN = mix(mapN, (mix(fa, fb, ph.z) * 2. - 1.) * vec3(1.5, 1.5, 1.), fs); }`);
   };
   const key0 = mat.customProgramCacheKey?.bind(mat);
   mat.customProgramCacheKey = () => (key0 ? key0() : '') + '|water';

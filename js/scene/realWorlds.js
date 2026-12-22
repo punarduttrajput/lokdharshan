@@ -17,6 +17,7 @@ import { gfxLite, gfxLow } from './gfx.js';
 import { SHADER_OUT, SKY_TEXEL } from './post.js';
 import { archIn, stoneMaterial } from './arch.js';
 import { waterSheetMaterial } from './waterfall.js';
+import { installSoftShadows, horizonAO, contactAO, aoShader } from './shade.js';
 import { addNandi } from './nandi.js';
 import { caveSite, buildCave } from './cave.js';
 
@@ -249,6 +250,8 @@ export function createReal(ctx) {
       s.castShadow = true; s.shadow.mapSize.setScalar(map);
       Object.assign(s.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, near: 10, far: extent * 5 }); s.shadow.camera.updateProjectionMatrix();
       s.shadow.bias = -0.0004; s.shadow.normalBias = 0.9;
+      // (Graphics: High: soft shadows, sharp where they touch and blurred the further their caster stands: shade.js)
+      if (!low) { installSoftShadows(); s.shadow.radius = 150; }
     }
     scene.add(s, s.target); return s;
   }
@@ -260,6 +263,9 @@ export function createReal(ctx) {
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
     g.computeVertexNormals();
     { const h = new Float32Array(p.count); for (let i = 0; i < p.count; i++) h[i] = p.getY(i); grid = { x0: O.x - SIZE / 2, z0: O.y - SIZE / 2, cell: SIZE / SEG, n: SEG, h }; }
+    // the sky the ground sees: less in its hollows (baked from its heights), and less under what stands on it (shade.js)
+    g.setAttribute('ao', new THREE.BufferAttribute(horizonAO(grid), 1));
+    aoMap = contactAO({ x0: O.x - SIZE / 2, z0: O.y - SIZE / 2, size: SIZE, res: low ? 512 : 1024 }); own(aoMap.tex);
     const nrm = g.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color(), sw = splat ? new Float32Array(p.count * 4) : null, w = [1, 0, 0, 0];
     for (let i = 0; i < p.count; i++) { w[0] = 1; w[1] = w[2] = w[3] = 0; colour(c, p.getX(i), p.getY(i), p.getZ(i), 1 - nrm.getY(i), w); col.set([c.r, c.g, c.b], i * 3); sw?.set(w, i * 4); }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -267,6 +273,7 @@ export function createReal(ctx) {
     groundTex.map.repeat.setScalar(SIZE / 5); groundTex.normal.repeat.setScalar(SIZE / 5);
     const material = own(new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex.map, normalMap: groundTex.normal, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.96, ...mat }));
     if (splat) splatShader(material, splat);
+    aoShader(material, aoMap);
     const m = new THREE.Mesh(g, material);
     m.receiveShadow = true; scene.add(m);
     // the cave's top (cave.js): a patch of the same hillside over its hall, painted as this ground is, with its material
@@ -275,7 +282,7 @@ export function createReal(ctx) {
       const qc = new Float32Array(n * 3), qs = sw ? new Float32Array(n * 4) : null, qu = new Float32Array(n * 2), x0 = O.x - SIZE / 2, z0 = O.y - SIZE / 2;
       for (let i = 0; i < n; i++) { w[0] = 1; w[1] = w[2] = w[3] = 0; colour(c, qp.getX(i), qp.getY(i), qp.getZ(i), 1 - qn.getY(i), w); qc.set([c.r, c.g, c.b], i * 3); qs?.set(w, i * 4);
         qu[i * 2] = (qp.getX(i) - x0) / SIZE; qu[i * 2 + 1] = 1 - (qp.getZ(i) - z0) / SIZE; }
-      q.setAttribute('color', new THREE.BufferAttribute(qc, 3)); q.setAttribute('uv', new THREE.BufferAttribute(qu, 2)); if (qs) q.setAttribute('splat', new THREE.BufferAttribute(qs, 4));
+      q.setAttribute('color', new THREE.BufferAttribute(qc, 3)); q.setAttribute('uv', new THREE.BufferAttribute(qu, 2)); q.setAttribute('ao', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); if (qs) q.setAttribute('splat', new THREE.BufferAttribute(qs, 4));
       const top = new THREE.Mesh(own(q), material); top.castShadow = top.receiveShadow = true; scene.add(top); cave.cap = null;
     }
     return m;
@@ -322,6 +329,10 @@ export function createReal(ctx) {
         #endif
         }
         float near(){ return (1. - smoothstep(60., 210., distance(vWP, cameraPosition))) * uTexOn; }
+        // the nearest two of a field of scattered points (cells): where they are equally near runs a crack
+        vec2 vor(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 8., d2 = 8.;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = vec2(pkH(i + g), pkH(i + g + 17.3)); float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+          return vec2(d1, d2); }
         `;
       const F = S + sh.fragmentShader
         // the colour: the photographed surfaces where they lie, toned a little toward the painted colour (dry
@@ -361,6 +372,27 @@ export function createReal(ctx) {
             pc = mix(vColor, mix(rockP, vColor * (.9 + .14 * nz), keep), snowW);
           }
           #endif
+          // the cliffs carved (Graphics: High, Bhurloka, within some 140 steps): on a steep face, cracks running between
+          // blocks of stone and level ledges where its beds were laid down, cut in shadow and given relief below (crackH:
+          // how deep, in metres; its slope across the screen bends the light as a carved surface would)
+          float crackH = 0.;
+          #if defined(SPLAT_PEAKS) && !defined(SPLAT_LITE)
+          { vec3 wn0 = normalize(vWN); float face = smoothstep(.42, .75, 1. - abs(wn0.y)) * (1. - smoothstep(35., 80., distance(vWP, cameraPosition)));
+            if (face > .01) {
+              vec2 hz = normalize(wn0.xz + vec2(1e-4)), q = vec2(dot(vWP.xz, vec2(-hz.y, hz.x)), vWP.y * 1.5);
+              // (blocks taller than wide, as stone splits along its joints; a few finer cracks inside them)
+              vec2 v1 = vor(q * vec2(.3, .11)), v2 = vor(q * vec2(.9, .45) + 5.3);
+              // (each line at least a pixel and a half wide, and the finer ones gone before they would shimmer)
+              float e1 = v1.y - v1.x, e2 = v2.y - v2.x, w1 = max(.07, fwidth(e1) * 1.5), w2 = max(.05, fwidth(e2) * 1.5);
+              float cr = (1. - smoothstep(0., w1, e1)) * min(1., .07 / w1 * 1.5), fine = (1. - smoothstep(0., w2, e2)) * .22 * (1. - smoothstep(.05, .12, w2)) * step(.55, pkH(floor(q * vec2(.9, .45) + 5.3)));
+              float ly = vWP.y * .3 + pkN(q * .15) * .9, lw = max(.12, fwidth(ly) * 1.5);
+              float led = smoothstep(1. - lw, 1., fract(ly)) * min(1., .12 / lw);
+              float cut = max(max(cr, fine), led * .8) * face;
+              crackH = -cut * .35 - (1. - v1.x) * .12 * face; // (each block a little proud of the cracks round it)
+              pc *= 1. - cut * .55; tex *= 1. - cut * .55;
+            }
+          }
+          #endif
           vec3 hue = pc / max(.002, dot(pc, vec3(.3, .59, .11)));
           tex = mix(tex, hue * dot(tex, vec3(.3, .59, .11)) * 1.08, .55);
           tex *= mix(1., dot(pc, vec3(.3, .59, .11)) / .16, uMatch);
@@ -370,10 +402,20 @@ export function createReal(ctx) {
       // the lite path reads no relief: the surfaces' normal maps are neither fetched nor read
       if (low) { sh.fragmentShader = F.replace(/tnS \+= two\(n_\w+, [^;]*;/g, ''); return; }
       sh.fragmentShader = F
+        // (the chunk written out here, so its lines can be changed: onBeforeCompile sees only its #include)
+        .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps + '\n#include <normal_fragment_maps_carved>')
         // the surface relief: the same blend of the surfaces' normal maps (the painted grain far off)
         .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
           vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
-          if (NR > 0.) mapN = normalize(mix(mapN, tnS * 2. - wn + vec3(0., 0., 1. - min(1., wn)), NR * .9));`);
+          if (NR > 0.) mapN = normalize(mix(mapN, tnS * 2. - wn + vec3(0., 0., 1. - min(1., wn)), NR * .9));`)
+        .replace('#include <normal_fragment_maps_carved>', `
+          #ifdef SPLAT_PEAKS
+          { // the carved relief: the normal bent by crackH's slope across the screen (bump mapping)
+            vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float hx = dFdx(crackH), hy = dFdy(crackH);
+            vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection;
+            vec3 bent = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2));
+            normal = (abs(det) > 1e-8) ? bent : normal; }
+          #endif`);
     };
     m.customProgramCacheKey = () => (low ? 'splat-lite' : 'splat') + (peaks ? '-peaks' : '');
   }
@@ -386,7 +428,9 @@ export function createReal(ctx) {
   // where the yatri stands read them, on the ground's very triangles, instead of working out the land's noise again
   // (the shape of Bhurloka costs a dozen octaves of noise a point, and a world scatters tens of thousands of points).
   // Off the ground, or before it is made, the shape itself.
-  let grid = null;
+  let grid = null, aoMap = null; // (aoMap: what stands on the ground, shading it: shade.js)
+  // something standing on the ground at (x, y, z), r across: the ground round its foot shaded (not what floats or flies)
+  const shadeUnder = (x, y, z, r, k) => { if (aoMap && r > 0.25 && Math.abs(y - field(x, z)) < Math.max(1.5, r)) aoMap.add(x, z, r, k); };
   const field = (x, z) => {
     if (!grid) return shape(x, z);
     const { x0, z0, cell, n, h } = grid, fx = (x - x0) / cell, fz = (z - z0) / cell, ix = Math.floor(fx), iz = Math.floor(fz);
@@ -404,7 +448,8 @@ export function createReal(ctx) {
   const instanced = (geo, mat, pts, size, cast = true, colorFn) => {
     if (!pts.length) return null;
     const mesh = new THREE.InstancedMesh(geo, mat, pts.length); own(mesh);
-    pts.forEach(([x, y, z], i) => { const s = size(); dummy.position.set(x, y, z); dummy.rotation.set(0, R() * 6.283, 0); dummy.scale.set(s[0], s[1], s[2]); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); if (colorFn) mesh.setColorAt(i, colorFn()); });
+    let half = 0; if (cast) { geo.computeBoundingBox(); const b = geo.boundingBox; half = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2; }
+    pts.forEach(([x, y, z], i) => { const s = size(); if (half) shadeUnder(x, y, z, half * Math.max(s[0], s[2]), 0.55); dummy.position.set(x, y, z); dummy.rotation.set(0, R() * 6.283, 0); dummy.scale.set(s[0], s[1], s[2]); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); if (colorFn) mesh.setColorAt(i, colorFn()); });
     mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh;
   };
   const tree = (trunkH, blobs, seed, leaf = ['#24401a', '#5d8a32'], bark = '#4f3b2a') => {
@@ -534,6 +579,11 @@ export function createReal(ctx) {
           if (skip?.test(o.material.name)) { o.material.dispose(); return; }
           parts.push({ geo: own(o.geometry.clone().applyMatrix4(o.matrixWorld)), mat: shared(o.material) }); });
         g.scene.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+        { // the ground under each that casts a shadow, shaded (a tree's canopy lets more of the sky through than a rock)
+          const b = new THREE.Box3(); parts.forEach(({ geo }) => { geo.computeBoundingBox(); b.union(geo.boundingBox); });
+          const half = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, k = /tree|pine|twisted/.test(n) ? 0.42 : /rock/.test(n) ? 0.6 : 0.3;
+          if (put[n][0]?.cast || /bush|plant_big/.test(n)) for (const p of put[n]) shadeUnder(p.x, p.y, p.z, half * p.s, k);
+        }
         if (lodBeds.has(n)) {
           // (a tree's bark is most of its triangles: beyond a few dozen steps it is drawn from a simplified copy)
           const inst = (geo, mat) => { const im = own(new THREE.InstancedMesh(geo, mat, put[n].length)); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; scene.add(im); return im; };
@@ -675,7 +725,7 @@ export function createReal(ctx) {
   let brahmapuri = null; // Brahmapuri's lecterns, where the four Vedas are found (collectibles.js)
   let bounds = null; // the land the map shows: a centre and a radius (Bhurloka; elsewhere the map fits the stations)
   const anims = []; // per-frame animations of station scenes (waterfalls, fire, the Earth rising)
-  const staticShadows = () => { if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; shadowsPending = true; } };
+  const staticShadows = () => { aoMap?.flush(); if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; shadowsPending = true; } };
   scene.background = null;
 
   // =========================================================================================================
@@ -719,6 +769,15 @@ export function createReal(ctx) {
     const riverD = (x, z) => Math.min(RIVERS[0](x, z), RIVERS[1](x, z), RIVERS[2](x, z), RIVERS[3](x, z), Math.max(0, Math.hypot(x - LAKE.x, z - LAKE.z) - LAKE.r),
       Math.max(0, Math.hypot(x - MANASA.x, z - MANASA.z) - MANASA.r), Math.max(0, Math.hypot(x - KALIYA.x, z - KALIYA.z) - KALIYA.r),
       Math.max(0, Math.hypot(x - GAURI.x, z - GAURI.z) - GAURI.r), SARASVATI(x, z));
+    // which way each river runs, and how fast (0..1), for the water's ripples and foam to follow (water.js): all four
+    // run out from Meru, along their courses as RIVERS draws them; the lakes and the sea stand still
+    waterFx.flow = (x, z) => {
+      const run = (d, dx, dz) => { const w = 1 - smooth(5, 13, d), l = Math.hypot(dx, dz) || 1; return [dx / l * w, dz / l * w, w]; };
+      const c = [run(RIVERS[0](x, z), -0.13 + 0.18 * Math.cos(z * 0.03), 1), run(RIVERS[1](x, z), 1, 0.1 + 0.24 * Math.cos(x * 0.03)),
+        run(RIVERS[2](x, z), -1, -(0.12 + 0.224 * Math.cos(x * 0.028))), run(RIVERS[3](x, z), 0.12 - 0.186 * Math.cos(z * 0.031), -1)];
+      let fx = 0, fz = 0; for (const [a, b] of c) { fx += a; fz += b; }
+      const s = Math.hypot(fx, fz); return s > 1 ? [fx / s, fz / s] : [fx, fz];
+    };
     // Himavan, the snow range that walls Bharata off from the lands round Meru, east to west from sea to sea
     // (SB 5.16.9): the line of its crest, and how near a place is to it (1 on the crest)
     const himaZ = (x) => 186 + Math.sin(x * 0.011) * 10 + (fbm(x * 0.008 + 31, 3.3, 3) - 0.5) * 24;
