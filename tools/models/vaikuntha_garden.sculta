@@ -1,0 +1,32 @@
+# The gardens of Vaikuntha (js/scene/vaikuntha.js): Z up, metres, facing -y (the game's +z), on z = 0.
+#   house      a home of the Lord's associates: eight-sided, crystal under a lapis dome, 4.6 across the plinth's half
+#   kalpa      a wishing tree: golden trunk, emerald crowns, jewels for fruit
+#   pavilion   Lakshmi's: a lotus floor (its top at z = 1.0, 5.4 in radius), coral pillars, a rose dome
+
+def _sd(a) = sin(a * pi / 180)
+def _cd(a) = cos(a * pi / 180)
+_gold = (0.97, 0.72, 0.3)
+_ivory = (0.95, 0.93, 0.9)
+_lapis = (0.1, 0.24, 0.62)
+
+_hb = [cyl(4.6, 0.5, segs=8, at=(0, 0, 0.25)), cyl(4.1, 0.35, segs=8, at=(0, 0, 0.62)), cyl(3.9, 0.5, segs=8, at=(0, 0, 5.0)), cyl(2.5, 0.4, segs=8, at=(0, 0, 8.0))] | mat("ivory", color=_ivory, roughness=0.35)
+_hw = [cyl(2.7, 4.0, segs=8, at=(0, 0, 2.8)), cyl(1.9, 2.7, segs=8, at=(0, 0, 6.6))] | mat("crystal", color=(0.62, 0.8, 0.95), roughness=0.12, metallic=0.25)
+_hp = [cyl(0.17, 4.0, segs=8, at=(3.55 * _cd(22.5 + k * 45), 3.55 * _sd(22.5 + k * 45), 2.8)) for k in range(8)] + [cyl(0.12, 2.6, segs=5, at=(2.25 * _cd(22.5 + k * 45), 2.25 * _sd(22.5 + k * 45), 6.6)) for k in range(8)] + [pipe(4.05, 3.8, 0.14, at=(0, 0, 5.28)), pipe(2.62, 2.4, 0.12, at=(0, 0, 8.22))] + [revolve([(0, 11.0), (0.2, 11.0), (0.32, 11.25), (0.12, 11.5), (0.18, 11.65), (0.03, 12.2), (0, 12.2)], segs=10)] | mat("gold", color=_gold, metallic=1, roughness=0.28)
+_hd = revolve([(0, 8.2), (2.2, 8.2), (2.5, 8.8), (2.2, 9.7), (1.3, 10.5), (0.4, 10.95), (0, 11.05)], segs=20) | mat("lapis", color=_lapis, roughness=0.22)
+_hr = box(1.5, 0.3, 2.6, z0=0.8, at=(0, -2.6, 0)) | mat("gold", color=_gold, metallic=1, roughness=0.3)
+house = [_hb, _hw, _hp, _hd, _hr] | smooth(28)
+
+_kt = [tube([(0, 0, 0), (0.2, 0.1, 1.8), (-0.15, 0, 3.6), (0.1, 0, 5.2)], r=0.55, segs=7)] + [tube([(0, 0, 3.4), (1.6 * _cd(k * 60), 1.6 * _sd(k * 60), 4.8), (3.1 * _cd(k * 60 + 12), 3.1 * _sd(k * 60 + 12), 6.1)], r=0.24, segs=5) for k in range(6)] + [tube([(0, 0, 0.7), (1.0 * _cd(k * 72), 1.0 * _sd(k * 72), 0.25), (1.8 * _cd(k * 72), 1.8 * _sd(k * 72), -0.15)], r=0.26, segs=5) for k in range(5)] | mat("gold_bark", color=(0.86, 0.6, 0.26), metallic=0.75, roughness=0.42)
+_kc = [sphere(1, segs=8, rings=5) | scale(2.0, 2.0, 1.35) | move(3.1 * _cd(k * 60 + 12), 3.1 * _sd(k * 60 + 12), 6.7 + 0.4 * (k % 2)) for k in range(6)] + [sphere(1, segs=10, rings=7) | scale(2.7, 2.7, 1.8) | move(0, 0, 8.2)] | mat("emerald_leaf", color=(0.1, 0.5, 0.3), roughness=0.55)
+_kf = [sphere(0.22, segs=5, rings=3, at=((3.4 + (k % 3) * 0.7) * _cd(k * 27.7), (3.4 + (k % 3) * 0.7) * _sd(k * 27.7), 5.55 + (k % 4) * 0.28)) for k in range(13)] | mat("bloom_fruit", color=(1, 0.55, 0.2), emissive=(0.8, 0.32, 0.06), roughness=0.25)
+_kb = [sphere(0.3, segs=5, rings=3, at=((1.0 + (k % 4) * 0.95) * _cd(k * 41), (1.0 + (k % 4) * 0.95) * _sd(k * 41), 9.75 - (k % 4) * 0.45)) for k in range(11)] | mat("bloom_flower", color=(1, 0.72, 0.84), emissive=(0.3, 0.12, 0.2), roughness=0.5)
+kalpa = [_kt, _kc, _kf, _kb] | smooth(70)
+
+_pf = revolve([(0, 0), (4.6, 0), (5.0, 0.4), (5.5, 0.8), (5.4, 1.0), (0, 1.0)], segs=32) | mat("ivory", color=_ivory, roughness=0.35)
+_pq = sphere(1, segs=6, rings=4) | scale(1.5, 1.1, 0.26) | rot(0, -28, 0) | move(5.9, 0, 0.45)
+_pp = [_pq | rot(0, 0, k * 23 - 59.5) for k in range(14)] | mat("lotus_rose", color=(0.95, 0.5, 0.62), roughness=0.5)
+_pc = [cyl(0.24, 5.4, segs=10, at=(4.5 * _cd(22.5 + k * 45), 4.5 * _sd(22.5 + k * 45), 3.7)) for k in range(8)] | mat("coral", color=(0.92, 0.38, 0.32), roughness=0.35)
+_pr = [pipe(5.1, 4.0, 0.4, at=(0, 0, 6.6))] | mat("ivory", color=_ivory, roughness=0.35)
+_pd = revolve([(0, 6.8), (4.7, 6.8), (4.9, 7.4), (4.3, 8.5), (2.9, 9.6), (1.2, 10.4), (0, 10.7)], segs=24) | mat("lotus_rose", color=(0.95, 0.5, 0.62), roughness=0.4)
+_pg = [pipe(5.2, 4.95, 0.16, at=(0, 0, 6.85)), pipe(5.45, 5.25, 0.08, at=(0, 0, 1.02))] + [sphere(0.34, segs=6, rings=4, at=(4.5 * _cd(22.5 + k * 45), 4.5 * _sd(22.5 + k * 45), 6.3)) for k in range(8)] + [revolve([(0, 10.6), (0.35, 10.6), (0.5, 11.0), (0.18, 11.4), (0.26, 11.6), (0.04, 12.4), (0, 12.4)], segs=12)] | mat("gold", color=_gold, metallic=1, roughness=0.28)
+pavilion = [_pf, _pp, _pc, _pr, _pd, _pg] | smooth(35)

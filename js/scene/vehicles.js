@@ -50,7 +50,7 @@ export function createVehicles({ scene, own, real, Y, container, glow, sound }) 
     return own(new THREE.CanvasTexture(c));
   }
   // the highest thing under a vehicle's footprint: the land, a floor, a village roof, a shrine
-  const topAt = (x, z) => { let h = Math.max(WL, real.standHeight(x, z), real.cover(x, z)); for (const q of Y.spots) if (q.r && Math.hypot(x - q.x, z - q.z) < q.r + 2) h = Math.max(h, real.heightFast(x, z) + 13); return h; };
+  const topAt = (x, z) => { let h = Math.max(WL, real.standHeight(x, z), real.cover(x, z)); for (const q of Y.spots) if (q.r && Math.hypot(x - q.x, z - q.z) < q.r + 2) h = Math.max(h, real.heightFast(x, z) + 13); for (const q of real.reefs) if (q.top && Math.hypot(x - q.x, z - q.z) < q.r + 2) h = Math.max(h, q.top); return h; };
   const under = (x, z, r) => { let h = topAt(x, z); for (let k = 0; k < 6; k++) h = Math.max(h, topAt(x + Math.sin(k * 1.047) * r, z + Math.cos(k * 1.047) * r)); return h; };
   function settle(v) { v.pos.y = v.kind === 'nauka' ? WL : v.kind === 'rath' ? real.floorHeight(v.pos.x, v.pos.z) : under(v.pos.x, v.pos.z, 1.2); v.speed = v.vy = 0; pose(v, 0, 0); }
 

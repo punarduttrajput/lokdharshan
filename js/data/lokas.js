@@ -296,13 +296,18 @@ export const REALMS = [
     position: 'Beyond the shell of the Brahmanda and the causal ocean, outside the material creation.',
     overview: [
       'Vaikuntha, "the place without anxiety", is the eternal abode of Vishnu and Lakshmi. It lies outside the cosmic egg and is not touched by any dissolution.',
+      'Its people have forms like the Lord’s own. They fly with their families in vimanas of lapis, emerald and gold, and their minds are never disturbed (SB 3.15.14–20).',
       'Within this universe Vishnu also lives on the Shvetadvipa island in the Ocean of Milk, and at Dhruvaloka, the pole star.',
     ],
-    inhabitants: ['Vishnu and Lakshmi', 'Garuda, Jaya, Vijaya and the eternal associates'],
-    wonders: ['Never touched by pralaya', 'Its residents share Vishnu’s four-armed form'],
+    inhabitants: ['Vishnu and Lakshmi', 'Garuda, Jaya, Vijaya and the eternal associates', 'Its residents share Vishnu’s four-armed form'],
+    wonders: ['Naihshreyasa, the forest of wishing trees', 'The seven gates of Vaikuntha'],
+    wonderText: [
+      ['In Vaikuntha’s forest every tree grants what is wished for and is in flower in all seasons. Its name, Naihshreyasa, means the highest good (SB 3.15.16).'],
+      ['The four Kumaras passed six gates without a glance at their splendour. At the seventh two keepers with maces, Jaya and Vijaya, barred the way (SB 3.15.27–30).'],
+    ],
     rulers: ['vishnu', 'lakshmi', 'garuda'],
     stories: [],
-    fate: 'Eternal.',
+    fate: 'Eternal. No pralaya crosses the river Viraja, and time has no power here (SB 2.9.10).',
     sources: ['sb-2.5', 'wiki-loka'],
   },
   {

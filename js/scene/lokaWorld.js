@@ -435,17 +435,17 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     const g = new THREE.Group(); g.position.set(s.pos[0], heightAt(s.pos[0], s.pos[1]) * (real ? 1 : 0.2), s.pos[1]);
     // face the station toward the approaching path
     // (one that stands above the path looks the way its climb comes up, with Meru beyond: Shiva's on Kailasa)
-    const prev = s.foot ? [0, 0] : i ? ST[i - 1].foot || ST[i - 1].pos : [s.pos[0], s.pos[1] + 30];
+    const prev = s.face ? s.face : s.foot ? [0, 0] : i ? ST[i - 1].foot || ST[i - 1].pos : [s.pos[0], s.pos[1] + 30];
     if (s.kind !== 'river' && s.kind !== 'narakas') g.rotation.y = Math.atan2(prev[0] - s.pos[0], prev[1] - s.pos[1]);
     // a naturalistic world may build the station itself, and place its devatas with the shared statue maker
     const view = real?.station(s, g, { statue: (def, holder, opts) => statues.push(makeStatue(def, holder, opts)) }) || (B[s.kind] || B.landmark)(s, g);
     // in sunlight, solid stonework casts and catches shadows
     if (real) g.traverse((o) => { if (o.isMesh && !o.material.transparent && o.material.isMeshStandardMaterial) { o.castShadow = true; o.receiveShadow = true; } });
     const hit = new THREE.Mesh(own(new THREE.CylinderGeometry(5, 5, 12, 10)), own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })));
-    hit.position.y = 6; hit.userData = { station: i }; if (s.kind !== 'narakas' && s.kind !== 'river') { g.add(hit); pickables.push(hit); }
+    hit.position.y = 6 + (view.base || 0); hit.userData = { station: i }; if (s.kind !== 'narakas' && s.kind !== 'river') { g.add(hit); pickables.push(hit); }
     // a place's name floats above it; clicking it walks there (freely walking, the yatri sets off on foot)
     const lb = label(s.title.length > 34 ? s.title.slice(0, 32) + '…' : s.title, s.sa, 'station-label', () => go(i));
-    lb.position.set(0, s.kind === 'narakas' ? 18 : s.kind === 'light' ? 13 : 15, 0); g.add(lb);
+    lb.position.set(0, s.kind === 'narakas' ? 18 : s.kind === 'light' ? 13 : 15 + (view.base || 0), 0); g.add(lb); // (base: how far the scene stands over the land under it: at sea)
     // each station carries its own light so its stonework reads against the dark (at most eight lights in all)
     if (i < 8 && !real) { const pl = new THREE.PointLight(C(s.color || T.accent), 60, 45, 1.6); pl.position.set(0, (view.look || 4) + 3, 6); g.add(pl); }
     scene.add(g); stations.push({ s, g, view, label: lb });

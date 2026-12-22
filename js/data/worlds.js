@@ -93,28 +93,35 @@ function baseTheme(L) {
 
 // Worlds whose stations are spread across the land instead of along a single valley: Bhurloka's sit across
 // Jambudvipa, around Meru, between its four rivers (see js/scene/realWorlds.js)
-// Bhurloka's devatas stand where the texts put them: Vishnu as Nara-Narayana at Badarikashrama on the Alakananda in
-// Bharata, below the Himalaya (SB 5.19.9); Shiva on Kailasa, the snow mountain north of the Himalaya's range, near
+// Bhurloka's devatas stand where the texts put them: Vishnu on Ananta in the Ocean of Milk, here in the
+// midst of the southern sea (SB 10.1.19–20); Shiva on Kailasa, the snow mountain north of the Himalaya's range, near
 // the Alakananda and Kubera's Alaka (SB 4.6), and so close by Ilavrita, Meru's own land, where the Bhagavata also
 // places him (SB 5.17.15); the eight guardians at Meru's foot, below their cities on its summit (SB 5.16.28–29);
 // and Bhumi Devi in Uttarakuru, the far north, where she worships Varaha (SB 5.18.34–39), the Varaha of the story
 // beside her. (+x east, +z south: Bharata and the landing are south of Meru, Uttarakuru north)
 const LAYOUT = {
-  bhur: { arrive: [20, 305], vishnu: [8, 240], story0: [0, 196], shiva: [86, 96], dikpalas: [-62, 58],
+  bhur: { arrive: [20, 305], vishnu: [-30, 462], story0: [0, 196], shiva: [86, 96], dikpalas: [-62, 58],
     wonder2: [-165, 77], wonder1: [-215, -55], wonder0: [-95, -95], dwellers: [70, -235], story1: [-15, -322], bhumi: [-60, -288], fate: [-130, -245],
     // the stories told of places in Jambudvipa: Gangasagar on the southern shore where the Ganga meets the sea;
     // Madhuvana and Vrindavana by the Yamuna in Bharata's east; Gaurikund below Kailasa; Bhrigu's Sarasvati and
     // Sarama's hills in the dry west; and the race round the world begun at Meru's eastern foot (a run round Meru)
     story8: [-62, 326], story2: [135, 262], story3: [212, 220], story4: [-34, 122], story7: [-272, 96], story6: [-330, -112], story5: [112, -62] },
+  // Vaikuntha: a straight avenue north from the landing, over the Viraja and through seven gates to the palace, the
+  // places on either side of it (js/scene/vaikuntha.js; SB 3.15.13–27)
+  vaikuntha: { arrive: [0, 150], fate: [-20, 66], dwellers: [24, 40], wonder0: [-26, 12], lakshmi: [30, -22], garuda: [-24, -56], wonder1: [0, -90], vishnu: [0, -136] },
 };
 // where the path meets a place that stands above it: Shiva's shrine is on Kailasa's top, and the way up to it leaves the
 // path here, at the mountain's foot (realWorlds.js winds it round the mountain)
-const FOOT = { bhur: { shiva: [18, 140] } };
+// (and Vishnu's is out in the Ocean of Milk, reached by water or air: the path keeps to the clearing where his pillar is)
+const FOOT = { bhur: { shiva: [18, 140], vishnu: [8, 240] }, vaikuntha: { fate: [0, 66], dwellers: [0, 40], wonder0: [0, 12], lakshmi: [0, -22], garuda: [0, -56] } };
+// what a place tells of itself where it stands, in place of its devata's own page
+const TOLD = { bhur: { vishnu: { kicker: 'On Ananta, in the Ocean of Milk', text: ['In the middle of the Ocean of Milk Vishnu rests on Ananta Shesha, the serpent without end, with Lakshmi beside him. When the Earth is burdened, the devas come to this shore to call on him (SB 10.1.19–20).', 'From him rises the lotus on which Brahma was born (SB 3.8). Walk round him by the marble way, keeping him on your right.'] } } };
 // and the order the yatra walks them in, where it is not the order they are listed in: up from the southern shore
 // to Badari, through the Himalaya by the Ganga's gorge to Kailasa and Meru, round the west, and on to the north
 // (the path is laid through them in this order; a life's progress is kept by each place's id, not its number)
 const ORDER = {
   bhur: ['arrive', 'story8', 'vishnu', 'story2', 'story3', 'story0', 'shiva', 'story4', 'dikpalas', 'wonder2', 'story7', 'story6', 'wonder1', 'wonder0', 'story5', 'dwellers', 'story1', 'bhumi', 'fate'],
+  vaikuntha: ['arrive', 'fate', 'dwellers', 'wonder0', 'lakshmi', 'garuda', 'wonder1', 'vishnu'],
 };
 
 function generic(L0) {
@@ -126,12 +133,12 @@ function generic(L0) {
   // the eight guardians stand together, each facing their own direction (E, SE, S, SW, W, NW, N, NE)
   ds.forEach((d) => st.push({ id: d.id, kind: 'devata', devata: d.id, ring: d.id === 'dikpalas' ? ['indra', 'agni', 'yama', 'nirriti', 'varuna', 'vayu', 'kubera', 'ishana'] : null, color: d.glow || L.colors[0], kicker: d.role, title: d.name, sa: d.sa, text: d.about, link: [d.link || `#/devata/${d.id}`, `Meet ${d.name}`] }));
   st.push({ id: 'dwellers', kind: 'beings', color: L.colors[0], kicker: 'Who dwells here', title: `The beings of ${L.name}`, list: L.inhabitants, text: L.overview.slice(1, 2) });
-  L.wonders.slice(0, 3).forEach((w, i) => st.push({ id: 'wonder' + i, kind: 'landmark', variant: i, color: L.colors[i % 2 ? 1 : 0], kicker: 'A wonder of this world', title: w, text: i === 0 && L.overview[2] ? [L.overview[2]] : [] }));
+  L.wonders.slice(0, 3).forEach((w, i) => st.push({ id: 'wonder' + i, kind: 'landmark', variant: i, color: L.colors[i % 2 ? 1 : 0], kicker: 'A wonder of this world', title: w, text: L.wonderText ? L.wonderText[i] || [] : i === 0 && L.overview[2] ? [L.overview[2]] : [] }));
   (L.stories || []).forEach((s, i) => st.push({ id: 'story' + i, kind: 'story', color: L.colors[0], kicker: 'A story told of this world', title: s.title, text: [s.text] }));
   if (L.fate) st.push({ id: 'fate', kind: 'light', color: L.colors[0], kicker: 'At the end of days', title: 'The fate of this world', text: [L.fate] });
   const order = ORDER[L.id]; if (order) st.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   // a winding path: stations zig-zag away from the arrival gate
-  st.forEach((s, i) => { s.pos = LAYOUT[L.id]?.[s.id] || [i === 0 ? 0 : (i % 2 ? -13 : 13) * (0.85 + 0.15 * Math.sin(i)), 44 - i * 23]; const f = FOOT[L.id]?.[s.id]; if (f) s.foot = f; });
+  st.forEach((s, i) => { s.pos = LAYOUT[L.id]?.[s.id] || [i === 0 ? 0 : (i % 2 ? -13 : 13) * (0.85 + 0.15 * Math.sin(i)), 44 - i * 23]; const f = FOOT[L.id]?.[s.id]; if (f) { s.foot = f; if (L.id === 'vaikuntha') s.face = f; } Object.assign(s, TOLD[L.id]?.[s.id]); });
   return { zigzag: true, id: L.id, name: L.name, sa: L.sa, back: `#/loka/${L.id}`, theme: themeFor(L), start: { pos: [0, 40, 116], target: [0, 2, 10] }, stations: st };
 }
 

@@ -27,6 +27,7 @@ export function createSkySea({ scene, own, time, camera, renderer, container, gl
   const WL = real.waterLevel, BOUND = (real.bounds?.r || 540) - 8, list = []; let gone = false, lostTo = false, quiet = 14, fighting = false;
   const deep = (x, z, d = 1.8) => real.heightFast(x, z) < WL - d && Math.hypot(x, z) < BOUND && !real.reefs.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 3);
   const aloft = (x, y, z) => Math.hypot(x, z) < BOUND && !(real.meru && Math.hypot(x, z) < real.meru(y) + 8);
+  const holy = () => !!real.sacred?.some((q) => Math.hypot(Y.pos.x - q.x, Y.pos.z - q.z) < q.r); // (the Ocean of Milk: none comes there, and one in chase turns back)
   const v3 = new THREE.Vector3(), T = new THREE.Vector3(), RV = new THREE.Vector3(), foe = (m) => m.state !== 'gone' && m.state !== 'dying';
   const far = (m) => Math.hypot(m.pos.x - Y.pos.x, (m.pos.y + m.mv.mid - Y.pos.y) * 0.8, m.pos.z - Y.pos.z);
 
@@ -238,7 +239,7 @@ export function createSkySea({ scene, own, time, camera, renderer, container, gl
   }
 
   // ---- when they come: a quiet stretch, then one (or two, later in life), and quiet again ----
-  const zone = () => { const r = Y.ride; return !r ? null : r.kind === 'nauka' ? (deep(r.pos.x, r.pos.z, 1.8) ? 'sea' : null) : r.kind === 'viman' ? ((r.high || 0) > 12 && !r.landing ? 'sky' : null) : null; };
+  const zone = () => { const r = Y.ride; return !r || holy() ? null : r.kind === 'nauka' ? (deep(r.pos.x, r.pos.z, 1.8) ? 'sea' : null) : r.kind === 'viman' ? ((r.high || 0) > 12 && !r.landing ? 'sky' : null) : null; };
   const wake = new Set();
   function spawn(kind) {
     const mv = MOVE[kind]; for (let k = 0; k < 16; k++) { const a = Y.ride.heading + (Math.random() - 0.5) * (1.6 + k * 0.3), r = mv.from * (1 - k * 0.03), x = Y.pos.x + Math.sin(a) * r, z = Y.pos.z + Math.cos(a) * r; if (mv.sea ? deep(x, z, 2) : aloft(x, Y.pos.y + 10, z)) return add(kind, x, z); } return null;
@@ -262,7 +263,7 @@ export function createSkySea({ scene, own, time, camera, renderer, container, gl
       m.t += dt;
       if (m.state === 'dying') { if (m.calm) leaveIt(m, dt); else { m.pos.y -= dt * (m.mv.sea ? 1 : 3); fade(m, clamp(1 - (m.t - 0.6) / 1.6)); if (Math.random() < dt * 30) burst(m.pos.x, m.pos.y + m.mv.mid, m.pos.z, 4, { r: 3, up: 5, out: 2, size: 0.5, color: [1, 0.85, 0.5], g: -2, life: 1.2 }); if (m.t > 2.3) m.state = 'gone'; } }
       else if (m.state === 'home') leaveIt(m, dt);
-      else if (!up || (up.kind === 'nauka') !== (m.K.where === 'sea' && m.kind !== 'chhayagraha')) state(m, 'home');
+      else if (!up || holy() || (up.kind === 'nauka') !== (m.K.where === 'sea' && m.kind !== 'chhayagraha')) state(m, 'home');
       else live(m, dt, t, dodging);
       if (m.state !== 'gone') pose(m, dt, t, realDt);
     }

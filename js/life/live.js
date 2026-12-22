@@ -51,7 +51,7 @@ const PROTECT = { village: 'the village', cart: 'Ekachakra’s cart', yajna: 'th
 const seen = (L, k) => !!L.seen[k];
 export const MISSIONS = [
   { id: 'earth', title: 'Bow to the Earth', text: 'Have darshan of Bhumi Devi, who carries every life.', station: 'bhumi', done: (L) => seen(L, 'd:bhumi') },
-  { id: 'lords', title: 'Vishnu and Shiva', text: 'Have darshan of the preserver and of the lord of yoga.', station: 'vishnu', done: (L) => seen(L, 'd:vishnu') && seen(L, 'd:shiva') },
+  { id: 'lords', title: 'Vishnu and Shiva', text: 'Have darshan of the preserver, out in the Ocean of Milk, and of the lord of yoga, on top of Kailasa. The nauka waits at the southern shore.', station: 'vishnu', done: (L) => seen(L, 'd:vishnu') && seen(L, 'd:shiva') },
   { id: 'village', title: 'The raid on the village', text: 'Rakshasas raid the village of huts. Go there and protect its people.', station: 'dwellers', from: SAFE_AGE, done: (L) => L.missions.village === 'done' },
   { id: 'guest', title: 'A guest at the door', text: 'Once the village is safe, a stranger will come to your door, starving.', station: 'dwellers', done: (L) => seen(L, 's:guest') },
   { id: 'guardians', title: 'The eight guardians', text: 'Stand before the Ashta Dikpalas, the guardians of the directions.', station: 'dikpalas', done: (L) => seen(L, 'd:dikpalas') },
@@ -939,7 +939,8 @@ function live(q) {
   function travels() {
     if (loading || !ev.hidden) return; const p = open.Y.pos, ride = open.Y.ride?.kind, F = w?.real?.mountain?.foot;
     const once = (key, title, line) => { if (L.seen[key]) return; L.seen[key] = 1; toast(title, line); };
-    if (ride === 'nauka') once('h:nauka', 'The nauka', 'Sail the ocean and the river mouths. Three islands lie out there');
+    const S = w?.real?.sacred?.[0]; if (S && Math.hypot(p.x - S.x, p.z - S.z) < S.r - 14) once('h:kshira', 'Kshirasagara, the Ocean of Milk', 'Vishnu rests here on Ananta. No monster comes into the milk');
+    if (ride === 'nauka') once('h:nauka', 'The nauka', 'Vishnu is to the south, in the Ocean of Milk. Three islands lie out there too');
     else if (ride === 'rath') once('h:rath', 'The rath', 'Two horses, and the whole land before you. Run with Shift');
     else if (ride === 'viman') once('h:viman', 'Pushpaka, Kubera’s viman', 'It goes where its rider wills. Flowers of Nandana float in the sky');
     else if (F && Math.hypot(p.x - F.x, p.z - F.z) < 16) once('h:climb', 'Kailasa', 'Shiva’s shrine is at the top, in the snow. The way up begins at the gate');

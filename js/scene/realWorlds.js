@@ -21,6 +21,8 @@ import { installSoftShadows, horizonAO, contactAO, aoShader } from './shade.js';
 import { addNandi } from './nandi.js';
 import { caveSite, buildCave } from './cave.js';
 import { bullockCart } from './draught.js';
+import { kshira, MILK } from './kshira.js';
+import { vaikuntha } from './vaikuntha.js';
 
 const C = (h) => new THREE.Color(h);
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -102,7 +104,8 @@ function lump(r, seed, squash = 0.85, rough = 0.5, detailLevel = 1) {
 // one weathered rock, coloured dark below and pale above like the boulders of the land (the story game's cave uses it)
 export const rockGeometry = (seed = 40, lo = '#5a554e', hi = '#8f887d') => tint(lump(1, seed, 0.7, 0.9, 2), (cc, x, y) => cc.copy(C(lo)).lerp(C(hi), smooth(-0.6, 0.7, y) * 0.8));
 
-// per-world skies and colours (el is the sun's height in each world's photographed sky, img/sky/<id>.webp)
+// per-world skies and colours (lit: where its light falls from when that is not its sun: Vaikuntha needs none,
+// Gita 15.6, so it lights what is ahead on the way in; el is the sun's height in each world's photographed sky, img/sky/<id>.webp)
 const HEAVEN = {
   satya: { el: 19, az: -1.15, turb: 3, ray: 0.9, exp: 0.55, fog: '#efdcb4', cloud: '#fff5e0', tree: '#f2c45a', trees: 60 },
   tapa: { el: 4, az: 1.2, turb: 9, ray: 2.6, exp: 0.6, fog: '#f0b78c', cloud: '#ffe2c8', tree: '#ff8a3a', trees: 40 },
@@ -111,7 +114,7 @@ const HEAVEN = {
   svar: { el: 48, az: -0.9, turb: 2.2, ray: 1, exp: 0.5, fog: '#d6e6f5', cloud: '#ffffff', tree: '#f4a9c4', trees: 300 },
   bhuvar: { el: 38, az: 1, turb: 3, ray: 1.7, exp: 0.52, fog: '#c9dcf1', cloud: '#f4f8ff', tree: null, trees: 0 },
   dhruvaloka: { el: -8, az: 0.4, turb: 1, ray: 0.4, exp: 0.95, fog: '#101a3a', cloud: '#8fa6d8', tree: '#9fb8ff', trees: 24, night: true },
-  vaikuntha: { el: 43, az: 0.35, turb: 1.2, ray: 0.6, exp: 0.5, fog: '#dbe8ff', cloud: '#ffffff', tree: '#86b6ff', trees: 120 },
+  vaikuntha: { el: 43, az: 0.35, turb: 1.2, ray: 0.6, exp: 0.4, lit: 2.75, fog: '#dbe8ff', cloud: '#ffffff', tree: '#86b6ff', trees: 120 },
 };
 
 export function createReal(ctx) {
@@ -503,6 +506,7 @@ export function createReal(ctx) {
   // the things to be found (Bhurloka): { id, set, x, y, z, night } (lokaWorld draws them; live.js keeps what is found)
   const finds = [];
   // where the vehicles wait (vehicles.js), what a boat may not sail through, the village's houses and its cows' places
+  const sacred = []; // where no monster comes (skysea.js): the Ocean of Milk
   const moorings = [], reefs = [], houses = [], pens = [];
   // the ground as a creature, a cart or a wheel finds it: the land or a bridge, and whatever low thing is on it (a floor,
   // a step, a ruin's plinth); what stands higher than that is a wall to go round, never ground to be set on top of
@@ -1293,7 +1297,6 @@ export function createReal(ctx) {
       box(sm, 8.8, 0.6, 8.8, stone, 0, 6.6, 0);
       [7.6, 6.2, 4.8, 3.4].forEach((w, k) => box(sm, w, 0.75, w, stone, 0, 7.3 + k * 0.75, 0));
       kalasha(sm, 10.3, 0.9);
-      if (accent === 'stambha') { cyl(g, 0.22, 0.3, 9, gold, 0, 4.5, 9.4); cyl(g, 0.7, 0.4, 0.5, gold, 0, 9.2, 9.4); }
       if (accent === 'trishula') {
         // Shiva's trident before the steps (tools/models/shrine_props.sculta), drawn simply until it comes
         const tg = new THREE.Group(); g.add(tg); arch(g, 'shrine_props', tg, { part: 'trishul', places: [{ z: 9.4 }] });
@@ -1312,8 +1315,6 @@ export function createReal(ctx) {
         addNandi(nh, { own, anims, alive: () => !gone });
       } else kit.statue(s, holder, { H: 4.6 });
       if (s.devata === 'shiva' && s.foot) { const r = g.rotation.y; moorings.push({ kind: 'viman', x: g.position.x + 16.5 * Math.cos(r) + 5 * Math.sin(r), z: g.position.z - 16.5 * Math.sin(r) + 5 * Math.cos(r), h: r }); } // (Pushpaka, on the level top beside the shrine)
-      // at Badarikashrama Narada worships the Lord as Nara-Narayana (SB 5.19.10)
-      if (s.devata === 'vishnu') stand('narada', 5.4, 0.8, 8.4, 3.4, 0.8, true);
       // (the plinth's corners and the steps reach 7.3 from the middle: the yatri walks round outside them)
       return { look: 4.6, dist: 18, height: 1.2, r: 7.4 };
     };
@@ -1468,7 +1469,15 @@ export function createReal(ctx) {
         stoneMaterial(stone, 'temple').then((m) => { if (!gone) court.material = m; });
         return { look: 2.5, dist: 27, height: 8, r: 13.4 };
       }
-      if (s.kind === 'devata') return shrine(g, kit, s, s.devata === 'vishnu' ? 'stambha' : s.devata === 'shiva' ? 'trishula' : null);
+      if (s.id === 'vishnu') {
+        // Vishnu is out in the Ocean of Milk (kshira.js); on the path where his shrine stood, a Garuda pillar points to the sea
+        const [fx, fz] = s.foot, m = new THREE.Group(); m.position.set(fx, field(fx, fz), fz); scene.add(m);
+        cyl(m, 1.5, 1.8, 0.6, stone, 0, 0.3, 0, 24); cyl(m, 0.22, 0.3, 9, gold, 0, 5, 0); cyl(m, 0.7, 0.4, 0.5, gold, 0, 9.6, 0); platforms.push({ x: fx, z: fz, c: 1, s: 0, hw: 1.3, hd: 1.3, top: m.position.y + 9 });
+        for (const q of [0, Math.PI]) { const p = plaque('क्षीरसागर', 'Kshirasagara', 'south, by the nauka', 2.6); p.position.set(0, 2.2, q ? -0.42 : 0.42); p.rotation.y = q; m.add(p); }
+        sacred.push({ x: s.pos[0], z: s.pos[1], r: MILK + 12 });
+        return kshira(g, kit, s, { WL, own, arch, halo, anims, liquid, platforms, moorings, reefs, low });
+      }
+      if (s.kind === 'devata') return shrine(g, kit, s, s.devata === 'shiva' ? 'trishula' : null);
       // the beings of Bhurloka: a village you walk into. Mud-plastered houses on raised plinths with a veranda,
       // whitewashed below a band of red ochre, under clay-tiled or thatched roofs, a kolam drawn before each door;
       // a stone well at the heart of it with its pulley and rope, a banyan on a round stone platform with a naga
@@ -2112,7 +2121,7 @@ export function createReal(ctx) {
       scene.add(stars);
       const pole = halo('#ffffff', 60, 1); pole.position.set(centre.x, 700, centre.y - 1300); scene.add(pole);
       bloom = [0.8, 0.5, 0.72];
-    } else lights({ sunDir, sun: '#fff0d8', sunI: 2.6, sky: '#cfe0ff', gnd: H.cloud, hemiI: 0.75 });
+    } else lights({ sunDir: H.lit == null ? sunDir : new THREE.Vector3(Math.sin(H.lit) * 0.7, 0.72, -Math.cos(H.lit) * 0.7), sun: '#fff0d8', sunI: 2.6, sky: '#cfe0ff', gnd: H.cloud, hemiI: 0.75 });
     // the way runs at walking level over a sea of cloud far below: a marble causeway, a terrace of cloud at
     // every station, and flat-topped cloud islands where the gardens grow; towering cloud banks far off
     shape = (x, z) => { const d = dCentre(x, z);
@@ -2151,6 +2160,8 @@ export function createReal(ctx) {
       staticShadows();
     };
     station = (s, g) => (s.kind === 'landmark' && s.variant % 3 === 1 ? temple(g, stone) : null);
+    // Vaikuntha is a land of its own (vaikuntha.js), under this same sky
+    if (world.id === 'vaikuntha') ({ shape, walkable, build, station, update, waterLevel } = vaikuntha({ world, scene, own, R, low, fbm, smooth, lerp, arch, halo, anims, platforms, liquid, ground, sheet, scatter, modelBeds, grass, forest, causeway, cloudLumps, pathD, stationD, inBounds, dCentre, span, gold, flow, lump, tree, windMat, BROAD, LEAVES, staticShadows, marble: marbleMap }));
   }
 
   // =========================================================================================================
@@ -2315,7 +2326,6 @@ export function createReal(ctx) {
     update = (t) => flow.value.set(Math.sin(t * 0.04) * 0.02, t * 0.006);
   }
 
-  const baseUpdate = update;
   return {
     // heightFast: the same land read off the ground's cached triangles (the shape itself off the ground): the map's picture
     kind, height: (x, z) => shape(x, z), heightFast: (x, z) => field(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air, get water() { return waterFx?.mesh ? waterFx : null; },
@@ -2330,7 +2340,7 @@ export function createReal(ctx) {
     ledgeAt,
     // the same for creatures, carts and wheels (footing, above): the height they stand at, and whether they may go there
     floorHeight: (x, z) => footing(x, z).h, open: (x, z) => { const f = footing(x, z); return !f.wall && walkable(x, z, f.h); },
-    moorings, reefs, pens, meru: meruR, mountain,
+    moorings, reefs, sacred, pens, meru: meruR, mountain,
     // the yatri in a house's room: its roof is lifted off, so the room is seen from above (true while inside)
     indoors(x, z) { const h = houseAt(x, z); if (h !== lifted) { if (lifted) lifted.roof.visible = true; if (h) h.roof.visible = false; lifted = h; } return !!h; },
     // the top of what would stand between the camera and the yatri: the land, or a house they are not in
@@ -2347,7 +2357,7 @@ export function createReal(ctx) {
     get settling() { return loading > 0 || shadowsPending; },
     build: (curve) => build(curve), station: (s, g, kit) => station(s, g, kit),
     update(t) {
-      baseUpdate(t); anims.forEach((a) => a(t));
+      update(t); anims.forEach((a) => a(t));
       if (air && gold0) { const lit = Math.max(0, Math.min(1, air.light.intensity / air.i0)); goldU.value = gold0 * lit * lit; }
       // the shadows are drawn once, with every tree in full; after that the far ones are simple again
       if (shadowsPending) { shadowsPending = false; renderer.shadowMap.needsUpdate = true; lod?.(true); } else lod?.();

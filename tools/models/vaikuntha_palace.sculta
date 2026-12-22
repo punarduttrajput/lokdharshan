@@ -1,0 +1,38 @@
+# The Lord's palace in Vaikuntha (js/scene/vaikuntha.js): Z up, metres, facing -y (the game's +z), on z = 0. The throne
+# (Ananta, kshira_kit) stands at the origin on the floor, z = 1.5. The floor: x +/- 24, y -24 to 14, its steps down to y = -27.
+#   palace   the floor, the roof and the great dome; column, on the origin (20 of them); tower, for the roof's corners
+# The hall is open in front and at the sides; the ceiling is at z = 18, the great dome over the throne.
+
+def _sd(a) = sin(a * pi / 180)
+def _cd(a) = cos(a * pi / 180)
+_gold = (0.97, 0.72, 0.3)
+_ivory = (0.95, 0.93, 0.9)
+_lapis = (0.1, 0.24, 0.62)
+
+_floor = [box(48, 38, 1.5, z0=0, at=(0, -5, 0))] + [box(18, 0.75, 1.5 - (k + 1) * 0.3, z0=0, at=(0, -24.375 - k * 0.75, 0)) for k in range(4)] | mat("ivory", color=_ivory, roughness=0.32)
+_carpet = [box(5, 14, 0.03, z0=1.5, at=(0, -17, 0))] | mat("cloth_red", color=(0.38, 0.03, 0.05), roughness=0.85)
+_edge = [box(15.1, 0.3, 0.14, z0=1.38, at=(-16.6, -24, 0)), box(15.1, 0.3, 0.14, z0=1.38, at=(16.6, -24, 0)), box(0.3, 38, 0.14, z0=1.38, at=(-24, -5, 0)), box(0.3, 38, 0.14, z0=1.38, at=(24, -5, 0)), box(0.14, 14, 0.04, z0=1.5, at=(-2.5, -17, 0)), box(0.14, 14, 0.04, z0=1.5, at=(2.5, -17, 0)), pipe(10.4, 10.1, 0.06, at=(0, 0, 1.52))] | mat("gold", color=_gold, metallic=1, roughness=0.28)
+
+_col = revolve([(0, 1.5), (1.15, 1.5), (1.15, 2.2), (0.8, 2.6), (0.72, 3.2), (0.66, 14.6), (1.3, 16.2), (1.35, 16.6), (0, 16.6)], segs=10)
+
+
+_colm = _col | mat("ivory", color=_ivory, roughness=0.32)
+_rings = [cyl(0.98, 0.35, segs=12, at=(0, 0, 3.3)), cyl(0.98, 0.35, segs=12, at=(0, 0, 14.4))] | mat("gold", color=_gold, metallic=1, roughness=0.28)
+column = [_colm, _rings] | smooth(35)
+
+_roof = [box(46, 14, 1.3, z0=16.6, at=(0, -16.5, 0)), box(46, 4, 1.3, z0=16.6, at=(0, 11.5, 0)), box(13.5, 19.2, 1.3, z0=16.6, at=(-16.25, 0, 0)), box(13.5, 19.2, 1.3, z0=16.6, at=(16.25, 0, 0)), box(42, 11, 1.0, z0=17.9, at=(0, -15.6, 0)), box(42, 2, 1.0, z0=17.9, at=(0, 11, 0)), pipe(13.6, 9.2, 1.1, at=(0, 0, 17.3)), pipe(10.6, 9.25, 4.8, at=(0, 0, 20.5))] | mat("ivory", color=_ivory, roughness=0.32)
+_rgold = [box(46.6, 0.3, 0.3, z0=17.7, at=(0, -23.4, 0)), box(46.6, 0.3, 0.3, z0=16.6, at=(0, -23.5, 0)), box(0.3, 37, 0.3, z0=17.7, at=(-23, -5, 0)), box(0.3, 37, 0.3, z0=17.7, at=(23, -5, 0)), pipe(10.9, 10.5, 0.4, at=(0, 0, 22.8)), pipe(10.8, 10.5, 0.3, at=(0, 0, 19.2))] | mat("gold", color=_gold, metallic=1, roughness=0.28)
+_wall = [box(44, 0.8, 15.1, z0=1.5, at=(0, 13, 0))] | mat("crystal", color=(0.5, 0.7, 0.92), roughness=0.15, metallic=0.2)
+
+_dome = revolve([(0, 22.9), (10.3, 22.9), (11.2, 24.4), (11.0, 26.6), (9.4, 29.4), (6.6, 32.0), (3.4, 34.0), (1.2, 35.2), (0, 35.5)], segs=36) | mat("lapis", color=_lapis, roughness=0.22)
+_ribs = [tube([(10.45 * _cd(k * 30), 10.45 * _sd(k * 30), 22.9), (11.3 * _cd(k * 30), 11.3 * _sd(k * 30), 24.4), (11.1 * _cd(k * 30), 11.1 * _sd(k * 30), 26.6), (9.5 * _cd(k * 30), 9.5 * _sd(k * 30), 29.5), (6.7 * _cd(k * 30), 6.7 * _sd(k * 30), 32.1), (3.5 * _cd(k * 30), 3.5 * _sd(k * 30), 34.1), (0.6 * _cd(k * 30), 0.6 * _sd(k * 30), 35.6)], r=0.16, segs=5) for k in range(12)] + [revolve([(0, 35.2), (1.1, 35.2), (1.6, 36.2), (0.6, 37.4), (0.9, 38.0), (0.2, 39.0), (0.06, 41.0), (0, 41.0)], segs=16)] | mat("gold", color=_gold, metallic=1, roughness=0.26)
+
+_tw = revolve([(0, 18.8), (3.4, 18.8), (3.5, 19.6), (2.9, 19.8), (2.9, 21.6), (3.2, 21.9), (2.4, 22.2), (2.3, 23.8), (2.6, 24.1), (0, 24.3)], segs=16) | mat("ivory", color=_ivory, roughness=0.32)
+_td = revolve([(0, 24.1), (2.2, 24.1), (2.5, 24.9), (2.1, 26.1), (1.1, 27.1), (0.3, 27.6), (0, 27.7)], segs=16) | mat("lapis", color=_lapis, roughness=0.22)
+_tk = revolve([(0, 27.5), (0.3, 27.5), (0.5, 28.0), (0.18, 28.5), (0.03, 29.8), (0, 29.8)], segs=10) | mat("gold", color=_gold, metallic=1, roughness=0.26)
+tower = [_tw, _td, _tk] | smooth(35)
+
+_ped = [box(16, 0.9, 5.2, z0=18.9, at=(0, -20.6, 0)), cyl(5.2, 0.9, segs=28, axis=y, at=(0, -20.6, 24.1))] | mat("ivory", color=_ivory, roughness=0.32)
+_disc = [pipe(3.1, 2.55, 0.3) | rot(90, 0, 0) | move(0, -21.2, 24.2), cyl(0.7, 0.4, segs=16, axis=y, at=(0, -21.2, 24.2))] + [box(5.3, 0.2, 0.22, z0=-0.11) | rot(0, k * 22.5, 0) | move(0, -21.2, 24.2) for k in range(8)] + [cone(0.36, 0.02, 0.8, segs=5) | rot(0, k * 22.5, 0) | move(3.4 * _sd(k * 22.5), -21.2, 24.2 + 3.4 * _cd(k * 22.5)) for k in range(16)] + [box(16.4, 1.1, 0.2, z0=23.9, at=(0, -20.6, 0))] | mat("gold", color=_gold, metallic=1, roughness=0.26)
+
+palace = [_floor, _carpet, _edge, _roof, _rgold, _wall, _dome, _ribs, _ped, _disc] | smooth(35)
