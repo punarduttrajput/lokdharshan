@@ -12,7 +12,7 @@
 //   worker (and the cache) their page began with, so a page never gets half its modules from one deploy and half
 //   from the next; the next visit starts wholly on the new version.
 // Bump VERSION on each deploy that changes the precached files or these rules; old caches are cleared on activate.
-const VERSION = 'lokdharshan-v18';
+const VERSION = 'lokdharshan-v19';
 const CORE = `${VERSION}-core`, RUNTIME = `${VERSION}-media`, THREE = 'lokdharshan-three-0.160.0-min'; // (renamed with the switch to three.module.min.js, so the old build's cache is cleared)
 const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
 const CODE = /\.(?:html|js|mjs|css|json|webmanifest)$|\/$/;

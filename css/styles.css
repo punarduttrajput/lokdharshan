@@ -1443,7 +1443,7 @@ body.life-dying .fx-panel { display: none; }
 .life-ui .world-strip .kicker, .life-ui .world-strip .ws-line { display: none; }
 .life-ui .world-strip { padding-top: 8px; padding-bottom: 8px; }
 .life-ui .world-strip h2 { font-size: 20px; }
-.life-ui .world-hint { opacity: 0; pointer-events: none; transition: opacity .4s; left: 50%; right: auto; top: auto; bottom: 86px; transform: translateX(-50%); white-space: nowrap; }
+.life-ui .world-hint { opacity: 0; pointer-events: none; transition: opacity .4s; left: 50%; right: auto; top: auto; bottom: 86px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 400px); text-align: center; }
 .life-ui .world-hint.show { opacity: 1; }
 .lh-keys { min-width: 0; padding-left: 11px; padding-right: 11px; }
 @media (hover: none) { .lh-keys { display: none; } }

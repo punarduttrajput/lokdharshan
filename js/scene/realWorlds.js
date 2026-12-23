@@ -532,7 +532,7 @@ export function createReal(ctx) {
   // name (bark, leaves, grass, rock) are shared between models; leaves are cut out, not blended, and sway.
   // A bed with `far: { geo, mat, scale }` (the trees) is drawn in full only near the camera, and as that
   // simple stand-in further off: a full wood is millions of vertices.
-  const WIND = { Bark_NormalTree: [0.045, 2.4], Leaves_NormalTree: [0.045, 2.4], Leaves_Pine: [0.03, 2.4], Bark_TwistedTree: [0.02, 4], Leaves_TwistedTree: [0.02, 4], Leaves: [0.1, 0.2], Flowers: [0.1, 0.2], Grass: [0.14, 0.1] };
+  const WIND = { Bark_Banana: [0.04, 1.4], Leaves_Banana: [0.04, 1.4], Bark_Bamboo: [0.05, 1.6], Leaves_Bamboo: [0.05, 1.6], Bark_NormalTree: [0.045, 2.4], Leaves_NormalTree: [0.045, 2.4], Leaves_Pine: [0.03, 2.4], Bark_TwistedTree: [0.02, 4], Leaves_TwistedTree: [0.02, 4], Leaves: [0.1, 0.2], Flowers: [0.1, 0.2], Grass: [0.14, 0.1] };
   const NEAR = low ? 110 : 170, CLOSE = low ? 30 : 45;
   let gone = false; const lods = [], lod = (all) => lods.forEach((f) => f(all)); own({ dispose: () => { gone = true; } });
   // the ruins' platforms (standHeight) and the ruins themselves, with their relics (ruinSite below)
@@ -641,7 +641,7 @@ export function createReal(ctx) {
         }
         const cast = !!put[n][0]?.cast, tinted = put[n].some((p) => p.c);
         const inst = (geo, mat) => { const im = own(new THREE.InstancedMesh(geo, mat, Math.max(1, put[n].length))); im.count = 0; im.frustumCulled = im.visible = false; im.castShadow = cast; im.receiveShadow = true; if (tinted) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(put[n].length * 3).fill(1), 3); scene.add(im); return im; };
-        kinds[n] = parts.map(({ geo, mat }) => { const leaf = LEAVES.test(mat.name), few = leaf ? thin(geo) : /^Bark_|Rocks/.test(mat.name) ? cluster(geo, /Rocks/.test(mat.name) ? 0.3 : 0.25) : null; if (few) own(few); const from = leaf ? CLOSE * 1.4 : CLOSE; return { im: inst(geo, mat), mid: few ? inst(few, mat) : null, d2: from * from }; });
+        kinds[n] = parts.map(({ geo, mat }) => { const leaf = LEAVES.test(mat.name), few = /Banana/.test(mat.name) ? null : /Bark_Bamboo/.test(mat.name) ? thin(geo, 1) : leaf ? thin(geo) : /^Bark_|Rocks/.test(mat.name) ? cluster(geo, /Rocks/.test(mat.name) ? 0.3 : 0.25) : null; if (few) own(few); const from = leaf ? CLOSE * 1.4 : CLOSE; return { im: inst(geo, mat), mid: few ? inst(few, mat) : null, d2: from * from }; });
       }
       const farOf = new Map(beds.filter((b) => b.far).map((b) => { const mk = (geo) => { const im = own(new THREE.InstancedMesh(geo, b.far.mat, b.entries.length)); im.frustumCulled = im.visible = false; im.castShadow = false; im.receiveShadow = true; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.entries.length * 3).fill(1), 3); scene.add(im); return im; };
         return [b, [mk(b.far.geo), mk(own(cluster(b.far.geo, 1.1)))]]; }));
@@ -1111,6 +1111,25 @@ export function createReal(ctx) {
         { names: ['rock1', 'rock2'], pts: Array.from({ length: low ? 40 : 90 }, () => { for (let k = 0; k < 60; k++) { const x = O.x + (mr() - 0.5) * SPREAD, z = O.y + (mr() - 0.5) * SPREAD, h = field(x, z); if (bank(-0.7, 0.9, 5)(x, z, h) && steep(x, z) < ROCK_STEEP) return [x, h - 0.2, z]; } return null; }).filter(Boolean),
           size: () => 0.4 + Math.pow(mr(), 2) * 1.4, cast: true, seat: 1.3 },
       ], () => {}, { rnd: mr, moss: true });
+      // bananas in groves on the low wet ground by the rivers and the way, bamboo in thickets along the banks and the feet
+      // of the hills, some of both in the wood where a life begins (tools/models/blender/kadali_venu.py). A random
+      // sequence of their own, so nothing else in the world moves
+      {
+        const kr = rng(1616), bare = (x, z, h) => land(x, z) && offWay(x, z) && !inCave(x, z) && h > WL + 0.5 && steep(x, z) < 0.45 && !ruins.some((r) => Math.hypot(r.x - x, r.z - z) < 15) && !finds.some((q) => !q.sky && Math.hypot(q.x - x, q.z - z) < 4);
+        const groves = (n, each, wide, gap, heart, cx, cz, rad) => { const mid = [], out = [];
+          for (let k = 0; k < 12000 && mid.length < n; k++) { const a = kr() * 6.283, d = Math.sqrt(kr()) * rad, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, h = field(x, z); if (bare(x, z, h) && heart(x, z, h) && !mid.some((q) => Math.hypot(q[0] - x, q[1] - z) < gap)) mid.push([x, z]); }
+          for (const [mx, mz] of mid) { const here = []; for (let k = 0; k < 40 && here.length < each; k++) { const a = kr() * 6.283, d = Math.sqrt(kr()) * wide, x = mx + Math.sin(a) * d, z = mz + Math.cos(a) * d, h = field(x, z); if (bare(x, z, h) && pathD(x, z) > 5 && stationD(x, z) > 12 && riverD(x, z) > 7 && !here.some((q) => Math.hypot(q[0] - x, q[2] - z) < 3)) here.push([x, h, z]); } out.push(...here); }
+          return out; };
+        const wet = (x, z, h) => h < WL + 9 && pathD(x, z) > 8 && pathD(x, z) < 55 && stationD(x, z) > 16 && riverD(x, z) > 9 && riverD(x, z) < 60, hill = (x, z, h) => h < 20 && pathD(x, z) > 11 && pathD(x, z) < 70 && stationD(x, z) > 20 && riverD(x, z) > 9;
+        const first = (x, z, h) => h < 20 && pathD(x, z) > 7 && pathD(x, z) < 20 && stationD(x, z) > 13;
+        const green = () => C('#ffffff').lerp(C(kr() < 0.5 ? '#e2edb0' : '#b4d694'), kr() * 0.45);
+        modelBeds([
+          { names: ['tree_banana', 'tree_banana2'], pts: [...groves(low ? 9 : 18, low ? 3 : 4, 6, 34, wet, 0, 0, 260), ...groves(low ? 2 : 4, 3, 5, 16, first, s0.x, s0.z, 80)], size: () => 0.95 + kr() * 0.4, cast: true, tint: green,
+            far: { geo: tree(2.5, [[1, 0, 3.3, 0], [0.8, 1.1, 3, 0.3], [0.8, -1, 2.9, -0.4], [0.7, 0.2, 2.8, 1.1], [0.7, -0.1, 3, -1.1]], 5, ['#2f5a1c', '#6a9c3a'], '#8a9450'), mat: farMat, scale: 1 } },
+          { names: ['tree_bamboo', 'tree_bamboo', 'tree_bamboo2'], pts: [...groves(low ? 8 : 16, low ? 3 : 5, 9, 40, hill, 0, 0, 280), ...groves(low ? 2 : 4, 3, 6, 18, first, s0.x, s0.z, 90)], size: () => 0.85 + kr() * 0.4, cast: true, tint: green,
+            far: { geo: tree(3.4, [[1.2, 0, 4.4, 0], [1.6, 0.5, 6, 0.2], [1.6, -0.5, 7, -0.2], [1.2, 0.7, 8, -0.5], [1.1, -0.6, 8.4, 0.5]], 11, ['#35591f', '#7da045'], '#7d8a45'), mat: farMat, scale: 0.95 } },
+        ], () => {}, { rnd: kr });
+      }
       // on the islands: a pavilion with a lamp kept burning, the island's name, a conch the sea has left, a few trees; and
       // in the sky, flowers fallen from Nandana, Indra's garden (for the viman)
       ISLES.forEach((q, k) => {
@@ -1121,7 +1140,7 @@ export function createReal(ctx) {
         const a = 1.2 + k * 2, sx = q.x + Math.sin(a) * 9, sz = q.z + Math.cos(a) * 9; finds.push({ id: `shankha:${k}`, set: 'shankha', x: sx, y: field(sx, sz), z: sz });
       });
       const ring = (r0, n, ph) => ISLES.flatMap((q, i) => Array.from({ length: n }, (_, k) => { const a = ph + i + (k / n) * 6.283, x = q.x + Math.sin(a) * r0, z = q.z + Math.cos(a) * r0; return [x, field(x, z), z]; }));
-      modelBeds([{ names: ['tree2', 'tree4'], pts: ring(8.5, 3, 0.2), size: () => 0.8, cast: true, tint: lushTint }, { names: ['bush', 'plant_big', 'fern'], pts: ring(7, 6, 0.6), size: () => 0.8, tint: lushTint }, { names: ['rock1', 'rock2'], pts: ring(15, 4, 0.9), size: () => 0.9, cast: true, seat: 1.3 }], () => {}, { rnd: rng(515), moss: true });
+      modelBeds([{ names: ['tree2', 'tree4'], pts: ring(8.5, 3, 0.2), size: () => 0.8, cast: true, tint: lushTint }, { names: ['bush', 'plant_big', 'fern'], pts: ring(7, 6, 0.6), size: () => 0.8, tint: lushTint }, { names: ['rock1', 'rock2'], pts: ring(15, 4, 0.9), size: () => 0.9, cast: true, seat: 1.3 }, { names: ['tree_banana'], pts: ring(11, 2, 1.2), size: () => 1, cast: true, tint: lushTint }], () => {}, { rnd: rng(515), moss: true });
       [[-40, 88, -160], [196, 118, 158], [-236, 104, 52], [246, 132, -176], [64, 78, 372]].forEach(([x, y, z], k) => finds.push({ id: `parijata:${k}`, set: 'parijata', sky: true, x, y, z }));
       // the way up Kailasa: the gate at its foot, lamps along its outer edge, tridents at three turns of it
       {
@@ -1298,6 +1317,12 @@ export function createReal(ctx) {
         const banyan = new THREE.Mesh(tree(5, [[3.6, 0, 6.4, 0], [3.1, 3, 5.8, 1], [3, -3, 5.9, -0.8], [2.8, 0.6, 6, 3], [2.8, -0.4, 6.1, -3], [2.6, 0.5, 8.6, 0.4]], 31), own(windMat({ vertexColors: true, roughness: 0.82 }, 0.02)));
         banyan.position.set(ch.x, 0.4, ch.z); banyan.scale.setScalar(1.3); banyan.castShadow = banyan.receiveShadow = true; g.add(banyan);
       }, { rnd: rng(77), yard: true });
+      // bananas behind the houses, as in every village yard, and a bamboo clump for the fences and roofs at its edge
+      {
+        const vr = rng(78), spot = (r, a) => { const p = at(r, a), c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y), x = g.position.x + p.x * c + p.z * s, z = g.position.z - p.x * s + p.z * c; solidRound(g, 0.32, 3, p.x, p.z); return [x, field(x, z), z]; };
+        modelBeds([{ names: ['tree_banana', 'tree_banana2'], pts: [[25.5, 1.31], [26, 1.95], [25.5, -1.05], [26, -1.69], [27, 0.84]].map(([r, a]) => spot(r, a)), size: () => 1 + vr() * 0.25, cast: true },
+          { names: ['tree_bamboo', 'tree_bamboo2'], pts: [[29, 2.5], [28.5, -0.62]].map(([r, a]) => spot(r, a)), size: () => 0.8 + vr() * 0.1, cast: true }], () => {}, { rnd: vr, yard: true });
+      }
       const lamp = halo('#ffb54d', 1, 0.85); lamp.position.set(ch.x - Math.sin(0.52) * 1.8, 0.8, ch.z - Math.cos(0.52) * 1.8); g.add(lamp); fires.push([lamp, 1, 9]);
       // the granary, the hay, the tulsi before the first house, the trough
       const gr = at(20, -0.3), hay = at(16.5, 2.72); put('granary', [{ ...gr, ry: -0.3 + Math.PI }]); solidRound(g, 1.75, 4, gr.x, gr.z);
