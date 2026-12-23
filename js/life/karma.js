@@ -35,6 +35,8 @@ const RULES = {
   // against the list, by index); his water drunk before answering, as Yudhishthira's brothers did, is pride
   errand: (d) => ({ note: `You went to protect ${d.name}` }), // no fruit of its own: it marks a death on the errand as one protecting others
   protect: (d) => ({ punya: 6, g: { s: 1 }, tags: ['protect'], note: `You kept ${d.name} safe` }),
+  // a puzzle of a story mission worked out by the player's own hand (one passed by writes nothing)
+  solve: (d) => ({ punya: 3, note: `You worked out ${d.name}` }),
   answer: (d) => d.right ? { punya: 3, g: { s: 1 }, tags: ['jnana'], note: `You answered the yaksha: “${d.a}”` } : { note: 'The yaksha told you the answer you did not know' },
   drink: () => ({ papa: 2, g: { r: 1 }, ripu: 'mada', note: 'You drank from the yaksha’s lake before answering him' }),
   // an astra is taught to one who has protected others; a vow kept on its festival day (Ekadashi, Shivaratri, Purnima)

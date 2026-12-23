@@ -132,6 +132,9 @@ const HEAVEN = {
   vaikuntha: { el: 43, az: 0.35, turb: 1.2, ray: 0.6, exp: 0.4, lit: 2.75, fog: '#dbe8ff', cloud: '#ffffff', tree: '#86b6ff', trees: 120 },
 };
 
+// where the story missions of Bhurloka that need open ground are set (level places, clear of the path and the stations)
+export const GLADES = { gates: { x: 78, z: -187, r: 15 }, fire: { x: 67, z: -83, r: 15 }, dove: { x: -38, z: -112, r: 9 }, healer: { x: 14, z: 170, r: 7 }, lotus: { x: -71.4, z: -296.9, r: 7 } };
+
 export function createReal(ctx) {
   const { renderer, scene, time, own, centre, span, T, world, camera } = ctx;
   const low = gfxLite(), noShadows = gfxLow(); // the Graphics setting (gfx.js)
@@ -152,6 +155,8 @@ export function createReal(ctx) {
   const inYard = (x, z) => YARDS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < YARD);
   // the cave in the western cliffs (cave.js, Bhurloka): its ground is cut level and kept clear like the yard's
   let inCave = () => false, cave = null;
+  // the clearings of the story missions (js/life/quest*.js), kept free of trees, bushes and rocks
+  const inGlade = (x, z) => world.id === 'bhur' && Object.values(GLADES).some((g) => Math.hypot(x - g.x, z - g.z) < g.r);
   const zMin = Math.min(...line.map((p) => p[1])) - 40, zMax = Math.max(...line.map((p) => p[1])) + 40;
   const dCentre = (x, z) => Math.hypot(x - centre.x, (z - centre.y) * 0.75);
   // where the world's ground, water and shadows are centred, and how far things are scattered (Bhurloka: Meru)
@@ -575,7 +580,7 @@ export function createReal(ctx) {
     const at = (p, s) => m4.compose(v.set(p.x, p.y, p.z), q.setFromEuler(e.set(0, p.ry, 0)), sc.setScalar(s)).clone();
     beds.forEach((b) => { b.entries = []; b.pts.forEach(([x, y, z]) => {
       const name = b.names[Math.floor(rnd() * b.names.length)], p = { name, x, y, z, s: b.size(), ry: rnd() * 6.283, c: b.tint ? b.tint() : null, cast: b.cast };
-      if ((inYard(x, z) && !yard) || inCave(x, z)) return; // (the village's own ground is kept clear; dropped only after its draws, so nothing else moves)
+      if ((inYard(x, z) && !yard) || inCave(x, z) || inGlade(x, z)) return; // (the village's own ground is kept clear; dropped only after its draws, so nothing else moves)
       if (b.seat) p.y = seatY(x, z, y, b.seat * p.s);
       p.m = at(p, p.s); if (b.far) p.fm = at(p, p.s * b.far.scale);
       // how far off it is drawn at all: a tree always, a stone by its size, the undergrowth for a hundred steps or so

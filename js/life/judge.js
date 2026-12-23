@@ -13,15 +13,16 @@ const WORLDS = WALKED.map(worldFor).filter(Boolean);
 const SHRINES = WORLDS.flatMap((W) => W.stations.filter((s) => s.kind === 'devata').map((s) => s.title));
 const PLACES = WORLDS.flatMap((W) => [W.name, ...W.stations.filter((s) => s.kind !== 'devata').map((s) => s.title)]);
 // whom the monsters of each errand were sent against (live.js PROTECT), and where the village's raid begins
-const GUARDED = ['the village', 'Ekachakra’s cart', 'the rishi’s fire', 'the siddha'];
+const GUARDED = ['the village', 'Ekachakra’s cart', 'the rishi’s fire', 'the siddha', 'the little fish', 'Savitri'];
 const VILLAGE = worldFor('bhur')?.stations.find((s) => s.id === 'dwellers')?.title, SAFE = 8; // (system.js SAFE_AGE)
 
 // acts that count once in a life, however often they are sent (by name; an answer by its question)
 // (an errand too: taking one up again later in the life, or a raid begun again, is not a new errand, so the book
 // cannot be filled with errands to make any death look like one on an errand)
-const ONCE = { darshan: 1, place: 1, siddhi: 1, protect: 1, astra: 1, vrata: 1, drink: 1, arpana: 1, renounce: 1, vision: 1, errand: 1 };
+const ONCE = { darshan: 1, place: 1, siddhi: 1, protect: 1, astra: 1, vrata: 1, drink: 1, arpana: 1, renounce: 1, vision: 1, errand: 1, solve: 1 };
 // the names these acts may carry: anything else is not in the game, and counts for nothing
-const NAMED = { astra: ['Agneya', 'Varuna', 'Vayavya'], vrata: ['Ekadashi', 'Shivaratri', 'Purnima'], protect: ['Ekachakra’s carter', 'the rishi’s fire', 'Gajendra', 'the siddha'], vision: VISIONS.map((v) => v.name),
+const NAMED = { astra: ['Agneya', 'Varuna', 'Vayavya'], vrata: ['Ekadashi', 'Shivaratri', 'Purnima'], protect: ['Ekachakra’s carter', 'the rishi’s fire', 'Gajendra', 'the siddha', 'the little fish', 'the naga in the fire', 'the dove', 'the dying villager', 'Savitri'],
+  solve: ['the water gates', 'the wind in the fire', 'the scales', 'the four herbs', 'Yama’s boons', 'the lotus of five petals'], vision: VISIONS.map((v) => v.name),
   darshan: SHRINES, place: PLACES, errand: GUARDED };
 // acts that may come again and again: no faster than the busiest life could do them (a year is under a minute of
 // play), counted from the age the life is taken up at; and no more done for others than the errands' raids bring
@@ -38,7 +39,7 @@ const clampG = (g) => { const o = { s: 0, r: 0, t: 0 }; if (g) for (const k in o
 // a snakebite, hunger or old age on an errand is not a death defending anyone. soul.die reads the browser's own book the same way, so the court
 // offline and the server agree. events: [{ t, type, data }]; cause.t: the age at death.
 const GUARD_YEARS = 8; // more than a day and night of play (five minutes), from taking up the rishi's fire to its night
-const TAKEN = { ekachakra: 0, yajna: 0, siddha: 0 }; // the choices that take an errand up, by option index
+const TAKEN = { ekachakra: 0, yajna: 0, siddha: 0, fish: 0, savitri: 0 }; // the choices that take an errand up, by option index
 export function defending(events, cause) {
   if (!cause?.protecting || cause.kind !== 'slain') return false;
   let at = 0, last = -Infinity, end = typeof cause.t === 'number' ? cause.t : 0;

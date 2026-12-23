@@ -188,7 +188,7 @@ ok(!differ.length, `every replay above gives the same verdict on the game's file
 rmSync(tmp, { recursive: true, force: true });
 
 console.log('---- the rules ----');
-ok(SITUATIONS.filter((s) => s.stage === 'mission').length === 6, 'the six story choices are kept out of the random pool (stage "mission")');
+ok(SITUATIONS.filter((s) => s.stage === 'mission').length === 11, 'the eleven story choices are kept out of the random pool (stage "mission")');
 ok(SIDDHIS.length === 8 && new Set(SIDDHIS.map((s) => s.key)).size === 8 && SIDDHIS.every((s, i) => !i || s.need > SIDDHIS[i - 1].need), 'eight siddhis, each with its own key, each deeper than the last');
 const g0 = { g: { s: 2, r: 0, t: 0 }, punya: 0, papa: 0, wrongs: [], yields: {}, cause: { kind: 'age' } };
 const five = { bhakti: 8, arpana: 1, protect: 1 };

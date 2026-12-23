@@ -9,7 +9,7 @@ const CACHE = {};
 export function loadArch(name) {
   return (CACHE[name] ??= import('three/addons/loaders/GLTFLoader.js')
     .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(`models/arch/${name}.glb`))
-    .then((gl) => { if (/^(kshira|vaikuntha)_/.test(name)) gl.scene.traverse((o) => { if (o.isMesh) finish(o.material); }); return gl; })
+    .then((gl) => { if (/^(kshira|vaikuntha|naga)_/.test(name)) gl.scene.traverse((o) => { if (o.isMesh) finish(o.material); }); return gl; })
     .catch((err) => { delete CACHE[name]; throw err; }));
 }
 

@@ -1675,6 +1675,14 @@ body.life-dying .life-steps, .life-ui .world-card.show ~ .life-steps { display: 
 .ts-install:hover, .ts-install:focus-visible { color: var(--gold-hi); border-color: var(--gold); }
 .ts-install[hidden] { display: none; }
 
+/* ---- the five missions of the lotus (js/life/quests.js): the button for what stands before the yatri; what to do now ---- */
+.quest-ui { position: absolute; left: 50%; bottom: 148px; transform: translateX(-50%); z-index: 7; pointer-events: none; width: max-content; max-width: calc(100vw - 24px); }
+.quest-ui:has(.quest-btn:not([hidden])) ~ .ride-ui, .ride-ui:has(~ .quest-ui .quest-btn:not([hidden])) { visibility: hidden; }
+.quest-btn[hidden] { display: none; }
+@media (max-width: 700px), (pointer: coarse) { .quest-ui { bottom: 184px; } } /* clear of the jump button and the stick */
+@media (max-height: 480px) and (orientation: landscape) { .quest-ui { bottom: 14px; } }
+.life-missions .lm-now { font-size: 13.5px; font-style: italic; color: var(--gold-hi); }
+
 /* ---- the nauka, the rath and the viman (js/scene/vehicles.js): getting on and off, and up and down in the air ---- */
 .ride-ui { position: absolute; left: 50%; bottom: 148px; transform: translateX(-50%); z-index: 6; display: grid; justify-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 24px); }
 .ride-say { margin: 0; padding: 7px 14px; border-radius: 12px; background: rgba(25, 12, 10, .78); color: #fff3d6; font-size: 13.5px; text-align: center; }

@@ -9,6 +9,7 @@ import { dayNight } from './daynight.js';
 import { createAnimals, WILD } from './animals.js';
 import { createSiddhis } from './siddhi.js';
 import { createSites } from './sites.js';
+import { createQuests } from './quests.js';
 import { createAstras } from './astra.js';
 import { ICON } from '../scene/icons.js';
 
@@ -18,7 +19,7 @@ export const SAFE_AGE = 8;
 
 // perks: what the seeker's rank brings (merit.js); fight: the hooks of how a fight feels (fx.js, through live.js)
 const PERKS = { strikeCd: 0.55, dodgeCd: 1.1, perfect: 0.45, regen: 2.5 };
-export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, siddhi, astra, sites: siteHooks, fast = 1, realm = 'bhur', perks = PERKS, fight = {} }) {
+export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, onSight, onHarm, onTend, onSpare, onBitten, onHungry, siddhi, astra, sites: siteHooks, quest = null, fast = 1, realm = 'bhur', perks = PERKS, fight = {} }) {
   return (api) => {
     const { Y, container, stations, trail, ground, walkable } = api;
     // only Bhurloka has its creatures and its story places; rakshasas and pishachas haunt the middle air too
@@ -139,6 +140,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     // (the raiders of the fire and the cart wait too, until the soul's first fight has been taught: stir())
     const St = earth ? createSites(api, L, { ...M, add: (...a) => { const m = M.add(...a); if (!taught()) m.dormant = true; return m; } }, A, siteHooks || {})
       : { at: () => null, update() {}, nightfall() {}, daybreak() {}, guard() {}, startCart: () => false, gajendra: () => false, freeGajendra() {}, dispose() {}, route: null, lake: null, guarding: false, cartOn: false };
+    // the five missions of the lotus (quests.js)
+    const Qs = earth && quest ? createQuests(api, L, M, quest) : null;
     // prakamya has need at the cave's mouth, where the way down is through the rock
     Sd.state.rock = () => { const c = St.at('cave'); return !!c && Math.hypot(Y.pos.x - c.x, Y.pos.z - c.z) < c.r + 6; };
     const As = createAstras(api, L, M, { ...(astra || {}), onVaruna: () => { venom = 0; astra?.onVaruna?.(); } });
@@ -160,7 +163,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     }
     // a naga's bite: a blow, then venom that burns for a while (Parikshit died of Takshaka's bite, Bhagavata 12.6)
     let venom = 0;
-    function bite(a) { if (Y.dead) return; venom = 7; onBitten?.(a); hurt(null, 18, { kind: 'snakebite' }); }
+    function bite(a) { if (Y.dead) return; venom = L.nagaGift ? 0 : 7; /* (Karkotaka's gift: questFire.js) */ onBitten?.(a); hurt(null, 18, { kind: 'snakebite' }); }
     // hunger: it grows with the years; eat at home in the village or take prasad at a shrine. Starving, prana fails
     L.hunger ??= 0; let hungerWarned = false;
     const HUNGER_PER_YEAR = 14; // about seven years from fed to starving
@@ -183,7 +186,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     }
     // the dark half of the lunar month (krishna paksha): a vetala wakes among the night's creatures
     const dark = () => (((L.tithi0 || 0) + DN.day) % 30) >= 15;
-    function daybreak() { St.daybreak(); nightOnes.forEach((m) => { if (m.state !== 'gone' && m.state !== 'dying') { m.state = 'dying'; m.t = 0; } }); nightOnes = []; }
+    function daybreak() { St.daybreak(); Qs?.daybreak(); nightOnes.forEach((m) => { if (m.state !== 'gone' && m.state !== 'dying') { m.state = 'dying'; m.t = 0; } }); nightOnes = []; }
 
     // ---- the land stirs: in Bhurloka, monsters keep coming out of the forest as the life goes on (more of them, and
     // more often, as it grows older), at the edge of sight and never at a place's own ground ----
@@ -223,7 +226,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
       // a bird or a fish met close by (scene/wildlife.js): its line of lore, as for the creatures
       // (one at a time: the next waits its turn)
       sighted: (kind) => { if (WILD[kind] && !met.has(kind) && t0 > metT) { met.add(kind); if (!L.seen['a:' + kind]) metT = t0 + 40; onSight?.({ kind, K: WILD[kind] }); } },
-      monsters: M, hours: DN, animals: A, siddhis: Sd, sites: St, astras: As, nearShrine, realm, screenOf,
+      monsters: M, hours: DN, animals: A, siddhis: Sd, sites: St, quests: Qs, astras: As, nearShrine, realm, screenOf,
       // a naga's bite from a story (Bhogavati's jewel), as from a naga met on the way
       bite() { bite(null); },
       get tithi() { return ((L.tithi0 || 0) + DN.day) % 30; },
@@ -237,7 +240,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         // the strike: a flash of gold in front of the yatri
         swing = Math.max(0, swing - dt);
         slash.material.opacity = swing * 3.2; slash.position.set(Y.pos.x + Math.sin(Y.heading) * 2.6, Y.pos.y + 2, Y.pos.z + Math.cos(Y.heading) * 2.6);
-        if (held) { M.talk(dt, t); return; }
+        if (held) { M.talk(dt, t); Qs?.update(dt, t, true); return; }
         // the monsters hold still for the heartbeat of a landed blow, and move slowly after a perfect dodge
         stopT -= dt; slowT -= dt; critT -= dt;
         if (combo && t - comboAt > 2.2) { combo = 0; fight.onCombo?.(0); }
@@ -251,7 +254,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         // a child of five is drawn about two thirds grown, with a child's proportions (hero.js shape), and is full grown by sixteen (yatri.js grow)
         { const a = Math.max(0, Math.min(1, ((L.age || 0) - 5) / 11)); Y.y?.grow?.(0.66 + 0.34 * a * a * (3 - 2 * a)); Y.y?.look?.({ age: L.age || 0, lean: L.lean }); }
         if (!Y.dead) { Sd.update(dt, t, nearShrine()); As.update(dt); }
-        St.update(dt, t);
+        St.update(dt, t); Qs?.update(dt, t);
         if (Y.dead) return;
         // the years pass while the life is lived; prana returns slowly when nothing is hunting
         L.played += dt; L.age = (L.age0 || 0) + (L.played / 60) * YEARS_PER_MINUTE * fast;
@@ -270,11 +273,12 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
       raid(x, z, n = 2, tag, kinds = ['rakshasa']) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; let px = x + Math.sin(a) * 14, pz = z + Math.cos(a) * 14; if (!walkable(px, pz)) { px = x + Math.sin(a) * 7; pz = z + Math.cos(a) * 7; } made.push(M.add(kinds[k % kinds.length], px, pz, { tag, dormant: !taught() })); } return made; },
       revive() { Y.dead = false; Y.frozen = false; Y.y?.react?.('rise'); },
       // the yaksha's water drunk unasked: the yatri falls senseless at the shore (never to death)
+      scorch() { const a = fight.flash?.() === false ? 0.2 : 0.55; container.animate([{ boxShadow: `inset 0 0 110px rgba(255,130,20,${a})` }, { boxShadow: 'inset 0 0 0 rgba(255,130,20,0)' }], { duration: 500 }); Y.y?.react?.('hit'); },
       faint(n) { L.prana = Math.max(8, L.prana - n); calmT = 0; },
       // a meal: hunger gone, and some strength back
       eat(n = 20) { L.hunger = 0; hungerWarned = false; L.prana = Math.min(L.pranaMax, L.prana + n); },
       get venom() { return venom > 0; },
-      dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); DN.dispose(); A.dispose(); Sd.dispose(); St.dispose(); As.dispose(); },
+      dispose() { removeEventListener('keydown', onKey); pad.remove(); M.dispose(); DN.dispose(); A.dispose(); Sd.dispose(); St.dispose(); Qs?.dispose(); As.dispose(); },
     };
   };
 }

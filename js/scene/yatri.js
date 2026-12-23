@@ -16,7 +16,7 @@ const LEAN_CLOTH = { s: '#d4772a', r: '#8e2c48', t: '#6b5a3e' }, GREY = C('#cfca
 const saveKind = (k) => { try { localStorage.setItem(KEY, k); } catch { /* the choice lasts this visit only */ } };
 
 // each figure: its file, its clips, the bones the lamp and the bow use, and its new colours
-const FIGURES = {
+export const FIGURES = {
   // the hero (his height is given: a crown or a topknot must not make him stand smaller)
   hero: { file: 'models/hero.glb', idle: 'idle', walk: 'walk', run: 'run', bow: null, sit: 'meditate', hand: 'hand_r', spine: ['spine', 'chest'], bend: 0.4, tall: 1.71, dressed: true },
   man: { file: 'models/man.glb', idle: 'Man_Idle', walk: 'Man_Walk', run: 'Man_Run', bow: 'Man_Clapping', sit: 'Man_Sitting', hand: 'MiddleHand.R', spine: ['Abdomen'], bend: 0.55,
@@ -40,7 +40,7 @@ const FIGURES = {
 // (SkeletonUtils.clone), so the copy's skin follows its own bones. The clips are shared, the arms already taken out
 // of the sage's. A file that failed is tried again next time.
 const LOADED = {};
-const fetchFigure = (k) => (LOADED[k] ??= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')])
+export const fetchFigure = (k) => (LOADED[k] ??= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')])
   .then(([{ GLTFLoader }, SU]) => Promise.all([FIGURES[k].file, ...(FIGURES[k].dressed ? ['models/astras.glb'] : [])].map((f) => new GLTFLoader().loadAsync(f))).then(([g, astras]) => {
     const re = FIGURES[k].still; if (re) g.animations.forEach((a) => { a.tracks = a.tracks.filter((tr) => !re.test(tr.name)); });
     return { g, clone: SU.clone, astras };
@@ -53,7 +53,7 @@ const fetchFigure = (k) => (LOADED[k] ??= Promise.all([import('three/addons/load
 // the feet never skate. A clip that cannot be measured gets a plain guess.
 // Also where in the cycle the first foot comes down (its lowest point, 0..1), so two clips that start their cycles on
 // different feet can still be stepped together. Positions are read in the figure's own space, whatever holds it.
-function groundSpeed(scene, clip, feet) {
+export function groundSpeed(scene, clip, feet) {
   const mixer = new THREE.AnimationMixer(scene), a = mixer.clipAction(clip); a.play();
   const N = 90, dt = clip.duration / N, v = new THREE.Vector3(), tracks = feet.map(() => []);
   for (let i = 0; i <= N; i++) { mixer.setTime(i * dt); scene.updateMatrixWorld(true); feet.forEach((b, j) => { scene.worldToLocal(b.getWorldPosition(v)); tracks[j].push([v.y, v.z]); }); }

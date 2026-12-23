@@ -13,6 +13,7 @@ export const LIFE_FILES = [
   'js/life/live.js', 'js/life/karma.js', 'js/life/animals.js', 'js/life/astra.js', 'js/life/tithi.js', 'js/life/siddhi.js',
   'js/life/daynight.js', 'js/life/system.js', 'js/life/sites.js', 'js/life/soul.js', 'js/life/monsters.js', 'js/data/janma.js',
   'js/life/merit.js', 'js/life/fx.js', 'js/life/kinds.js', 'js/scene/weather.js',
+  'js/life/quests.js', 'js/life/questFish.js', 'js/life/questFire.js', 'js/life/questDove.js', 'js/life/questHerbs.js', 'js/life/questSavitri.js', 'js/life/questLotus.js',
 ];
 
 // ---- a small tokenizer: enough of JavaScript to find its strings ----

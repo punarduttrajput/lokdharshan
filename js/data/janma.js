@@ -171,6 +171,40 @@ export const SITUATIONS = [
       { text: 'Call on Narayana with him, as Gajendra calls', g: { s: 2 }, tags: ['bhakti'], note: 'You called on the Lord with Gajendra, and the crocodile let go' },
       { text: 'It is the way of the wild; walk on', g: { t: 1 }, note: 'You left the elephant to the water' },
     ] },
+  // the five missions of the lotus (js/life/quest*.js): each at its own clearing, each with a puzzle in the world
+  { stage: 'mission', id: 'fish', source: 'Bhagavata Purana 8.24 (Matsya and King Satyavrata)', story: 'The little fish',
+    text: 'You dip your hands in the river, and a tiny golden fish swims into them. “The big fish eat the small ones,” it says. “Do not put me back. Keep me safe.”',
+    options: [
+      { text: 'Carry it home in a pot of water', g: { s: 1 }, note: 'You took up the little fish, as King Satyavrata did' },
+      { text: 'Let it go: a fish belongs in the river', g: { r: 1 }, note: 'You put the little fish back among the big ones' },
+    ] },
+  { stage: 'mission', id: 'naga', source: 'Mahabharata, Vana Parva (Nala and Karkotaka)', story: 'The naga in the fire',
+    text: 'The wood is burning. From the middle of it a voice calls: “I am Karkotaka the naga. A curse holds me here, and I cannot move. Come in, and carry me out!”',
+    options: [
+      { text: 'Go through the fire to him', g: { s: 1, r: 1 }, note: 'You went into the fire for a naga, as Nala did' },
+      { text: 'Call for help, and wait at the edge', g: { r: 1 }, note: 'You called for help, and waited' },
+      { text: 'He is only a snake; walk on', g: { t: 1 }, wrong: N.abandon, note: 'You left the naga to the fire' },
+    ] },
+  { stage: 'mission', id: 'dove', source: 'Mahabharata, Vana Parva (King Shibi)', story: 'The dove and the hawk',
+    text: 'A dove falls trembling at your feet. A hawk drops after it. “That is my food,” says the hawk. “If you keep it from me, my young ones starve. Is that your dharma?” A pair of scales stands here.',
+    options: [
+      { text: 'Keep the dove, and pay the hawk its weight', g: { s: 1 }, tags: ['dana'], note: 'You offered the hawk the dove’s weight, as King Shibi did' },
+      { text: 'Drive the hawk away with your staff', g: { r: 1 }, note: 'You drove the hawk away hungry' },
+      { text: 'Give the dove up; it is the way of hawks', g: { t: 1 }, wrong: N.trust, note: 'You gave up the dove that had come to you' },
+    ] },
+  { stage: 'mission', id: 'herbs', source: 'Ramayana, Yuddha Kanda 74 (the four herbs and their names); the villager and the clues are this game’s own', story: 'The hidden herbs',
+    text: 'A man lies dying, and his wife holds his hand. “There are four herbs on the mountain, the ones Hanuman went for. They shine, and they hide from whoever runs at them. If they come before the sun rises, he may live.”',
+    options: [
+      { text: 'Climb the mountain for the four herbs', g: { s: 1, r: 1 }, note: 'You climbed the mountain for a dying man' },
+      { text: 'Sit with her a while, and go on', g: { r: 1 }, note: 'You sat with her, and went on' },
+      { text: 'Everyone dies; walk on', g: { t: 1 }, wrong: N.abandon, note: 'You walked past a dying man' },
+    ] },
+  { stage: 'mission', id: 'savitri', source: 'Mahabharata, Vana Parva 277–283 (Savitri and Satyavan)', story: 'Savitri and Yama',
+    text: 'Under a tree Savitri holds her husband Satyavan, who has died at the hour that was foretold. Yama himself has come with his noose, and rides south on his black buffalo with the soul. She stands up to follow him. “Will you walk with me?”',
+    options: [
+      { text: 'Walk with her behind Yama', g: { s: 1 }, note: 'You walked with Savitri behind Yama' },
+      { text: 'Tell her that death is the end of the road', g: { r: 1 }, note: 'You told Savitri to turn back' },
+    ] },
   // Phase E: the worlds the siddhis open, Bhuvarloka above and the bila-svargas below
   { stage: 'mission', id: 'siddha', source: 'Bhagavata Purana 5.24.5 (the beings of the middle air)', story: 'A siddha in the clouds',
     text: 'On a bank of cloud a siddha sits in meditation, far beyond the world. But the middle air belongs to pishachas and rakshasas too, and they are gathering round him. He does not open his eyes.',
