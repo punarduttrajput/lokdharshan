@@ -502,7 +502,7 @@ export default {
   "Stay, and keep managing the family’s affairs": "தங்கி, குடும்பக் காரியங்களைத் தொடர்ந்து கவனியுங்கள்",
   "Stay, and quarrel over who will inherit": "தங்கி, யார் சொத்தைப் பெறுவது என்று சண்டையிடுங்கள்",
   "Stealing gold or jewels, by force or by stealth": "பலவந்தமாகவோ ரகசியமாகவோ பொன் அல்லது நகைகளைத் திருடுவது",
-  "Stop! This lake is mine. Answer my questions, then drink, and take water away.” A figure of light stands on the shore. Your throat is dry": "நில்! இந்த ஏரி என்னுடையது. என் கேள்விகளுக்குப் பதில் சொல், பிறகு குடி, நீரும் எடுத்துச் செல்.” கரையில் ஒளிரும் உருவம் ஒன்று நிற்கிறது. உங்கள் தொண்டை வறண்டிருக்கிறது",
+  "Stop! This lake is mine. Answer my questions, then drink, and take water away.” A crowned figure stands on the shore, bright as the sun, his hand on a great mace. Your throat is dry": "நில்! இந்த ஏரி என்னுடையது. என் கேள்விகளுக்குப் பதில் சொல், பிறகு குடி, நீரும் எடுத்துச் செல்.” கரையில் சூரியனைப் போல் ஒளிரும் முடிசூடிய ஒருவர், பெரிய கதையின் மேல் கை வைத்து நிற்கிறார். உங்கள் தொண்டை வறண்டிருக்கிறது",
   "Straight back · return": "நேராகத் திரும்புதல் · மறுபிறவி",
   "Strike": "தாக்குங்கள்",
   "Strike at the crocodile": "முதலையைத் தாக்குங்கள்",

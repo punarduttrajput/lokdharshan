@@ -237,7 +237,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         // the strike: a flash of gold in front of the yatri
         swing = Math.max(0, swing - dt);
         slash.material.opacity = swing * 3.2; slash.position.set(Y.pos.x + Math.sin(Y.heading) * 2.6, Y.pos.y + 2, Y.pos.z + Math.cos(Y.heading) * 2.6);
-        if (held) return;
+        if (held) { M.talk(dt, t); return; }
         // the monsters hold still for the heartbeat of a landed blow, and move slowly after a perfect dodge
         stopT -= dt; slowT -= dt; critT -= dt;
         if (combo && t - comboAt > 2.2) { combo = 0; fight.onCombo?.(0); }

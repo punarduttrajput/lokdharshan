@@ -145,6 +145,11 @@ export function createWildlife({ scene, own, camera, kind, ground, open, level =
           const dx = b.go.x - b.x, dz = b.go.z - b.z, d = hypot(dx, dz), v = K.step * (id === 'float' && hypot(b.x - at.x, b.z - at.z) < 7 ? 2.6 : 1), nx = b.x + sin(b.h) * v * dt, nz = b.z + cos(b.h) * v * dt;
           b.h = turn(b.h, atan2(dx, dz), min(1, dt * 2.2)); if (d < 0.4 || b.wait < -14 || !(id === 'kapota' ? open(nx, nz) : ok(nx, nz))) { b.go = null; b.wait = rnd(1.5, 6); } else { b.x = nx; b.z = nz; b.stepA += dt * v * (id === 'kapota' ? 22 : 5); }
         } else if (b.wait < 0) { const q = random(); if (q < 0.5) { b.go = near(G.home, K.spread); b.dip = 0; b.wait = 0; } else if (q < 0.85) { b.dip = 1; b.wait = rnd(0.8, 2.6); if (b.dipped) { b.dip = 0; b.wait = rnd(0.8, 3); } b.dipped = !b.dipped; } else { b.dip = 0; b.wait = rnd(1, 4); } }
+        // (a peacock, tail and all, steps out from between the eye and the yatri)
+        if (K.dance) {
+          const c = camera.position, lx = at.x - c.x, lz = at.z - c.z, k = clamp(((b.x - c.x) * lx + (b.z - c.z) * lz) / (lx * lx + lz * lz || 1), 0, 1), ox = b.x - c.x - lx * k, oz = b.z - c.z - lz * k, o = hypot(ox, oz);
+          if (o < 5) { const v = min(3.2, (5 - o) * 3) * dt / (o || 1), nx = b.x + ox * v, nz = b.z + oz * v; if (ok(nx, nz)) { b.x = nx; b.z = nz; b.stepA += dt * 8; b.go = null; } }
+        }
         const y = floor(b.x, b.z); b.y += (y - b.y) * min(1, dt * 8); b.bow += ((b.go ? 0 : b.dip) - b.bow) * min(1, dt * 3.5);
         // the peacock opens his fan when the rain comes, or now and then for whoever stands near
         let name = K.rest, open_ = 0;

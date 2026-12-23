@@ -21,6 +21,14 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   const ringGeo = own(new THREE.PlaneGeometry(1, 1)), dbs = new THREE.Vector2(); // (dbs: the drawing buffer's size, read each frame)
 
   const fire = createFire({ scene, own, renderer, camera, ground }), mouthV = new THREE.Vector3(), dirV = new THREE.Vector3();
+  // the figure, when it has come: the smoke and the glowing eyes give way to it (the smoke returns as it dissolves)
+  function embody(f, K) {
+    f.asked = true; if (K.figure) loadFigure(K.figure).then((S) => {
+      if (gone || f.freed) return;
+      f.model = makeFigure(S, K.figure, K.tint); f.group.add(f.model.object);
+      f.smoke.visible = f.ember.visible = false; f.eyes.forEach((e) => { e.visible = false; }); if (K.still) f.aura.material.opacity = 0.1;
+    }).catch((err) => console.warn('A monster\'s figure did not load; the smoke figure stays.', err));
+  }
   // each monster's own materials are its own to free when it is gone (release); the shapes, textures and the ring's
   // plane are shared by all of them and freed with the world
   function figure(kind) {
@@ -39,12 +47,7 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
     ring.rotation.x = -Math.PI / 2; scene.add(ring);
     scene.add(group);
     const f = { group, U, eyes, aura, ring, smoke, ember, model: null, mats };
-    // the figure, when it has come: the smoke and the glowing eyes give way to it (the smoke returns as it dissolves)
-    if (K.figure) loadFigure(K.figure).then((S) => {
-      if (gone || f.freed) return;
-      f.model = makeFigure(S, K.figure, K.tint); group.add(f.model.object);
-      smoke.visible = ember.visible = false; eyes.forEach((e) => { e.visible = false; });
-    }).catch((err) => console.warn('A monster\'s figure did not load; the smoke figure stays.', err));
+    if (!K.still) embody(f, K); // (one who keeps his place gets his body as the yatri comes his way: update)
     // the dead tree it hangs in, standing at its home
     if (K.hangs) loadArch('tomb_tree').then((gl) => { if (gone || f.freed) return; const t = archCopy(gl, { part: 'tomb_tree' }); if (!t) return; f.tree = new THREE.Group(); f.tree.add(t); f.tree.rotation.order = 'YXZ'; f.tree.visible = false; scene.add(f.tree); }).catch(() => {});
     return f;
@@ -107,6 +110,13 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   // one gone (dissolved, or calmed and walked away): out of the scene, its own materials and figure freed
   function release(m) { const f = m.f; f.freed = true; scene.remove(f.group, f.ring); if (f.tree) scene.remove(f.tree); if (f.mark) { scene.remove(f.mark); f.mark.material.dispose(); } f.mats.forEach((x) => x.dispose()); f.model?.dispose(); }
 
+  // while a question is open the world waits, but the one who asks it goes on speaking and moving (the yaksha)
+  function talk(dt, t) {
+    for (const { K, f, pos } of list) {
+      if (!K.still || !f.model) continue; f.model.pose('idle', 0, 0, dt, t, 0, 1); if (flat(pos, Y.pos) > 45) continue;
+      const da = Math.atan2(Y.pos.x - pos.x, Y.pos.z - pos.z) - f.group.rotation.y; f.group.rotation.y += Math.atan2(Math.sin(da), Math.cos(da)) * (1 - Math.exp(-2.5 * dt));
+    }
+  }
   // (realDt: the frame's own time, which a hit-stop or a slow moment does not hold back: the squash of a blow uses it)
   function update(dt, t, dodging, realDt = dt) {
     // (at sea or in the air the yatri is out of their reach, and lost to them)
@@ -118,6 +128,7 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       if (m.state === 'gone') continue;
       if (f.mark && !(m.breath && m.state === 'wind')) f.mark.visible = false;
       if (m.fireCd > 0) m.fireCd -= dt;
+      if (K.still && !f.asked && d < 130) embody(f, K);
       if (m.state === 'dying' && m.calm) {
         // calmed by vashitva: no blow, no dissolving; its rage gone, it turns and walks away and fades from sight
         const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, l = Math.hypot(dx, dz) || 1; glide(m, m.pos.x + (dx / l) * 5, m.pos.z + (dz / l) * 5, 3, dt);
@@ -127,7 +138,7 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
         if (m.t > 2.3) { m.state = 'gone'; f.group.visible = false; continue; } }
       else if (Y.dead) { m.state = 'idle'; m.breath = false; }
       else if (m.state === 'idle') {
-        if (K.hangs) m.pos.lerp(m.home, Math.min(1, dt * 4)); else glide(m, m.home.x + Math.sin(t * 0.3 + m.home.x) * 3, m.home.z + Math.cos(t * 0.27 + m.home.z) * 3, 2, dt);
+        if (K.hangs) m.pos.lerp(m.home, Math.min(1, dt * 4)); else if (!K.still) glide(m, m.home.x + Math.sin(t * 0.3 + m.home.x) * 3, m.home.z + Math.cos(t * 0.27 + m.home.z) * 3, 2, dt);
         // they see further in the dark
         if (d < K.aggro * (1 + nightK * 0.5) && !m.dormant && !hidden && !spare?.()) { m.state = 'hunt'; m.t = 0; m.roar = !!K.fire || !!K.hangs; m.fireCd = Math.max(m.fireCd || 0, 1.5 + Math.random() * 3); onHunt?.(m); }
       } else if ((hidden || spare?.()) && (m.state === 'hunt' || m.state === 'wind' || m.state === 'fire')) {
@@ -175,7 +186,8 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       } else if (m.state === 'open') { if (m.t > (m.stun || 1.3)) { m.state = 'hunt'; m.t = 0; m.stun = 0; } }
       else if (m.state === 'home') { glide(m, m.home.x, m.home.z, K.speed, dt); if (flat(m.pos, m.home) < 2) m.state = 'idle'; }
       // (never standing on the yatri: it is pushed back to arm's length, still well within its own blow)
-      if (f.model && m.state !== 'dying' && !hidden) { const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, l = Math.hypot(dx, dz), r = K.scale * 1.9; if (l < r) { const a = l > 0.05 ? Math.atan2(dx, dz) : f.group.rotation.y + Math.PI, s = Math.min(r - l, 14 * dt), x = m.pos.x + Math.sin(a) * s, z = m.pos.z + Math.cos(a) * s; if (walkable(x, z)) { m.pos.x = x; m.pos.z = z; } } }
+      if (f.model && m.state !== 'dying' && !hidden) { const dx = m.pos.x - Y.pos.x, dz = m.pos.z - Y.pos.z, l = Math.hypot(dx, dz), r = K.scale * 1.9; if (l < r && K.still) { const s = Math.min(r - l, 14 * dt) / (l || 1), x = Y.pos.x - dx * s, z = Y.pos.z - dz * s; if (walkable(x, z) || !walkable(Y.pos.x, Y.pos.z)) { Y.pos.x = x; Y.pos.z = z; } } // (he does not give way: the yatri does)
+        else if (l < r) { const a = l > 0.05 ? Math.atan2(dx, dz) : f.group.rotation.y + Math.PI, s = Math.min(r - l, 14 * dt), x = m.pos.x + Math.sin(a) * s, z = m.pos.z + Math.cos(a) * s; if (walkable(x, z)) { m.pos.x = x; m.pos.z = z; } } }
       // hover, turn to the yatri, and keep out of their body (the figure walks on the ground instead)
       const gy = ground(m.pos.x, m.pos.z), speed = m.last ? flat(m.pos, m.last) / Math.max(dt, 1e-3) : 0; (m.last ??= new THREE.Vector3()).copy(m.pos);
       f.group.position.set(m.pos.x, f.model ? gy : gy + 0.25 + Math.sin(t * 1.4 + m.home.x) * 0.15, m.pos.z);
@@ -191,8 +203,8 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       }
       // (breathing fire it faces its flame; one walking away, home or calmed, faces the way it goes)
       { const ax = m.pos.x - (m.was?.x ?? m.pos.x), az = m.pos.z - (m.was?.z ?? m.pos.z), away = f.model && speed > 0.3 && (m.state === 'idle' || m.state === 'home' || (m.calm && m.state === 'dying'));
-        const to = K.hangs && m.state === 'idle' ? m.turn : m.breath ? m.face : away ? Math.atan2(ax, az) : f.model && (m.state === 'idle' || m.state === 'dying') ? f.group.rotation.y : Math.atan2(Y.pos.x - m.pos.x, Y.pos.z - m.pos.z);
-        let da = to - f.group.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); f.group.rotation.y += da * (f.model ? 1 - Math.exp(-9 * dt) : 1); (m.was ??= new THREE.Vector3()).copy(m.pos); }
+        const to = K.hangs && m.state === 'idle' ? m.turn : m.breath ? m.face : away ? Math.atan2(ax, az) : f.model && (m.state === 'idle' || m.state === 'dying') && !(K.still && d < 45) ? f.group.rotation.y : Math.atan2(Y.pos.x - m.pos.x, Y.pos.z - m.pos.z);
+        let da = to - f.group.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); f.group.rotation.y += da * (f.model ? 1 - Math.exp((K.still ? -2.5 : -9) * dt) : 1); (m.was ??= new THREE.Vector3()).copy(m.pos); }
       // struck: squashed wide and short, then back with a little overshoot (an ease-out-back over SQUASH seconds);
       // it runs on real time, so it settles even while the hit-stop holds the monster
       const sc = K.scale * (m.state === 'open' ? 0.92 : 1);
@@ -239,5 +251,5 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   // garima: a monster that strikes a yatri as heavy as a mountain is left reeling
   const stun = (m, s = 2.6) => { if (m && m.state !== 'dying' && m.state !== 'gone') { m.state = 'open'; m.t = 0; m.stun = s; m.breath = false; } };
   let nightK = 0, lostTo = false;
-  return { add, strike, wound, hits, update, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { lostTo = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; fire.dispose(); list.forEach(release); list.length = 0; } };
+  return { add, strike, wound, hits, update, talk, list, active, blast, cone, near, nearest, calm, stun, setHidden(h) { lostTo = h; }, setNight(n) { nightK = n; }, dispose() { gone = true; fire.dispose(); list.forEach(release); list.length = 0; } };
 }

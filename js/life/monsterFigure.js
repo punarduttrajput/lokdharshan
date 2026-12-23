@@ -1,6 +1,6 @@
 // The monsters that have a body and a skeleton: the rakshasa (and Baka), the bhuta, the vetala, the chhayagraha, the khechara
 // and the demon in the whirlwind (models/<name>.glb, made in Blender on MPFB's CC0 bodies: tools/models/blender/rakshasa_*.py,
-// spirit_*.py, khechara_mesh.py). Each is moved by its own clips as monsters.js and skysea.js ask: how it waits and comes,
+// spirit_*.py, khechara_mesh.py); and the yaksha of the lake, who is no monster (yaksha_*.py). Each is moved by its own clips as monsters.js and skysea.js ask: how it waits and comes,
 // what it does at the first sight of the yatri, its blow, fire breathed from its mouth (fireBreath.js), a stagger while it is
 // open to a blow, and its fall. Struck, it flashes; overcome, it fades. It faces +z.
 import * as THREE from 'three';
@@ -14,10 +14,11 @@ export const FIGURES = {
   bhuta: { tall: 1.72, height: 4.3, eyes: [0.031, 0.1, 0.01], eye: '#a8e4ff', glow: '#6fa8e8', rim: '#8fc4ff', float: true, first: 'roar', see: 0.86 },
   vetala: { ...RAK, eyes: [0.035, 0.105, 0.012], eye: '#dcff5a', glow: '#86d85a', rim: '#9fd86a', first: 'drop', rest: 'hang', height: 4.5 },
   chhaya: { tall: 1.72, height: 8.95, eyes: [0.033, 0.102, 0.006], eye: '#ff7ad8', glow: null, rim: '#8a5cff', float: true, first: 'roar', wind: ['seize'], lunge: [0, 0.42] },
+  yaksha: { tall: 1.8, height: 4.6, eyes: [0.034, 0.083, 0.02], eye: '#000000', glow: '#ffc860', rim: '#ffcf70', float: true },
   khechara: { ...RAK, height: 4.3, eyes: [0.036, 0.109, 0.018], glow: null, rim: '#ff6a3a', float: true, first: null, wind: ['rear'], lunge: [0, 0.62] },
   chakravata: { ...RAK, file: 'rakshasa', height: 9.4, glow: null, rim: '#ffb050', tint: '#ffffff', dust: true, float: true, first: null, wind: ['roar', 0.46, 0.92], lunge: [0.6, 1.12] },
 };
-const LOOPS = ['idle', 'walk', 'run', 'breathe', 'dazed', 'hang', 'seize', 'rear'], WIND = 0.8, HIT = 0.98, INHALE = 1.12; // (moments in the clips: rakshasa_anim.py)
+const LOOPS = ['idle', 'walk', 'run', 'breathe', 'dazed', 'hang', 'seize', 'rear', 'speak'], WIND = 0.8, HIT = 0.98, INHALE = 1.12; // (moments in the clips: rakshasa_anim.py)
 
 // each file loaded once, and shared: every monster is a skinned copy, its clips and its shape the same ones
 const shared = {};
@@ -72,12 +73,14 @@ export function makeFigure(S, name, tint = FIGURES[name].tint) {
   if (F.glow) { auraMat = new THREE.MeshBasicMaterial({ map: glowT, color: F.glow, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }); auraGeo = new THREE.PlaneGeometry(1.9, 1.9); const aura = new THREE.Mesh(auraGeo, auraMat); aura.rotation.x = -Math.PI / 2; aura.position.y = 0.02; holder.add(aura); }
   const mixer = new THREE.AnimationMixer(body), act = {}, w = {};
   for (const c of S.g.animations) { const a = act[c.name] = mixer.clipAction(c); a.play(); a.timeScale = 0; w[c.name] = 0; a.setEffectiveWeight(0); }
-  const REST = F.rest || 'idle'; w[REST] = 1; const FLASH = new THREE.Color('#ff6a3a'), EYE = new THREE.Color(F.eye).lerp(new THREE.Color('#ff9a1e'), F.rim && !F.dust ? 0 : 1), len = (n) => act[n].getClip().duration; let phase = Math.random(), seen = false, firstT = 9, was = '';
+  const REST = F.rest || 'idle'; w[REST] = 1; const FLASH = new THREE.Color('#ff6a3a'), EYE = new THREE.Color(F.eye).lerp(new THREE.Color('#ff9a1e'), F.rim && !F.dust ? 0 : 1), len = (n) => act[n].getClip().duration; let phase = Math.random(), seen = false, firstT = 9, was = '', cue = null, cueT = 0;
   const stride = (F.stride || [1, 1]).map((x) => x * s); // the ground one cycle covers, in the group's units
   return {
     object: holder, scale: s,
     // (how long it stands where it is at the first sight of the yatri: a roar, or its drop from the tree)
     first: F.first ? len(F.first) : 0,
+    // a movement asked for by the story, while it waits (the yaksha's): played once, then the one named after it, or its rest
+    play(n, then = null) { cue = act[n] ? { n, then } : null; cueT = 0; },
     // where its mouth is now, in the world
     mouth: (out) => bones.head.localToWorld(out.copy(mouthAt)),
     // state: the monster's (idle, hunt, wind, lunge, open, home, dying; inhale and fire when it breathes flame); k: how
@@ -93,6 +96,7 @@ export function makeFigure(S, name, tint = FIGURES[name].tint) {
       else if (state === 'open') { const e = THREE.MathUtils.smoothstep(k, 0.8, 1); want.dazed = 1 - e; want.idle = e; quick = 12; }
       else if (state === 'dying') at('fall', k * len('fall'));
       else if (F.first && firstT < len(F.first) - 0.05) { at(F.first, firstT); if (F.first === 'drop') quick = 40; }
+      else if (state === 'idle' && cue) { cueT += dt; if (LOOPS.includes(cue.n)) want[cue.n] = 1; else { at(cue.n, cueT); quick = 8; if (cueT > len(cue.n) - 0.2) { cue = cue.then ? { n: cue.then } : null; cueT = 0; } } }
       else if (state === 'idle' && F.rest) want[F.rest] = 1;
       else if (!act.walk || !act.run) want.idle = 1;
       else { want.idle = 1 - move; want.walk = move * (1 - run); want.run = move * run; }

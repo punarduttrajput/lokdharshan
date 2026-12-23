@@ -1968,3 +1968,17 @@ html[lang="hi"] h1, html[lang="hi"] h2, html[lang="ta"] h1, html[lang="ta"] h2 {
   .life-ui .world-strip .btn { padding: 7px 13px; font-size: 14px; flex: 1 1 auto; justify-content: center; text-align: center; }
   .life-ui .world-strip .ws-x { position: absolute; top: 8px; right: 8px; }
 }
+
+/* ---- one who stands there in the world and speaks (the yaksha): the card keeps to the side, so he is seen ---- */
+.life-event.le-talk { background: linear-gradient(90deg, rgba(16, 8, 7, 0) 38%, rgba(16, 8, 7, .5)); justify-items: end; padding-right: clamp(12px, 4vw, 64px); }
+.life-event.le-talk .le-card { max-width: min(560px, 50vw); }
+body:has(.life-event.le-talk:not([hidden])) .world-strip { visibility: hidden; }
+body:has(.life-event.le-talk:not([hidden])) .fx-banner { left: 28%; top: auto; bottom: 5%; min-width: 0; }
+@media (orientation: landscape) { body:has(.life-event.le-talk:not([hidden])) .life-ui .life-toast { left: 16%; top: calc(46% + var(--k, 0) * 88px); max-width: 28vw; } }
+@media (orientation: portrait) {
+  .life-event.le-talk { background: linear-gradient(rgba(16, 8, 7, 0) 30%, rgba(16, 8, 7, .5)); justify-items: center; align-items: end; padding-right: 12px; }
+  .life-event.le-talk .le-card { max-width: 620px; max-height: 46dvh; margin: 0; padding: 4px 6px 2px; }
+  .life-event.le-talk h2 { font-size: 21px; margin: 2px 0 4px; } .life-event.le-talk .jm-text { font-size: 15px; line-height: 1.42; margin: 4px 0 8px; }
+  .life-event.le-talk .jm-opts { gap: 6px; } .life-event.le-talk .jm-opt { padding: 8px 14px; font-size: 15px; min-height: 44px; } .life-event.le-talk .jm-src { margin: 6px 0 0; font-size: 12.5px; }
+  body:has(.life-event.le-talk:not([hidden])) .fx-banner { left: 50%; top: 14%; bottom: auto; }
+}

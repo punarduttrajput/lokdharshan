@@ -503,7 +503,7 @@ export default {
   "Stay, and keep managing the family’s affairs": "रुकें, और परिवार के काम-काज सँभालते रहें",
   "Stay, and quarrel over who will inherit": "रुकें, और इस पर झगड़ें कि विरासत किसे मिलेगी",
   "Stealing gold or jewels, by force or by stealth": "बल से या छिपकर सोना या रत्न चुराना",
-  "Stop! This lake is mine. Answer my questions, then drink, and take water away.” A figure of light stands on the shore. Your throat is dry": "रुकिए! यह सरोवर मेरा है। मेरे प्रश्नों के उत्तर दीजिए, फिर पीजिए, और जल ले जाइए।” तट पर प्रकाश की एक आकृति खड़ी है। आपका गला सूखा है",
+  "Stop! This lake is mine. Answer my questions, then drink, and take water away.” A crowned figure stands on the shore, bright as the sun, his hand on a great mace. Your throat is dry": "रुकिए! यह सरोवर मेरा है। मेरे प्रश्नों के उत्तर दीजिए, फिर पीजिए, और जल ले जाइए।” तट पर सूर्य-सा दीप्त एक मुकुटधारी पुरुष खड़ा है, उसका हाथ एक विशाल गदा पर है। आपका गला सूखा है",
   "Straight back · return": "सीधे वापस · पुनरागमन",
   "Strike": "प्रहार करें",
   "Strike at the crocodile": "मगरमच्छ पर प्रहार करें",

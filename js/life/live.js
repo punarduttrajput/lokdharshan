@@ -451,7 +451,7 @@ function live(q) {
   // (a story mission passes `after`, called with the option chosen once the player goes on, and may pass `pick`,
   // which answers an option itself instead of recording it: Gajendra's "strike at the crocodile")
   function event(S, { art: pic, after, pick, hide = [] } = {}) {
-    setFrozen(true); soul.met(S.id);
+    setFrozen(true); ev.classList.remove('le-talk'); soul.met(S.id);
     // (the options are shown in a new order each time, so the first is not always the right one)
     const order = S.options.map((_, k) => k); for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; } // (Fisher–Yates: every order equally likely)
     ev.innerHTML = `<div class="le-card">${pic ? `<img class="le-art" src="${art(pic)}" alt="" onerror="this.remove()">` : ''}<p class="kicker">${esc(S.story)}</p><p class="jm-text">${esc(S.text)}</p>
@@ -472,8 +472,10 @@ function live(q) {
     lastEvent = L.played;
   }
   // a card that only speaks (a rishi, the yaksha): its buttons are [label, fn]; a fn returning true keeps it open
-  function say({ pic, kicker, title, text, src, buttons }) {
-    setFrozen(true);
+  // (face: who speaks, if they stand there in the world: the yatri turns to them, and the card keeps to one side)
+  function say({ pic, kicker, title, text, src, buttons, face }) {
+    setFrozen(true); ev.classList.toggle('le-talk', !!face);
+    if (face && open?.Y) { const p = open.Y.pos; open.Y.face = Math.atan2(face.x - p.x, face.z - p.z) - (innerWidth > innerHeight ? 0.24 : 0); }
     ev.innerHTML = `<div class="le-card">${pic ? `<img class="le-art" src="${art(pic)}" alt="" onerror="this.remove()">` : ''}<p class="kicker">${esc(kicker)}</p>${title ? `<h2>${esc(title)}</h2>` : ''}<p class="jm-text">${esc(text)}</p>
       <div class="jm-opts">${buttons.map(([label], k) => `<button class="jm-opt" data-ls="${k}">${esc(label)}</button>`).join('')}</div>${src ? `<p class="jm-src">${esc(src)}</p>` : ''}</div>`;
     ev.hidden = false; ev.querySelector('.jm-opt')?.focus({ preventScroll: true }); ev.querySelector('.le-card').scrollTop = 0;
@@ -533,30 +535,34 @@ function live(q) {
     if (L.vrata?.fest === 'Ekadashi' && !L.vrata.ate && !L.seen['v:Ekadashi']) toast('You break the Ekadashi fast', 'The vow is for another Ekadashi now');
     if (L.vrata) L.vrata.ate = true; return true;
   }
+  // (what the yaksha does as he speaks: monsterFigure.js)
+  const yaksha = (n, then) => sys?.sites.yaksha?.f.model?.play(n, then);
+  const yakshaSays = (o) => say({ ...o, face: sys?.sites.yaksha?.pos });
   function yakshaAsks() {
-    say({ kicker: 'A voice from the shore', title: 'The yaksha’s lake', text: '“Stop! This lake is mine. Answer my questions, then drink, and take water away.” A figure of light stands on the shore. Your throat is dry.', src: 'Mahabharata, Aranyaka Parva (the Yaksha Prashna)',
+    yaksha('halt');
+    yakshaSays({ kicker: 'A voice from the shore', title: 'The yaksha’s lake', text: '“Stop! This lake is mine. Answer my questions, then drink, and take water away.” A crowned figure stands on the shore, bright as the sun, his hand on a great mace. Your throat is dry.', src: 'Mahabharata, Aranyaka Parva (the Yaksha Prashna)',
       buttons: [['Answer him', () => { quiz(); return true; }],
-        ['Drink first; it is only water', () => { sys.faint(45); if (drink()) L.hunger = 0; if (!L.seen.drank) { L.seen.drank = 1; soul.record('drink'); } toast('You fall senseless at the water’s edge', '+2 papa · as the yaksha warned'); }],
+        ['Drink first; it is only water', () => { sys.faint(45); if (drink()) L.hunger = 0; if (!L.seen.drank) { L.seen.drank = 1; soul.record('drink'); } yaksha('shake'); toast('You fall senseless at the water’s edge', '+2 papa · as the yaksha warned'); }],
         ['Leave the lake', null]] });
   }
   function quiz() {
     // three questions, the ones not yet answered first; the answers in a new order each time
     const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
     const pool = shuffle(YAKSHA).sort((a, b) => !!L.seen['q:' + a.id] - !!L.seen['q:' + b.id]).slice(0, 3);
-    let right = 0, i = 0;
+    let right = 0, i = 0; yaksha('speak');
     const ask = () => {
       const Q = pool[i];
-      say({ kicker: `The yaksha asks · ${i + 1} of 3`, text: Q.q, buttons: shuffle([0, 1, 2]).map((k) => [Q.a[k], () => {
-        const ok = k === 0, fresh = !L.seen['q:' + Q.id]; if (ok) right++;
+      yakshaSays({ kicker: `The yaksha asks · ${i + 1} of 3`, text: Q.q, buttons: shuffle([0, 1, 2]).map((k) => [Q.a[k], () => {
+        const ok = k === 0, fresh = !L.seen['q:' + Q.id]; if (ok) right++; yaksha(ok ? 'nod' : 'shake', i < pool.length - 1 ? 'speak' : null);
         if (fresh) { L.seen['q:' + Q.id] = 1; soul.record('answer', { q: Q.id, k, right: ok, a: Q.a[0] }); }
         toast(ok ? 'The yaksha nods' : `“${Q.a[0]}”, says the yaksha`, ok ? (fresh ? '+3 punya' : 'You knew it') : 'That was the answer');
         if (++i < pool.length) ask(); else done(); return true;
       }]) });
     };
     const done = () => {
-      if (right >= 2) { L.missions.yaksha = 'done'; drink(); soul.save(); sys.eat(30); hud();
-        say({ kicker: 'The yaksha', title: 'Drink, and be refreshed', text: `“${right === 3 ? 'All three' : 'Two of three'}. You have listened to the wise. Drink, and take water with you.” As you drink, the figure on the shore smiles like someone you have always known.`, buttons: [['Drink', () => toast('Mission complete: The yaksha’s lake', 'Hunger eased · prana returns')]] }); }
-      else say({ kicker: 'The yaksha', title: 'Not yet', text: `“${['None', 'One'][right]} of three. Go, and come back when you know more. The water will wait.”`, buttons: [['Leave the lake', null]] });
+      if (right >= 2) { yaksha('bless'); L.missions.yaksha = 'done'; drink(); soul.save(); sys.eat(30); hud();
+        yakshaSays({ kicker: 'The yaksha', title: 'Drink, and be refreshed', text: `“${right === 3 ? 'All three' : 'Two of three'}. You have listened to the wise. Drink, and take water with you.” As you drink, the figure on the shore smiles like someone you have always known.`, buttons: [['Drink', () => toast('Mission complete: The yaksha’s lake', 'Hunger eased · prana returns')]] }); }
+      else yakshaSays({ kicker: 'The yaksha', title: 'Not yet', text: `“${['None', 'One'][right]} of three. Go, and come back when you know more. The water will wait.”`, buttons: [['Leave the lake', null]] });
     };
     ask();
   }
