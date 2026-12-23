@@ -188,7 +188,7 @@ export function close(end, samskara) {
   S.practice = Math.max(S.practice || 0, Math.floor(L.tapas || 0)); // the yoga practised is not lost
   // (the punya and papa as the book was read, before Svarga spent the one or a naraka purified the other)
   const read = L.atJudgement || L;
-  S.last = { n: L.n, end, cause: L.cause, age: Math.round(L.age), punya: read.punya, papa: read.papa, place: L.place };
+  S.last = { n: L.n, end, cause: L.cause, age: Math.floor(L.age), punya: read.punya, papa: read.papa, place: L.place };
   // a signed-in soul keeps the ended life until all of it has reached the server (oldest first, as they are sent)
   if (S.owner && L.id && !(L.sync?.row && L.sync.n >= L.ledger.length && L.sync.end)) {
     const { seen, missions, ...keep } = L; S.pending = [...(S.pending || []), keep].slice(-200);

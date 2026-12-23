@@ -22,6 +22,8 @@ import { gfxChoice, gfxLow, gfxLite, gfxPR, frameGate, fitFor, saveFit } from '.
 import { t } from '../i18n/index.js';
 import { ICON } from './icons.js';
 import { createWorldMap } from './worldMap.js';
+import { createCull } from './cull.js';
+import { createWildlife } from './wildlife.js';
 import { createVehicles } from './vehicles.js';
 
 // ---- small helpers ----
@@ -826,7 +828,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // over the shoulder (the camera-systems skill: the framing eased by 1 − e^(−rate·dt)): the view is aimed a little to
     // the yatri's right, so they stand left of centre with the way ahead open; in a fight it centres and pulls back,
     // so the monsters are seen. The camera moves with any change of the offset, so the orbit itself never drifts
-    const fight = !!Y.busy?.(), shWant = fight || Y.sit || Y.ride || Y.inside ? 0 : CAM.shoulder;
+    const fight = !!Y.busy?.(), shWant = fight || Y.sit || Y.ride || Y.inside ? 0 : CAM.shoulder * Math.min(1, camera.aspect / 1.4); // (less on a phone held upright, whose view is narrow)
     Y.sh = (Y.sh ?? shWant) + (shWant - (Y.sh ?? shWant)) * (1 - Math.exp(-3 * dt));
     const ox = right.x * Y.sh, oz = right.z * Y.sh, ddx = ox - (Y.shx || 0), ddz = oz - (Y.shz || 0); Y.shx = ox; Y.shz = oz;
     camera.position.x += ddx; camera.position.z += ddz;
@@ -889,13 +891,21 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     P.sub(pullOff.subVectors(P, T).multiplyScalar(1 - pull)); return true;
   }
 
+  // where to walk to reach a place, which is not always the place itself: Shiva's shrine is up a winding way that begins
+  // at Kailasa's foot, and Vishnu's is out in the milk, by nauka. (On the climb, it is the way a little further on)
+  function aim(i) {
+    const s = Y.spots[i], id = stations[i].s.id, at = { x: s.x, z: s.z }, d = Math.hypot(s.x - Y.pos.x, s.z - Y.pos.z), M = real?.mountain;
+    if (id === 'shiva' && M?.way && !(Y.ride?.high > 12) && d > 26) return { ...M.way(Y.pos, 26), label: t('The way up Kailasa') };
+    if (id === 'vishnu' && V && !Y.ride && d > 60) { let b = null, bd = 1e9; for (const m of V.boats()) { const q = Math.hypot(m.x - Y.pos.x, m.z - Y.pos.z); if (q < bd) { bd = q; b = m; } } if (b) return { x: b.x, z: b.z, label: b.label, beyond: Math.hypot(b.x - s.x, b.z - s.z) }; } // (beyond: the crossing still to come)
+    return at;
+  }
   // ---- the map (worldMap.js): a small one in the corner, the whole land when opened; no guide walks the yatri ----
   // the land it shows: the world's own, or a circle round its stations
   const mapBounds = !Y ? null : real?.bounds || (() => { const xs = Y.spots.map((s) => s.x), zs = Y.spots.map((s) => s.z), x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2;
     return { x, z, r: Math.max(...Y.spots.map((s) => Math.hypot(s.x - x, s.z - z))) + 80 }; })();
   const map = Y ? createWorldMap({ container, world, real, bounds: mapBounds, Y, titles: stations.map((st) => st.s.title),
     spots: Y.spots.map((sp, i) => ({ x: sp.x, z: sp.z, r: sp.r, id: stations[i].s.id })),
-    nextPlace: nextPlace || (() => -1), marks: () => [...(mapMarks?.() || []), ...(V?.marks() || []), ...(real?.mountain ? [{ kind: 'ride', x: real.mountain.foot.x, z: real.mountain.foot.z, label: t('The way up Kailasa'), hidden: true }] : [])], onDiscover: onDiscover, extraPanel: mapPanel }) : null;
+    nextPlace: nextPlace || (() => -1), aim: (i) => aim(i), marks: () => [...(mapMarks?.() || []), ...(V?.marks() || []), ...(real?.mountain ? [{ kind: 'ride', x: real.mountain.foot.x, z: real.mountain.foot.z, label: t('The way up Kailasa'), hidden: true }] : [])], onDiscover: onDiscover, extraPanel: mapPanel }) : null;
   // ---- post-processing: a soft bloom on everything that glows ----
   // in daylight only the brightest highlights (gold, lamps, the sun's glints) bloom
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), real ? 0.32 : 0.75, real ? 0.4 : 0.55, real ? 0.92 : 0.78);
@@ -914,6 +924,14 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const airFx = real?.air ? createAir({ scene, own, glowTex }, real.air, { lite: gfxLite() }) : null;
   // its water (water.js): clear shallows, the sun's glitter, and on a computer the world mirrored in it
   const waterFx = real?.water ? createWater({ renderer, scene, camera, own }, real.water, { lite: gfxLite() }) : null;
+
+  // the birds, and the fish of its waters (wildlife.js), round the yatri; none where there is nobody to walk among them
+  const wild = real && Y ? createWildlife({ scene, own, camera, kind, ground: real.heightFast, open: (x, z) => real.open(x, z), level: real.waterLevel, centre: () => Y.pos, lite: gfxLite(),
+    stations: stations.map((st) => st.g.position), night: () => lifeSys?.hours?.night() ?? 0, rain: () => { const S = weather?.state; return S?.kind === 'rain' ? S.k : 0; }, milk: isBhur ? { x: -30, z: 462, r: 95 } : null, onSight: (k) => lifeSys?.sighted?.(k) }) : null;
+  if (wild) tickers.add(wild.update);
+
+  // what is too small or hidden behind the land is not drawn
+  const cull = real ? createCull({ scene, camera, renderer, sight: real.sight, lite: gfxLite() }) : null;
 
   function resize() { const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); B0?.resize(w, h);
     const narrow = w < 700; camera.fov = narrow ? 64 : Y ? 55 : 52; /* (the free walk keeps its narrower lens: above) */ camera.updateProjectionMatrix(); statues.forEach((st) => st.U && (st.U.uScale.value = h / 420)); scaleNow = h / 420; }
@@ -957,7 +975,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   function go(i) {
     i = Math.max(0, Math.min(stations.length - 1, i));
     // walking freely, no guide walks the yatri there: the map opens on the place, and the walk is theirs
-    if (Y) { map?.open({ x: Y.spots[i].x, z: Y.spots[i].z }); return; }
+    if (Y) { map?.open(aim(i)); return; }
     current = i; currentPit = -1; pits.forEach((p) => p.group.scale.setScalar(1));
     container.classList.toggle('show-pits', stations[i].s.kind === 'narakas');
     stations.forEach((st, k) => st.label.element.classList.toggle('here', k === i));
@@ -1066,6 +1084,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     stations.forEach((st, i) => { const far = i === current || camera.position.distanceTo(st.g.position) > 52; if (st.far !== far) { st.far = far; st.label.element.classList.toggle('far', far); } });
     pits.forEach((p, i) => { p.disk.rotation.z = t * (0.4 + (i % 3) * 0.15); p.glow.material.opacity = 0.55 + 0.25 * Math.sin(t * 1.7 + i); });
     const near = drawnIn(Math.min(0.05, dtF)), shook = shaken(now);
+    // (the land's shadows are drawn once, with all that casts them)
+    if (cull) { if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) cull.all(); else cull.update(); }
     waterFx?.update(t);
     composer.render(); labels.render(scene, camera);
     if (shook) camera.position.sub(shakeOff);
@@ -1092,8 +1112,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // (between the mirror and the shadows: the bloom, whose full-screen passes cost more than either on a laptop's own graphics)
   const dropBloom = () => { bloom.enabled = false; container.classList.toggle('graded', !!Y); };
   const area = () => container.clientWidth * container.clientHeight;
-  const keepFit = () => saveFit(world.id, area(), { pr: renderer.getPixelRatio(), lite, off: !!waterFx?.off, plain: !bloom.enabled });
-  const applyFit = () => { const f = fitFor(world.id, area()); if (!f) return false; if (f.off && waterFx) waterFx.off = true; if (f.plain && bloom.enabled) dropBloom(); if (f.lite) goLite(); if (f.pr < renderer.getPixelRatio()) setPR(Math.max(1, f.pr)); return true; };
+  const keepFit = () => saveFit(world.id, area(), { pr: renderer.getPixelRatio(), lite, off: !!waterFx?.off, plain: !bloom.enabled, simple: !!real?.simple });
+  const applyFit = () => { const f = fitFor(world.id, area()); if (!f) return false; if (f.off && waterFx) waterFx.off = true; if (f.plain && bloom.enabled) dropBloom(); if (f.simple) real?.simpler?.(); if (f.lite) goLite(); if (f.pr < renderer.getPixelRatio()) setPR(Math.max(1, f.pr)); return true; };
   // the quality chosen behind the veil: a few frames are timed, and what is too slow given up, all at once if far too
   // slow; true once a measure changes nothing (or after seven seconds). A device already measured starts from its fit
   let known = false, fitEnd = 0, skip = 0, fitPrev = 0, fitFt = [];
@@ -1104,28 +1124,33 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     fitFt.push(t - fitPrev); fitPrev = t; if (fitFt.length < 5) return t > fitEnd;
     const fps = 1 / Math.max(1e-4, fitFt.sort((a, b) => a - b)[2]), pr = renderer.getPixelRatio(), auto = gfxChoice() === 'auto'; fitFt = []; skip = 2;
     if (fps >= 45) { keepFit(); return true; }
-    if (auto && fps < 18 && !lite) { if (bloom.enabled) { dropBloom(); if (waterFx) waterFx.off = true; } else goLite(); if (pr > 1) setPR(1); }
+    if (auto && fps < 18 && !lite) { if (bloom.enabled || real?.simpler?.()) { dropBloom(); real?.simpler?.(); if (waterFx) waterFx.off = true; } else goLite(); if (pr > 1) setPR(1); }
     else if (auto && waterFx?.mirror && !waterFx.off) waterFx.off = true;
     else if (pr > 1) setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25)));
     else if (auto && fps < 30 && bloom.enabled) dropBloom();
+    else if (auto && fps < 34 && real?.simpler?.()) { /* the ground at one scale, without relief */ }
     else if (auto && fps < 30 && !lite) goLite();
     else { keepFit(); return true; }
     keepFit(); return t > fitEnd;
   }
   function adapt(t, still) {
     const ft = t - prevT; prevT = t;
-    // (held to 30 while still, the frames say nothing of what the device could do: not measured then)
-    if (real?.settling || still) { probe = null; return; }
+    // (held to 30 while still, the frames say nothing of what the device could do: not measured then, unless they are
+    // slower than that)
+    if (real?.settling || (still && ft < 0.045)) { probe = null; return; }
     if (!probe) { probe = { from: t + 2.5, ft: [] }; return; } // let the first flight and shader compilation settle
     if (t < probe.from) return;
     probe.ft.push(ft);
     if (t - probe.from < 2) return;
     const s = probe.ft.sort((a, b) => a - b), fps = 1 / Math.max(1e-4, s[s.length >> 1]), pr = renderer.getPixelRatio();
     probe = { from: t + 1, ft: [] }; // measured again, a second after any change
+    // far too slow: all that can be given up without changing the look much, at once
+    if (fps < 18 && gfxChoice() === 'auto' && !lite && (bloom.enabled || pr > 1)) { if (waterFx) waterFx.off = true; dropBloom(); real?.simpler?.(); if (pr > 1) { ceil = pr; setPR(1); } keepFit(); }
     // (Graphics: Auto: the water's mirror goes first, as it costs the same at any size: water.js)
-    if (fps < 45 && waterFx?.mirror && !waterFx.off && gfxChoice() === 'auto') { waterFx.off = true; keepFit(); }
+    else if (fps < 45 && waterFx?.mirror && !waterFx.off && gfxChoice() === 'auto') { waterFx.off = true; keepFit(); }
     else if (fps < 45 && pr > 1) { ceil = pr; setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25))); keepFit(); }
     else if (fps < 30 && gfxChoice() === 'auto' && bloom.enabled) { dropBloom(); keepFit(); }
+    else if (fps < 34 && gfxChoice() === 'auto' && real?.simpler?.()) keepFit();
     else if (fps < 30 && gfxChoice() === 'auto' && !lite) { goLite(); keepFit(); }
     else if (fps > 57 && pr < PR_MAX && pr + 0.25 < ceil) { setPR(Math.min(PR_MAX, pr + 0.25)); keepFit(); }
     else probe.from = t + 5; // steady: look again in a while
@@ -1167,10 +1192,10 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         soloAt = performance.now(); bornRuns = true; addEventListener('keydown', skipKey); addEventListener('pointerdown', skip);
       });
     },
-    go, place, vehicles: V, real, showMap: (mark) => map?.open(mark), next: () => go(current + 1), prev: () => go(current - 1), pickPit,
+    go, place, aim: (i) => (Y && stations[i] ? aim(i) : null), vehicles: V, real, showMap: (mark) => map?.open(mark), next: () => go(current + 1), prev: () => go(current - 1), pickPit,
     nextPit: (d) => pickPit((currentPit + d + NARAKAS.length) % NARAKAS.length),
     dispose() {
-      disposed = true; endBirth?.(); B0?.dispose(); B0 = null; renderer.setAnimationLoop(null); V?.dispose(); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
+      disposed = true; wild?.dispose(); endBirth?.(); B0?.dispose(); B0 = null; renderer.setAnimationLoop(null); V?.dispose(); WAKE.forEach((ev) => removeEventListener(ev, touched)); ro.disconnect(); removeEventListener('keydown', onKey); lifeSys?.dispose(); sound?.dispose(); Y?.y.dispose();
       removeEventListener('keydown', onWalkKey); removeEventListener('keyup', onWalkKey); removeEventListener('blur', onBlur); map?.dispose();
       controls.removeEventListener('start', onStart); controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);

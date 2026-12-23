@@ -257,7 +257,7 @@ export function createYatri(own) {
     // bow01: 0 upright, 1 bowed low with joined hands (namaskara)
     // sit01: 0 standing, 1 seated in meditation (the story game's tapas)
     update(dt, speed01, t, bow01 = 0, sit01 = 0, speed = speed01 * 6.5) {
-      speed /= grown; // (the ground covered, in the grown figure's own measure)
+      speed /= grown * (fig?.hero?.legs || 1); // (the ground covered, in the grown figure's own measure)
       if (fig) {
         // The gait follows the ground actually covered, so the feet stay planted (no skating):
         // - slow, the walk; quicker, the run, blended between the two by speed against each clip's own pace (gait);

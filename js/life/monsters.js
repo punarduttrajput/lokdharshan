@@ -14,7 +14,7 @@ const C = (h) => new THREE.Color(h), GOLD = C('#ffd77a'), CALM = C('#f4f0ff'), S
 import { KINDS } from './kinds.js';
 export { KINDS };
 
-export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y, ground, walkable, sfx, onHit, onSlay, onHunt, spare }) {
+export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y, ground, walkable, sfx, onHit, onSlay, onHunt, spare, turns = () => 2 }) {
   const px = { value: 1 }, geos = {}, list = []; let gone = false; // (gone: this world has been left)
   const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
     g.strokeStyle = 'rgba(255,80,40,.9)'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 56, 0, 6.283); g.stroke(); return own(new THREE.CanvasTexture(c)); })();
@@ -62,8 +62,12 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
   const foe = (m) => m.state !== 'gone' && m.state !== 'dying' && !m.K.friend;
   function glide(m, tx, tz, speed, dt) {
     const dx = tx - m.pos.x, dz = tz - m.pos.z, l = Math.hypot(dx, dz); if (l < 0.05) return;
-    const s = Math.min(l, speed * dt), nx = m.pos.x + (dx / l) * s, nz = m.pos.z + (dz / l) * s;
-    if (walkable(nx, nz)) { m.pos.x = nx; m.pos.z = nz; }
+    const s = Math.min(l, speed * dt), a = Math.atan2(dx, dz), free = (b) => { const x = m.pos.x + Math.sin(b) * s, z = m.pos.z + Math.cos(b) * s; if (!walkable(x, z)) return false; m.pos.x = x; m.pos.z = z; return true; };
+    if (free(a) || !s) return;
+    // something in the way (a cart, a wall): round it, keeping to the side it began on until that is shut too
+    m.round ??= Math.random() < 0.5 ? 1 : -1;
+    for (let k = 0; k < 2; k++) { for (const b of [0.5, 1, 1.5, 2, 2.5]) if (free(a + b * m.round)) return; m.round = -m.round; }
+    m.pos.x += Math.sin(a) * s; m.pos.z += Math.cos(a) * s; // (shut in on every side: straight out)
   }
 
   // ---- the yatri's strike: everything close and in front is hit ----
@@ -95,6 +99,10 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
     if (m.state === 'wind') { m.state = 'hunt'; m.t = 0; if (m.breath) { m.breath = false; m.fireCd = m.K.fire.rest * 0.6; } }
     if (m.hp <= 0) { m.state = 'dying'; m.t = 0; m.breath = false; sfx('dissolve', 0.8); onSlay?.(m); }
   }
+  // they do not all strike at once: so many may be winding up or striking (turns: one while the yatri is young), and
+  // no two begin within the same breath; the others wait their turn, circling
+  let begunAt = -9; const striking = (o) => o.state === 'wind' || o.state === 'lunge' || o.state === 'fire';
+  const myTurn = (m, t) => { if (t - begunAt < 0.7) return false; let n = 0; for (const o of list) if (o !== m && striking(o)) n++; return n < turns(); };
   const active = () => list.filter((m) => foe(m) && m.state !== 'idle');
   // one gone (dissolved, or calmed and walked away): out of the scene, its own materials and figure freed
   function release(m) { const f = m.f; f.freed = true; scene.remove(f.group, f.ring); if (f.tree) scene.remove(f.tree); if (f.mark) { scene.remove(f.mark); f.mark.material.dispose(); } f.mats.forEach((x) => x.dispose()); f.model?.dispose(); }
@@ -128,12 +136,17 @@ export function createMonsters({ scene, own, time, renderer, camera, glowTex, Y,
       } else if (m.state === 'hunt') {
         // its fire ready and the yatri close, it first steps back to have room for it; followed or cornered, it strikes
         const hot = !!K.fire && f.model && !m.roar && !(m.fireCd > 0) && !list.some((o) => o.breath), back = hot && d < 7.5 && m.t < 1.5;
-        if (back) { const l = d || 1; glide(m, m.pos.x + (m.pos.x - Y.pos.x) / l * 9, m.pos.z + (m.pos.z - Y.pos.z) / l * 9, K.speed * 1.15, dt); }
+        const wait = m.rest > 0 || (d < 9 && !myTurn(m, t)); if (m.rest > 0) m.rest -= dt;
+        if (wait) { // (round the yatri at a few metres off; one that has drawn off, further)
+          m.side ??= Math.random() < 0.5 ? 1 : -1; const r = m.rest > 0 ? 13 : 8, l = d || 1, ux = (m.pos.x - Y.pos.x) / l, uz = (m.pos.z - Y.pos.z) / l, a = Math.atan2(ux, uz) + m.side * 0.35;
+          glide(m, Y.pos.x + Math.sin(a) * r, Y.pos.z + Math.cos(a) * r, K.speed * (m.rest > 0 ? 0.8 : 0.45), dt); }
+        else if (back) { const l = d || 1; glide(m, m.pos.x + (m.pos.x - Y.pos.x) / l * 9, m.pos.z + (m.pos.z - Y.pos.z) / l * 9, K.speed * 1.15, dt); }
         else glide(m, Y.pos.x, Y.pos.z, f.model && m.t < Math.min(1, f.model.first) && m.roar ? 0 : K.speed, dt); if (m.t > 1) m.roar = false; // (it stands to roar)
         if (flat(m.pos, m.home) > 70 || d > 55) { m.state = 'home'; m.t = 0; }
         // from further off, and not too often, it breathes fire (only one of them at a time: two fires cannot be read)
-        else if (hot && d > 6 && d < REACH - 2 && m.t > (back ? 0.4 : 1.2)) { m.state = 'wind'; m.t = 0; m.breath = true; m.wind = K.fire.wind; m.face = Math.atan2(Y.pos.x - m.pos.x, Y.pos.z - m.pos.z); m.burnt = m.dodged = false; sfx('wind', 0.35, { rate: 0.7, dur: 1.4 }); }
-        else if (d < 7 && m.t > (K.hangs && m.roar ? 0.95 : 0.6) && !back) { if (hot) m.fireCd = 2.5; m.roar = false; m.state = 'wind'; m.t = 0; m.breath = false; m.wind = K.wind; m.aim.copy(Y.pos); }
+        else if (wait) { /* (not its turn) */ }
+        else if (hot && d > 6 && d < REACH - 2 && m.t > (back ? 0.4 : 1.2)) { m.state = 'wind'; m.t = 0; begunAt = t; m.breath = true; m.wind = K.fire.wind; m.face = Math.atan2(Y.pos.x - m.pos.x, Y.pos.z - m.pos.z); m.burnt = m.dodged = false; sfx('wind', 0.35, { rate: 0.7, dur: 1.4 }); }
+        else if (d < 7 && m.t > (K.hangs && m.roar ? 0.95 : 0.6) && !back) { if (hot) m.fireCd = 2.5; m.roar = false; m.state = 'wind'; m.t = 0; begunAt = t; m.breath = false; m.wind = K.wind; m.aim.copy(Y.pos); }
       } else if (m.breath && m.state === 'wind') {
         // the breath drawn in: it turns with the yatri, and a red fan on the ground shows where the fire will go
         f.mark ??= fire.mark(); turn(m, 1.8 * dt); const k = Math.min(1, m.t / m.wind); f.aura.material.opacity = 0.25 + k * 0.5; f.mark.visible = true; f.mark.material.opacity = 0.10 + 0.20 * k; f.mark.position.set(m.pos.x, ground(m.pos.x, m.pos.z) + 0.2, m.pos.z); f.mark.rotation.y = m.face;

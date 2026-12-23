@@ -34,7 +34,7 @@ export function dressHero({ body, holder, clips, astraScene, mixer, mine }) {
   const piece = (n) => body.getObjectByName(n), meshes = (o) => { const r = []; o?.traverse((m) => m.isMesh && r.push(m)); return r; };
   // every piece its own copy of its materials: one can be recoloured, and two yatris never share a colour
   for (const m of meshes(body)) { m.material = m.material.clone(); mine.push(m.material); }
-  let worn = attire(), held = 'none', grey = 0, tucked = false, away = false, young = false;
+  let worn = attire(), held = 'none', grey = 0, tucked = false, away = false, young = false, child = 0;
 
   // ---- clothes: what a garment covers is not drawn, so the skin can never come through it ----
   function dress() {
@@ -102,8 +102,19 @@ export function dressHero({ body, holder, clips, astraScene, mixer, mine }) {
   }
   const here = (o, v) => space.worldToLocal(o.localToWorld(v));
   const stretch = (m, p, q) => { m.position.copy(p).add(q).multiplyScalar(0.5); d.copy(q).sub(p); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(UP, d.normalize()); };
+  // a child's body: a larger head, a narrower chest, shorter arms and legs, grown out of by sixteen. Every bone is
+  // scaled evenly (a bent limb scaled along one side only would shear), and he stands lower by what his legs lost
+  const LEG = 0.16, HIP = 0.9, y0 = body.position.y;
+  function shape(sit) {
+    const s = (o, k) => o && o.scale.setScalar(k), chest = 1 - 0.1 * child;
+    s(bones.chest, chest); s(bones.head, (1 + 0.26 * child) / chest);
+    for (const e of ['l', 'r']) { s(bones[`thigh_${e}`], 1 - LEG * child); s(bones[`upperarm_${e}`], (1 - 0.1 * child) / chest * 0.98 ** child); }
+    body.position.y = y0 - HIP * LEG * child * (1 - sit) * body.scale.y;
+  }
+  let shaped = false;
   // after the mixer: the arm that carries an astra, the eyes closed in tapas, the bowstring, the arrow, the chakra
   function after(dt, { sit = 0, run = 0 }) {
+    if (child > 0 || shaped) { shape(shot?.name === 'kneel' ? Math.max(sit, k01 * 0.5) : sit); shaped = child > 0; }
     const calm = sit > 0.3 || (shot && !shot.over && CALM.includes(shot.name)), tuck = sit > 0.45 || (shot?.name === 'kneel' && k01 > 0.45); if (tuck !== tucked) { tucked = tuck; dress(); }
     for (const m of eyes) m.material = sit > 0.6 ? lid : open;
     const use = held !== 'none' && !calm && !away, S = use && shot && BLOW[held] === shot.name ? shot : null, E = info.events[S?.name] || {};
@@ -160,7 +171,9 @@ export function dressHero({ body, holder, clips, astraScene, mixer, mine }) {
     rest() { if (shot) shot.over = true; }, // (a kneel is held until this)
     wear(w) { worn = w; if (!shot?.lent) put(w.hold); else dress(); paint(); },
     // the hair greys; a boy has no beard, and holds no weapon until the sacred thread, at eight
-    age(g, years = 30) { if (Math.abs(g - grey) > 0.01) { grey = g; paint(); } away = years < 8; if (young !== years < 14) { young = !young; dress(); } },
+    // (legs: how long they are now, of a grown man's: the gait is measured by them)
+    get legs() { return 1 - LEG * child; },
+    age(g, years = 30) { { const a = clamp((years - 5) / 11, 0, 1); child = 1 - a * a * (3 - 2 * a); } if (Math.abs(g - grey) > 0.01) { grey = g; paint(); } away = years < 8; if (young !== years < 14) { young = !young; dress(); } },
     dispose() { flying.forEach((f) => f.o.removeFromParent()); flying.length = 0; },
   };
 }

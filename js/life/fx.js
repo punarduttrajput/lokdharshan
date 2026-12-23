@@ -48,7 +48,16 @@ export function createFx(ui, { busy = () => false } = {}) {
     const el = document.createElement('span'); el.className = `fx-pop ${cls}`; el.textContent = text; el.setAttribute('aria-hidden', 'true');
     if (x == null) { const k = ui.querySelector('#lifeKarma')?.getBoundingClientRect(); x = k ? k.left + 24 : 80; y = k ? k.bottom + 6 : 120; el.classList.add('hud'); }
     el.style.left = x + 'px'; el.style.top = y + 'px';
-    ui.appendChild(el); later(() => el.remove(), 1300);
+    ui.appendChild(el); later(() => el.remove(), 1300); return el;
+  }
+  // ---- punya and merit won, added up and shown once: in a fight, when it is over, so its numbers are not buried ----
+  const won = { punya: 0, merit: 0 }; let wonT = 0;
+  function tally(kind, n) { won[kind] += n; if (!wonT) wonT = later(tallied, 500); }
+  function tallied() {
+    wonT = 0; if (busy()) { wonT = later(tallied, 800); return; }
+    if (won.punya) { pop(`+${won.punya} punya`, { cls: 'punya' }); play('coin', 0.12, { rate: 1.3 }); } // (small: a tick, no shake)
+    if (won.merit) { const el = pop(`+${won.merit} merit`, { cls: 'merit' }); if (won.punya) el?.classList.add('second'); }
+    won.punya = won.merit = 0;
   }
   // ---- the world shaken: trauma given to the camera (lokaWorld.js), never to the page or the yatri's body ----
   function shake(tier = 'medium') { const n = TIERS[tier]?.trauma || 0; if (n) world?.trauma?.(n * feel().shake); } // (reduced motion starts the setting at 0)
@@ -70,9 +79,10 @@ export function createFx(ui, { busy = () => false } = {}) {
   function next() {
     const b = queue.shift(); if (!b || !ui?.isConnected) { showing = false; return; }
     showing = true;
-    // the turning of a season is not news in the middle of a fight: it is told once the fight is over (a banner won
-    // in the fight, behind it, goes first)
-    if (b.kind === 'season' && busy()) { const k = queue.findIndex((x) => x.kind !== 'season'); if (k >= 0) { queue.splice(k + 1, 0, b); next(); return; } queue.unshift(b); later(next, 1500); return; }
+    // the turning of a season, a rank or a goal of the day is not news in the middle of a fight: it is told once the
+    // fight is over (a mission or a siddhi won in the fight, behind it, goes first)
+    const soft = (x) => x.kind === 'season' || x.kind === 'goal' || x.kind === 'rank';
+    if (soft(b) && busy()) { const k = queue.findIndex((x) => !soft(x)); if (k >= 0) { queue.splice(k + 1, 0, b); next(); return; } queue.unshift(b); later(next, 1500); return; }
     const el = document.createElement('div'); el.className = `fx-banner ${b.kind}`; el.setAttribute('role', 'status');
     el.innerHTML = `<small></small><b></b>${b.sub ? '<span></span>' : ''}`;
     el.querySelector('small').textContent = b.kicker; el.querySelector('b').textContent = b.title; if (b.sub) el.querySelector('span').textContent = b.sub;
@@ -100,10 +110,10 @@ export function createFx(ui, { busy = () => false } = {}) {
     pop, shake, combo, drawPanel, banner, drum,
     festival(F, n) { banner('A festival kept', `${F.name} · ${F.sa}`, `+${n} merit`, 'mission'); play('ghanta', 0.5, { dur: 5 }); },
     hit(x, y, n, tier) { const big = tier === 'large'; pop(big ? `${n}!` : `${n}`, { x, y, cls: big ? 'crit' : 'hit' }); shake(tier); drum(big); play('coin', big ? 0.35 : 0.2, { rate: big ? 1.9 : 2.4 }); },
-    hurt(n) { shake(n >= 15 ? 'large' : 'medium'); pop(`−${Math.round(n)}`, { cls: 'hurt' }); },
+    hurt(n) { shake(n >= 15 ? 'large' : 'medium'); if (n >= 0.5) pop(`−${Math.round(n)}`, { cls: 'hurt' }); },
     perfect(x, y) { pop('Perfect dodge!', { x, y: y - 30, cls: 'perfect' }); play('found', 0.35, { rate: 1.6, dur: 2 }); },
-    punya(n) { pop(`+${n} punya`, { cls: 'punya' }); play('coin', 0.12, { rate: 1.3 }); }, // (small: a tick, no shake)
-    merit(n, x, y) { if (n > 0) pop(`+${n} merit`, x == null ? { cls: 'merit' } : { x, y: y - 50, cls: 'merit' }); },
+    punya(n) { tally('punya', n); },
+    merit(n) { if (n > 0) tally('merit', n); },
     rank(r) { banner('A new rank on the road', `${r.name} · ${r.sa}`, r.perk || '', 'rank'); play('shankh', 0.5, { dur: 4 }); drawPanel(); },
     siddhi(s) { banner('A siddhi comes', `${s.name} · ${s.sa}`, `Press ${s.key.toUpperCase()}`, 'siddhi'); play('shankh', 0.45, { dur: 4 }); },
     season(R) { banner('The season turns', `${R.name} · ${R.sa}`, R.line, 'season'); play('ghanta', 0.25, { dur: 4 }); },

@@ -6,7 +6,7 @@ import { createMonsters } from './monsters.js';
 import { createSkySea } from './skysea.js';
 import { YEARS_PER_MINUTE, soul } from './soul.js';
 import { dayNight } from './daynight.js';
-import { createAnimals } from './animals.js';
+import { createAnimals, WILD } from './animals.js';
 import { createSiddhis } from './siddhi.js';
 import { createSites } from './sites.js';
 import { createAstras } from './astra.js';
@@ -25,8 +25,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     // (SB 5.24.5); the bila-svargas below are lit by jewels, with no day or night and no monsters (SB 5.24.11)
     const earth = realm === 'bhur', below = api.real?.kind === 'cavern', haunted = !below;
     // a blow: garima takes it (and the monster reels), or it lands
-    const told = { onHit: (m, dmg) => { if (Sd.state.takes(m)) siddhi?.onAbsorb?.(m); else hurt(m, dmg); }, onSlay: (m) => onSlay?.(m), onHunt: (m) => onHunt?.(m) };
-    const land = createMonsters({ ...api, ...told, spare: () => L.age < SAFE_AGE });
+    const told = { onHit: (m, dmg) => { if (Sd.state.takes(m)) siddhi?.onAbsorb?.(m); else if (m.tag === 'teach') lesson(m, dmg); else if (t0 - hitAt > GRACE) { hitAt = t0; hurt(m, dmg); } }, onSlay: (m) => onSlay?.(m), onHunt: (m) => onHunt?.(m) };
+    const land = createMonsters({ ...api, ...told, spare: () => L.age < SAFE_AGE, turns: () => (L.age < 24 ? 1 : 2) });
     // the monsters of the ocean and the sky, where there is a nauka or a viman to meet them from; joined with the land's,
     // so that the astras, the siddhis, the HUD and the stories need not ask which is which
     const B = earth && api.real?.moorings?.length ? createSkySea({ ...api, ...told }) : null;
@@ -46,8 +46,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         if (walkable(x, z) && clearOf(x, z, 14)) { spots.push([x, z]); break; } }
     }
     // (in Bhurloka they wait, not hunting, until the first fight of the soul has been taught: stir() below)
-    // (taught once for the soul; a soul that has already lived a life has met its monsters)
-    const S = soul(), taught = () => !earth || !!S.taught || (S.lives || 0) >= 1;
+    // (taught once for the soul, whichever life it is; a soul of three lives has met its monsters)
+    const S = soul(), taught = () => !earth || !!S.taught || (S.lives || 0) >= 3;
     if (haunted) spots.forEach(([x, z], k) => M.add(k % 3 === 2 ? 'bhuta' : 'rakshasa', x, z, { dormant: !taught() }));
 
     // ---- the yatri's actions ----
@@ -143,6 +143,14 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     Sd.state.rock = () => { const c = St.at('cave'); return !!c && Math.hypot(Y.pos.x - c.x, Y.pos.z - c.z) < c.r + 6; };
     const As = createAstras(api, L, M, { ...(astra || {}), onVaruna: () => { venom = 0; astra?.onVaruna?.(); } });
 
+    // a blow taken gives a breath in which no second one lands: two at once cannot be read, or dodged
+    let hitAt = -9; const GRACE = 1.1;
+    // the bhuta that teaches: its blow stings, but never takes the prana below two fifths; and after every second one
+    // it draws off for a while, and the lesson is told again
+    function lesson(m, dmg) {
+      hurt(m, Math.max(0, Math.min(dmg, L.prana - L.pranaMax * 0.4))); m.stun = 2.4;
+      if (!Y.dead && (m.blows = (m.blows || 0) + 1) % 2 === 0) { m.rest = 5; fight.onLesson?.(); }
+    }
     // prana lost: to a monster's blow (the default cause), a naga's venom, or hunger
     function hurt(m, dmg, cause = { kind: 'slain', by: m?.K.name }, flash = true) {
       if (Y.dead) return;
@@ -190,6 +198,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     function stir(dt) {
       if (!earth || L.age < SAFE_AGE || (Y.ride && Y.ride.kind !== 'rath')) return; // (at sea and in the air: skysea.js)
       if (!taught()) {
+        // (left behind, it does not wait in the forest: another comes)
+        if (teacher && (teacher.state === 'idle' || teacher.state === 'home') && !Y.dead && Math.hypot(teacher.pos.x - Y.pos.x, teacher.pos.z - Y.pos.z) > 40) { teacher.state = 'gone'; teacher.f.group.visible = false; teacher = null; }
         if (teacher && (teacher.state === 'gone' || teacher.state === 'dying')) {
           S.taught = true; teacher = null; M.list.forEach((m) => { if (!m.K.friend) m.dormant = false; }); fight.onTaught?.(); stirT = 30; return;
         }
@@ -206,10 +216,13 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
       const p = spot(52, 76); if (p) M.add(Math.random() < 0.6 ? 'rakshasa' : 'bhuta', p[0], p[1]);
     }
 
-    let calmT = 0, hudT = 0;
+    let calmT = 0, hudT = 0; const met = new Set(); let metT = 0;
     return {
       // the nearest monster on the hunt (for the HUD): its name, and how many blows it can still take
       foe() { let b = null, bd = 1e9; for (const m of M.active()) { if (m.state === 'dying' || m.state === 'gone') continue; const d = Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z); if (d < bd) { bd = d; b = m; } } return b && { name: b.K.name, hp: Math.max(0, b.hp), max: b.K.hp }; },
+      // a bird or a fish met close by (scene/wildlife.js): its line of lore, as for the creatures
+      // (one at a time: the next waits its turn)
+      sighted: (kind) => { if (WILD[kind] && !met.has(kind) && t0 > metT) { met.add(kind); if (!L.seen['a:' + kind]) metT = t0 + 40; onSight?.({ kind, K: WILD[kind] }); } },
       monsters: M, hours: DN, animals: A, siddhis: Sd, sites: St, astras: As, nearShrine, realm, screenOf,
       // a naga's bite from a story (Bhogavati's jewel), as from a naga met on the way
       bite() { bite(null); },
@@ -235,8 +248,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         // the rhythm of a fight, on the buttons: dodge as the red ring closes in, strike while a monster reels within reach
         pad.classList.toggle('warn', M.list.some((m) => m.state === 'wind' && !m.calm && m.t > (m.wind || m.K.wind) - 0.45)); // (the last moment, when a dodge works)
         pad.classList.toggle('open', M.list.some((m) => m.state === 'open' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < (m.beast ? 80 : Y.ride ? 34 : 5.2)));
-        // a child of five is drawn about three fifths grown, and is full grown by sixteen (yatri.js grow)
-        { const a = Math.max(0, Math.min(1, ((L.age || 0) - 5) / 11)); Y.y?.grow?.(0.62 + 0.38 * a * a * (3 - 2 * a)); Y.y?.look?.({ age: L.age || 0, lean: L.lean }); }
+        // a child of five is drawn about two thirds grown, with a child's proportions (hero.js shape), and is full grown by sixteen (yatri.js grow)
+        { const a = Math.max(0, Math.min(1, ((L.age || 0) - 5) / 11)); Y.y?.grow?.(0.66 + 0.34 * a * a * (3 - 2 * a)); Y.y?.look?.({ age: L.age || 0, lean: L.lean }); }
         if (!Y.dead) { Sd.update(dt, t, nearShrine()); As.update(dt); }
         St.update(dt, t);
         if (Y.dead) return;

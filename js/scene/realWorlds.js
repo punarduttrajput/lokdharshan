@@ -34,6 +34,21 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // a simpler copy of a mesh, by vertex clustering: every vertex in a cube of `cell` merged into their mean (its normal,
 // uv and colour too), and the triangles that collapse dropped. (three.js's SimplifyModifier, r160, does not run as a
 // module: it reaches for a global THREE)
+// half the leaves of a mesh of separate leaves (or blades), each kept one a little larger: what a tree a few dozen steps
+// off is drawn with. Null when it is not made of enough separate pieces
+function thin(geo, grow = 1.38) {
+  const idx = geo.index?.array, pos = geo.attributes.position; if (!idx) return null;
+  const up = new Int32Array(pos.count).map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let t = 0; t < idx.length; t += 3) { const a = root(idx[t]); up[root(idx[t + 1])] = a; up[root(idx[t + 2])] = a; }
+  const no = new Map(); for (let t = 0; t < idx.length; t += 3) { const r = root(idx[t]); if (!no.has(r)) no.set(r, no.size); }
+  if (no.size < 12) return null;
+  const mid = new Map(), P = pos.array.slice();
+  for (let i = 0; i < pos.count; i++) { const r = root(i); if (!no.has(r)) continue; const m = mid.get(r) || [0, 0, 0, 0]; m[0] += pos.getX(i); m[1] += pos.getY(i); m[2] += pos.getZ(i); m[3]++; mid.set(r, m); }
+  for (let i = 0; i < pos.count; i++) { const m = mid.get(root(i)); if (!m) continue; for (let j = 0; j < 3; j++) { const c = m[j] / m[3]; P[i * 3 + j] = c + (P[i * 3 + j] - c) * grow; } }
+  const tri = []; for (let t = 0; t < idx.length; t += 3) if (no.get(root(idx[t])) % 2 === 0) tri.push(idx[t], idx[t + 1], idx[t + 2]);
+  const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, n === 'position' ? new THREE.BufferAttribute(P, 3) : geo.attributes[n]);
+  g.setIndex(tri); g.computeBoundingSphere(); return g;
+}
 function cluster(geo, cell) {
   const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv, col = geo.attributes.color, idx = geo.index?.array;
   const map = new Map(), rep = new Int32Array(pos.count), acc = [];
@@ -223,7 +238,7 @@ export function createReal(ctx) {
             float sd = max(dot(d, uSun), 0.), lo = 1. - smoothstep(-.05, .5, d.y);
             gl_FragColor.rgb *= mix(vec3(1.), mix(vec3(.94, .98, 1.06), vec3(1.24, 1.0, .72), lo * .7 + pow(sd, 3.) * .5), uGold);
             gl_FragColor.rgb += vec3(1., .6, .28) * (pow(sd, 6.) * .5 + pow(sd, 60.) * 2.5) * uGold;${SHADER_OUT}}` })));
-      scene.add(dome); if (skyMesh) skyMesh.visible = false;
+      dome.renderOrder = 0.9; scene.add(dome); /* (last of what is solid: only where nothing hides it) */ if (skyMesh) skyMesh.visible = false;
       const pm = new THREE.PMREMGenerator(renderer), env = own(pm.fromEquirectangular(hdr)); pm.dispose(); hdr.dispose();
       scene.environment = env.texture;
       if (fog && scene.fog) scene.fog.color.set(fog);
@@ -279,8 +294,18 @@ export function createReal(ctx) {
     const material = own(new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex.map, normalMap: groundTex.normal, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.96, ...mat }));
     if (splat) splatShader(material, splat);
     aoShader(material, aoMap);
-    const m = new THREE.Mesh(g, material);
-    m.receiveShadow = true; scene.add(m);
+    // (drawn in squares that share its points, so the land behind the camera is not worked through)
+    const m = new THREE.Group(), T = 8, I = g.index.array; m.name = 'ground'; scene.add(m);
+    for (let tz = 0; tz < T; tz++) for (let tx = 0; tx < T; tx++) {
+      const x0 = Math.round((tx * SEG) / T), x1 = Math.round(((tx + 1) * SEG) / T), z0 = Math.round((tz * SEG) / T), z1 = Math.round(((tz + 1) * SEG) / T), ix = new Uint32Array((x1 - x0) * (z1 - z0) * 6);
+      const box = new THREE.Box3(), v = new THREE.Vector3(); let o = 0;
+      for (let z = z0; z < z1; z++) { const s = (z * SEG + x0) * 6, e = (z * SEG + x1) * 6; for (let i = s; i < e; i++) { ix[o++] = I[i]; if (i % 3 !== 2) box.expandByPoint(v.fromBufferAttribute(p, I[i])); } }
+      const q = own(new THREE.BufferGeometry()); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(new THREE.BufferAttribute(ix, 1)); q.boundingBox = box; q.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const t = new THREE.Mesh(q, material); t.receiveShadow = true; t.matrixAutoUpdate = false; m.add(t);
+    }
+    // (after what stands on it, and the nearest first: a hill behind a hill is then not painted at all)
+    const mid = m.children.map((t) => [t, t.geometry.boundingSphere.center]), at = new THREE.Vector3(1e9, 0, 0);
+    anims.push(() => { const c = camera.position; if (Math.hypot(c.x - at.x, c.z - at.z) < 12) return; at.copy(c); mid.sort((a, b) => Math.hypot(a[1].x - c.x, a[1].z - c.z) - Math.hypot(b[1].x - c.x, b[1].z - c.z)).forEach(([t], i) => { t.renderOrder = 0.5 + i * 0.001; }); });
     // the cave's top (cave.js): a patch of the same hillside over its hall, painted as this ground is, with its material
     if (cave?.cap) {
       const q = cave.cap, qp = q.attributes.position; q.computeVertexNormals(); const qn = q.attributes.normal, n = qp.count;
@@ -307,13 +332,22 @@ export function createReal(ctx) {
     names.forEach((n) => { U['d_' + n] = { value: load(n + '_diff', true) }; U['n_' + n] = { value: low ? null : load(n + '_nor', false) }; });
     return U;
   }
+  // earth, bark, stone and leaves are dull: what they mirror of the sky is a blur, as good as the light it casts on them,
+  // which has been read already. So it is not read again (a third of what such a pixel costs)
+  const DULL = THREE.ShaderChunk.lights_fragment_maps.replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'radiance += iblIrradiance * RECIPROCAL_PI;');
+  const dull = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', DULL); };
+  // Auto, on a machine that cannot keep up: the ground read at one scale, without relief (simpler(), below)
+  let lite = low; const liteMats = [];
+  function simpler() { if (lite) return false; lite = true; liteMats.forEach((m) => { for (const t of m.tex) { t.anisotropy = 2; t.needsUpdate = true; } m.mat.needsUpdate = true; }); return true; }
   function splatShader(m, U) {
+    liteMats.push({ mat: m, tex: Object.values(U).map((u) => u.value).filter((t) => t?.isTexture) }); m.customProgramCacheKey = () => (lite ? 'splat-lite' : 'splat');
     const peaks = kind === 'earth'; // (Bhurloka's snow and bare rock on its mountains, sharpened per pixel)
     m.onBeforeCompile = (sh) => {
+      dull(sh);
       Object.assign(sh.uniforms, U, { uTexOn: U.on });
       sh.vertexShader = 'attribute vec4 splat; varying vec4 vSplat; varying vec3 vWP, vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);`);
-      const S = (low ? '#define SPLAT_LITE\n' : '') + (peaks ? '#define SPLAT_PEAKS\n' : '') + `uniform sampler2D d_grass, d_ground, d_sand, d_rock, n_grass, n_ground, n_sand, n_rock; uniform float uTexOn, uMatch;
+      const S = (lite ? '#define SPLAT_LITE\n' : '') + (peaks ? '#define SPLAT_PEAKS\n' : '') + `uniform sampler2D d_grass, d_ground, d_sand, d_rock, n_grass, n_ground, n_sand, n_rock; uniform float uTexOn, uMatch;
         varying vec4 vSplat; varying vec3 vWP, vWN;
         float pkH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float pkN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(pkH(i), pkH(i + vec2(1, 0)), f.x), mix(pkH(i + vec2(0, 1)), pkH(i + vec2(1, 1)), f.x), f.y); }
@@ -405,7 +439,7 @@ export function createReal(ctx) {
           diffuseColor.rgb *= mix(pc, tex, NR);`)
         .replace('#include <color_fragment>', '');
       // the lite path reads no relief: the surfaces' normal maps are neither fetched nor read
-      if (low) { sh.fragmentShader = F.replace(/tnS \+= two\(n_\w+, [^;]*;/g, ''); return; }
+      if (lite) { sh.fragmentShader = F.replace(/tnS \+= two\(n_\w+, [^;]*;/g, ''); return; }
       sh.fragmentShader = F
         // (the chunk written out here, so its lines can be changed: onBeforeCompile sees only its #include)
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps + '\n#include <normal_fragment_maps_carved>')
@@ -494,13 +528,13 @@ export function createReal(ctx) {
   // ---- modelled plants and rocks (CC0, Quaternius "Stylized Nature MegaKit" via Poly Pizza, in models/) ----
   // `beds` = [{ names, pts: [[x, y, z]...], size: () => scale, cast, tint, far }]: every place gets one of the
   // bed's models. Places are chosen now (so the world is the same each visit); the models arrive a moment later.
-  // Instances are grouped into large cells, so what is behind the camera is not drawn. Materials of the same
+  // What is behind the camera, or too far off to be seen, is not drawn. Materials of the same
   // name (bark, leaves, grass, rock) are shared between models; leaves are cut out, not blended, and sway.
   // A bed with `far: { geo, mat, scale }` (the trees) is drawn in full only near the camera, and as that
   // simple stand-in further off: a full wood is millions of vertices.
   const WIND = { Bark_NormalTree: [0.045, 2.4], Leaves_NormalTree: [0.045, 2.4], Leaves_Pine: [0.03, 2.4], Bark_TwistedTree: [0.02, 4], Leaves_TwistedTree: [0.02, 4], Leaves: [0.1, 0.2], Flowers: [0.1, 0.2], Grass: [0.14, 0.1] };
   const NEAR = low ? 110 : 170, CLOSE = low ? 30 : 45;
-  let gone = false, lod = null; own({ dispose: () => { gone = true; } });
+  let gone = false; const lods = [], lod = (all) => lods.forEach((f) => f(all)); own({ dispose: () => { gone = true; } });
   // the ruins' platforms (standHeight) and the ruins themselves, with their relics (ruinSite below)
   const platforms = [], ruins = [];
   // the things to be found (Bhurloka): { id, set, x, y, z, night } (lokaWorld draws them; live.js keeps what is found)
@@ -534,7 +568,7 @@ export function createReal(ctx) {
   // and jewel-coloured leaves of the heavens and caverns, not green leaves tinted. `skip`: parts left off
   // (Pitriloka's trees stand bare and burnt).
   function modelBeds(beds, fallback, { grey = null, skip = null, rnd = R, moss = false, yard = false } = {}) {
-    const CELL = 230, names = [...new Set(beds.flatMap((b) => b.names))];
+    const names = [...new Set(beds.flatMap((b) => b.names))];
     // choose every instance's model, turn, scale and tint now, from the world's own random sequence
     const put = {}; names.forEach((n) => { put[n] = []; });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), white = C('#ffffff');
@@ -544,6 +578,8 @@ export function createReal(ctx) {
       if ((inYard(x, z) && !yard) || inCave(x, z)) return; // (the village's own ground is kept clear; dropped only after its draws, so nothing else moves)
       if (b.seat) p.y = seatY(x, z, y, b.seat * p.s);
       p.m = at(p, p.s); if (b.far) p.fm = at(p, p.s * b.far.scale);
+      // how far off it is drawn at all: a tree always, a stone by its size, the undergrowth for a hundred steps or so
+      p.reach = /tree|pine|twisted/.test(name) ? 1e9 : (/rock/.test(name) ? 90 + 190 * p.s : /bush|plant_big/.test(name) ? 150 : 95) * (low ? 0.75 : 1);
       put[name].push(p); b.entries.push(p);
     }); });
     loading++;
@@ -560,7 +596,8 @@ export function createReal(ctx) {
         if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.side = THREE.DoubleSide; }
         m.roughness = 0.88; m.metalness = 0;
         const w = WIND[m.name], gr = !!grey?.test(m.name), ms = moss && m.name === 'Rocks';
-        if (w || gr || ms || /^(Bark_|Leaves_)/.test(m.name)) m.onBeforeCompile = (sh) => {
+        m.onBeforeCompile = (sh) => {
+          dull(sh);
           if (ms) mossy(sh);
           if (w) {
             sh.uniforms.uTime = time;
@@ -582,12 +619,15 @@ export function createReal(ctx) {
           { float dc = length(vViewPosition); if (dc < 5.5) { float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); if (n > (dc - 2.2) / 3.3) discard; } }`);
         };
         // the same code with other numbers is another program
-        if (w || gr || ms) m.customProgramCacheKey = () => (w ? 'sway' + w.join() : '') + (gr ? 'grey' : '') + (ms ? 'moss' : '');
+        m.customProgramCacheKey = () => 'dull' + (/^(Bark_|Leaves_)/.test(m.name) ? 'thin' : '') + (w ? 'sway' + w.join() : '') + (gr ? 'grey' : '') + (ms ? 'moss' : '');
         [m.map, m.normalMap].forEach((t) => t && own(t)); own(m);
         return (mats[key] = m);
       };
-      const near = {}; // model name -> its full meshes, refilled with whichever of its places are close
-      const lodBeds = new Set(beds.filter((b) => b.far).flatMap((b) => b.names));
+      // every plant and rock is drawn by one pass (lod, below), run again as the camera moves or turns: only what is in
+      // the view (with a margin, so turning never shows a gap) and near enough to matter is drawn. Close up in full; a
+      // little way off, bark and rock from a simplified copy and leaves with half their number, each a little larger;
+      // a tree far off as its stand-in, and beyond that as a simpler one still
+      const kinds = {};
       for (const [n, g] of loaded) {
         g.scene.updateMatrixWorld(true);
         const parts = []; g.scene.traverse((o) => { if (!o.isMesh) return;
@@ -599,48 +639,36 @@ export function createReal(ctx) {
           const half = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, k = /tree|pine|twisted/.test(n) ? 0.42 : /rock/.test(n) ? 0.6 : 0.3;
           if (put[n][0]?.cast || /bush|plant_big/.test(n)) for (const p of put[n]) shadeUnder(p.x, p.y, p.z, half * p.s, k);
         }
-        if (lodBeds.has(n)) {
-          // (a tree's bark is most of its triangles: beyond a few dozen steps it is drawn from a simplified copy)
-          const inst = (geo, mat) => { const im = own(new THREE.InstancedMesh(geo, mat, put[n].length)); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; scene.add(im); return im; };
-          near[n] = parts.map(({ geo, mat }) => ({ im: inst(geo, mat), mid: /^Bark_/.test(mat.name) ? inst(own(cluster(geo, 0.25)), mat) : null }));
-          continue;
-        }
-        const cells = {}; for (const p of put[n]) (cells[`${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`] ??= []).push(p);
-        for (const list of Object.values(cells)) for (const { geo, mat } of parts) {
-          const im = own(new THREE.InstancedMesh(geo, mat, list.length));
-          const tinted = list.some((o) => o.c);
-          list.forEach((p, i) => { im.setMatrixAt(i, p.m); if (tinted) im.setColorAt(i, p.c || white); });
-          im.castShadow = list[0].cast; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
-        }
+        const cast = !!put[n][0]?.cast, tinted = put[n].some((p) => p.c);
+        const inst = (geo, mat) => { const im = own(new THREE.InstancedMesh(geo, mat, Math.max(1, put[n].length))); im.count = 0; im.frustumCulled = im.visible = false; im.castShadow = cast; im.receiveShadow = true; if (tinted) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(put[n].length * 3).fill(1), 3); scene.add(im); return im; };
+        kinds[n] = parts.map(({ geo, mat }) => { const leaf = LEAVES.test(mat.name), few = leaf ? thin(geo) : /^Bark_|Rocks/.test(mat.name) ? cluster(geo, /Rocks/.test(mat.name) ? 0.3 : 0.25) : null; if (few) own(few); const from = leaf ? CLOSE * 1.4 : CLOSE; return { im: inst(geo, mat), mid: few ? inst(few, mat) : null, d2: from * from }; });
       }
-      // the stand-ins for far trees; each pass sorts every tree into near (full) or far (stand-in)
-      const farOf = beds.filter((b) => b.far).map((b) => { const im = own(new THREE.InstancedMesh(b.far.geo, b.far.mat, b.entries.length));
-        im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; scene.add(im); return [b, im]; });
-      const last = new THREE.Vector3(1e9, 0, 0); let full = false;
-      if (farOf.length) lod = (all = false) => {
-        const cam = camera.position;
-        if (!all && !full && Math.hypot(cam.x - last.x, cam.z - last.z) < 8) return;
-        last.copy(cam); full = all;
-        // near: in full (the bark simplified past CLOSE); beyond: the stand-in
-        const r2 = all ? Infinity : NEAR * NEAR, c2 = all ? Infinity : CLOSE * CLOSE, k = {}, kc = {}, km = {};
-        const upd = (im, c) => { im.count = c; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; };
-        for (const [b, far] of farOf) {
-          let f = 0;
-          for (const p of b.entries) {
-            const d2 = (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2;
-            if (d2 < r2) {
-              const i = (k[p.name] = (k[p.name] ?? -1) + 1), close = d2 < c2;
-              const j = close ? (kc[p.name] = (kc[p.name] ?? -1) + 1) : (km[p.name] = (km[p.name] ?? -1) + 1);
-              for (const { im, mid } of near[p.name]) {
-                const [to, at] = mid ? (close ? [im, j] : [mid, j]) : [im, i];
-                to.setMatrixAt(at, p.m); if (p.c) to.setColorAt(at, p.c);
-              }
-            } else { far.setMatrixAt(f, p.fm); far.setColorAt(f, p.c || white); f++; }
+      const farOf = new Map(beds.filter((b) => b.far).map((b) => { const mk = (geo) => { const im = own(new THREE.InstancedMesh(geo, b.far.mat, b.entries.length)); im.frustumCulled = im.visible = false; im.castShadow = false; im.receiveShadow = true; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.entries.length * 3).fill(1), 3); scene.add(im); return im; };
+        return [b, [mk(b.far.geo), mk(own(cluster(b.far.geo, 1.1)))]]; }));
+      const every = [...Object.values(kinds).flat().flatMap((p) => (p.mid ? [p.im, p.mid] : [p.im])), ...[...farOf.values()].flat()];
+      // one more of these, here (k: drawn smaller, as it comes to the edge of what is drawn)
+      const set = (im, m, c, k = 1) => { const i = im.count++, A = im.instanceMatrix.array, o = i * 16; m.toArray(A, o); if (k < 1) for (let j = 0; j < 11; j++) A[o + j] *= k; if (im.instanceColor) { if (c) c.toArray(im.instanceColor.array, i * 3); else im.instanceColor.array.fill(1, i * 3, i * 3 + 3); } };
+      const last = new THREE.Vector3(1e9, 0, 0), dir = new THREE.Vector3(); let full = false, yaw = 9, wide0 = false;
+      lods.push((all = false) => {
+        const cam = camera.position; camera.getWorldDirection(dir);
+        const h = Math.atan2(dir.x, dir.z), wide = Math.abs(dir.y) > 0.55, turned = Math.abs(Math.atan2(Math.sin(h - yaw), Math.cos(h - yaw)));
+        if (!all && !full && wide === wide0 && (wide || turned < 0.14) && Math.hypot(cam.x - last.x, cam.z - last.z) < 6) return;
+        last.copy(cam); full = all; yaw = h; wide0 = wide;
+        // (looking steeply up or down, the view reaches all round: nothing is left out by its direction)
+        const half = Math.atan(Math.tan(camera.fov * 0.00873) * camera.aspect) + 0.3, cone = all || wide || half > 1.5 ? -2 : Math.cos(half), hx = Math.sin(h), hz = Math.cos(h), N2 = NEAR * NEAR, F2 = 270 * 270;
+        for (const im of every) im.count = 0;
+        for (const b of beds) for (const p of b.entries) {
+          const dx = p.x - cam.x, dz = p.z - cam.z, d2 = dx * dx + dz * dz;
+          let k = 1;
+          if (!all) {
+            if (d2 > 900 && dx * hx + dz * hz < cone * Math.sqrt(d2)) continue;
+            if (b.far && d2 > N2) { set(farOf.get(b)[d2 > F2 ? 1 : 0], p.fm, p.c); continue; }
+            if (p.reach < 1e8) { const d = Math.sqrt(d2); if (d > p.reach) continue; k = Math.min(1, (p.reach - d) / (p.reach * 0.3) + 0.12); }
           }
-          far.count = f; far.instanceMatrix.needsUpdate = true; if (far.instanceColor) far.instanceColor.needsUpdate = true;
-          for (const n of b.names) for (const { im, mid } of near[n]) { if (mid) { upd(im, (kc[n] ?? -1) + 1); upd(mid, (km[n] ?? -1) + 1); } else upd(im, (k[n] ?? -1) + 1); }
+          for (const q of kinds[p.name]) set(!all && q.mid && d2 > q.d2 ? q.mid : q.im, p.m, p.c, k);
         }
-      };
+        for (const im of every) { im.visible = im.count > 0; if (!im.visible) continue; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+      });
       staticShadows(); // the trees and rocks now cast their shadows too (drawn with every tree in full)
     }).catch((err) => { console.warn('Models did not load; drawing simple ones instead.', err); if (!gone) { fallback(); staticShadows(); } }).finally(() => { loading--; });
   }
@@ -876,7 +904,11 @@ export function createReal(ctx) {
     // (above the plains only Kailasa's way and its top; and at Varaha's ghat the steps go on a little into the water)
     const high = (x, z, h) => { const c = climbAt(x, z); return (c.dk < KAIL.flat + 1 && Math.abs(h - KAIL.h) < 5) || (c.d < 5 && Math.abs(h - c.h) < 5); };
     walkable = (x, z, h) => (h > WL + 0.35 && h < 7) || (h >= 7 && high(x, z, h)) || (h > WL - 0.5 && h <= WL + 0.35 && !!GHAT && (([u, v]) => Math.abs(u) < 7 && v > GHAT.v0 && v < GHAT.v0 + 9)(GHAT.uv(x, z)));
-    mountain = { at: (x, z) => Math.hypot(x - KAIL.x, z - KAIL.z) < CL.r0 - 4, foot: { x: CL.fx, z: CL.fz } };
+    mountain = { at: (x, z) => Math.hypot(x - KAIL.x, z - KAIL.z) < CL.r0 - 4, foot: { x: CL.fx, z: CL.fz },
+      // the way up, from where one stands: its foot, or a point so many metres further along it (nearest in height too,
+      // for it passes over itself)
+      way(p, on) { let b = 0, bd = 1e9; if (Math.hypot(p.x - KAIL.x, p.z - KAIL.z) < CL.r0 + 6) for (let q = 0; q <= 160; q++) { const k = q / 160, c = climbTo(k), d = (c.x - p.x) ** 2 + (c.z - p.z) ** 2 + ((c.y - p.y) * 3) ** 2; if (d < bd) { bd = d; b = k; } }
+        if (bd > 400) return { x: CL.fx, z: CL.fz }; let k = b, l = 0, a = climbTo(k); while (k < 1 && l < on) { k = Math.min(1, k + 0.004); const c = climbTo(k); l += Math.hypot(c.x - a.x, c.z - a.z); a = c; } return { x: a.x, z: a.z }; } };
     meruR = (y) => (y > 312 ? 0 : 37 + Math.max(0, y) * 0.18);
     // a jetty from the shore at (x, z) out along the heading h, its deck at the height top, as long as the water needs to
     // float a boat at its end; the boat waits on one side of it
@@ -2340,6 +2372,10 @@ export function createReal(ctx) {
     ledgeAt,
     // the same for creatures, carts and wheels (footing, above): the height they stand at, and whether they may go there
     floorHeight: (x, z) => footing(x, z).h, open: (x, z) => { const f = footing(x, z); return !f.wall && walkable(x, z, f.h); },
+    // a point inside the land, or inside Meru: what stands beyond it is not seen (cull.js)
+    sight: (x, y, z) => (grid ? y < field(x, z) : false) || (!!meruR && Math.hypot(x, z) < meruR(y) - 2),
+    // drawn more simply from now on (lokaWorld's Auto); false when it already is
+    simpler, get simple() { return lite && !low; },
     moorings, reefs, sacred, pens, meru: meruR, mountain,
     // the yatri in a house's room: its roof is lifted off, so the room is seen from above (true while inside)
     indoors(x, z) { const h = houseAt(x, z); if (h !== lifted) { if (lifted) lifted.roof.visible = true; if (h) h.roof.visible = false; lifted = h; } return !!h; },
@@ -2360,7 +2396,7 @@ export function createReal(ctx) {
       update(t); anims.forEach((a) => a(t));
       if (air && gold0) { const lit = Math.max(0, Math.min(1, air.light.intensity / air.i0)); goldU.value = gold0 * lit * lit; }
       // the shadows are drawn once, with every tree in full; after that the far ones are simple again
-      if (shadowsPending) { shadowsPending = false; renderer.shadowMap.needsUpdate = true; lod?.(true); } else lod?.();
+      if (shadowsPending) { shadowsPending = false; renderer.shadowMap.needsUpdate = true; lod(true); } else lod();
     },
   };
 }

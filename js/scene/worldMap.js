@@ -11,7 +11,7 @@ const G = 64; // the cells of the fog, across the map
 const REVEAL = 75; // metres seen round the yatri
 const TEX = 256; // the land's picture, across
 
-export function createWorldMap({ container, world, real, bounds, spots, titles, Y, nextPlace = () => -1, marks = () => [], onDiscover, extraPanel }) {
+export function createWorldMap({ container, world, real, bounds, spots, titles, Y, nextPlace = () => -1, aim = (i) => spots[i], marks = () => [], onDiscover, extraPanel }) {
   const B = bounds || real.bounds || { x: 0, z: 0, r: 330 }, x0 = B.x - B.r, z0 = B.z - B.r, S = B.r * 2;
   const toU = (x) => (x - x0) / S, toV = (z) => (z - z0) / S;
   // ---- what has been seen: the fog's cells and the places found ----
@@ -105,16 +105,25 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
   // the places found, the next place, and the missions' sites; on the small map, what lies beyond its edge is shown
   // at the edge as an arrow toward it (only the next place and the sites)
   function drawMarks(g, sx, sz, r, time, labels, R) {
-    const want = nextPlace(), pulse = 0.5 + 0.5 * Math.sin(time * 4);
+    const want = nextPlace(), pulse = 0.5 + 0.5 * Math.sin(time * 4); let byWay = false;
     const edge = (x, y, col) => { if (!R) return [x, y, false]; const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), lim = R - r * 1.8; if (d <= lim) return [x, y, false]; return [R + (dx / d) * lim, R + (dy / d) * lim, true, Math.atan2(dy, dx) + Math.PI / 2, col]; };
+    const taken = []; // [x, y, half its width, half its height]: what a name may not cover (the marks, the yatri, the names before it)
+    const keep = (x, y, q = r * 1.5) => taken.push([x, y, q, q]); if (labels) keep(sx(Y.pos.x), sz(Y.pos.z), r * 2.6);
+    // the next place: where to walk to reach it (the foot of its climb, the boat to it), when that is not the place itself
+    if (want >= 0 && spots[want]) { const A = aim(want), s = spots[want];
+      if (A && Math.hypot(A.x - s.x, A.z - s.z) > 3) { const [x, y, out, ang] = edge(sx(A.x), sz(A.z));
+        if (out) arrow(g, x, y, ang, r * 1.3, '#ffd77a');
+        else { g.beginPath(); g.arc(x, y, r * (1.6 + pulse * 0.8), 0, 6.283); g.lineWidth = Math.max(1.5, r * 0.4); g.strokeStyle = `rgba(255,215,122,${0.5 + pulse * 0.5})`; g.stroke(); dot(g, x, y, r * 0.8, '#ffd77a', '#1a1206'); }
+        byWay = true; } }
     const names = []; // [text, x, y, what it stands clear of]: written after every mark is drawn
     titles.forEach((title, i) => {
       const s = spots[i], isNext = i === want, known = found.has(ids[i]);
       if (!known && !isNext) return;
       let [x, y, out, ang] = edge(sx(s.x), sz(s.z));
-      if (out && !isNext) return;
+      if (out && (!isNext || byWay)) return;
+      if (labels) keep(x, y);
       if (out) { arrow(g, x, y, ang, r * 1.3, '#ffd77a'); return; }
-      if (isNext) { g.beginPath(); g.arc(x, y, r * (1.6 + pulse * 0.8), 0, 6.283); g.lineWidth = Math.max(1.5, r * 0.4); g.strokeStyle = `rgba(255,215,122,${0.5 + pulse * 0.5})`; g.stroke(); }
+      if (isNext && !byWay) { g.beginPath(); g.arc(x, y, r * (1.6 + pulse * 0.8), 0, 6.283); g.lineWidth = Math.max(1.5, r * 0.4); g.strokeStyle = `rgba(255,215,122,${0.5 + pulse * 0.5})`; g.stroke(); }
       dot(g, x, y, r, known ? '#ffd77a' : 'rgba(255,215,122,.35)', '#1a1206');
       if (labels && (known || isNext)) names[isNext ? 'unshift' : 'push']([known ? title : t('A place not yet found'), x, y]); // (the next place has first choice of room)
     });
@@ -125,9 +134,10 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
       if (out) { if (m.kind === 'site') arrow(g, x, y, ang, r * 1.1, col); continue; }
       if (m.kind === 'site') { g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = col; g.strokeStyle = '#0b1a24'; g.lineWidth = Math.max(1, r * 0.3); g.fillRect(-r, -r, r * 2, r * 2); g.strokeRect(-r, -r, r * 2, r * 2); g.restore(); }
       else dot(g, x, y, r * (m.kind === 'item' ? 0.7 : 0.8), col, '#1a1206');
+      if (labels) keep(x, y);
       if (labels && m.label) names.push([m.label, x, y]);
     }
-    const taken = []; for (const [text, x, y] of names) label(g, text, x, y, r, taken);
+    for (const [text, x, y] of names) label(g, text, x, y, r, taken);
     if (focus) { const x = sx(focus.x), y = sz(focus.z); g.beginPath(); g.arc(x, y, r * (2.4 + pulse), 0, 6.283); g.lineWidth = Math.max(2, r * 0.45); g.strokeStyle = '#7fd8ff'; g.stroke(); }
   }
   // a name is written above its mark, or below or beside it where that is free, and left out where nothing is (every
@@ -135,10 +145,11 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
   function label(g, text, x, y, r, taken) {
     text = tx(text); // (a name from the life's own text, in the reader's language)
     if (text.length > 30) text = text.slice(0, 28).trim() + '…'; // (the whole name is in the list beside the map)
-    g.font = `600 ${Math.round(r * 2.6)}px ${FACE}`; g.textAlign = 'center'; g.textBaseline = 'bottom';
-    const half = g.measureText(text).width / 2 + 4, W = g.canvas.width, h = r * 2.9, cx = (v) => Math.max(half, Math.min(W - half, v));
-    const spot = [[cx(x), y - r * 1.5], [cx(x), y + r * 1.5 + h], [x + half + r * 1.6, y + h / 2], [x - half - r * 1.6, y + h / 2]].find(([a, b]) => a - half >= 0 && a + half <= W && !taken.some(([p, q, w]) => Math.abs(a - p) < half + w && Math.abs(b - q) < h));
-    if (!spot) return; [x, y] = spot; taken.push([x, y, half]);
+    g.font = `600 ${Math.round(r * 2.6)}px ${FACE}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const half = g.measureText(text).width / 2 + 4, W = g.canvas.width, h = r * 1.45, cx = (v) => Math.max(half, Math.min(W - half, v));
+    // (each spot is the middle of the name's box, h half its height)
+    const spot = [[cx(x), y - r * 1.6 - h], [cx(x), y + r * 1.6 + h], [x + half + r * 1.6, y], [x - half - r * 1.6, y], [x + half + r, y - r * 1.4 - h], [x - half - r, y - r * 1.4 - h], [x + half + r, y + r * 1.4 + h], [x - half - r, y + r * 1.4 + h]].find(([a, b]) => a - half >= 0 && a + half <= W && b - h >= 0 && b + h <= W && !taken.some(([p, q, w, v]) => Math.abs(a - p) < half + w && Math.abs(b - q) < h + v));
+    if (!spot) return; [x, y] = spot; taken.push([x, y, half, h]);
     g.lineWidth = Math.max(2, r * 0.9); g.strokeStyle = 'rgba(28,12,6,.92)'; g.strokeText(text, x, y); g.fillStyle = '#fff3d6'; g.fillText(text, x, y);
   }
   function drawFull(time) {

@@ -16,6 +16,11 @@ export const KINDS = {
   elephant: { name: 'Elephant', sa: 'गज', file: 'elephant', h: 4.6, still: true, speed: 0.5 },
   tiger: { name: 'Tiger', sa: 'व्याघ्र', file: 'tiger', h: 1.5, still: true },
 };
+// the birds and the fish (scene/wildlife.js moves them; here is only what is told of them)
+export const WILD = {
+  hamsa: { name: 'Swan', sa: 'हंस' }, mayura: { name: 'Peacock', sa: 'मयूर' }, shuka: { name: 'Parrot', sa: 'शुक' }, sarasa: { name: 'Sarus crane', sa: 'सारस' },
+  kapota: { name: 'Dove', sa: 'कपोत' }, shyena: { name: 'Eagle', sa: 'श्येन' }, matsya: { name: 'Fish', sa: 'मत्स्य' }, shishumara: { name: 'Dolphin', sa: 'शिशुमार' },
+};
 // the first sight of each, with a line from the Puranas
 export const LORE = {
   cow: 'Dharma once stood on one leg as a bull, and the Earth wept beside him as a cow (Bhagavata 1.16).',
@@ -25,6 +30,14 @@ export const LORE = {
   horse: 'Uchchaihshravas, the white horse, rose from the churned ocean (Bhagavata 8.8).',
   snake: 'The nagas live below the earth, in the worlds of Patala, and Shesha holds the worlds on his hoods.',
   elephant: 'Gajendra, the king of elephants, called on Vishnu from the lake, and was freed (Bhagavata 8.3).',
+  hamsa: 'The hamsa carries Brahma, and can drink the milk and leave the water.',
+  mayura: 'The peacock carries Kartikeya, and dances when the rain clouds gather.',
+  shuka: 'Shuka, who told the Bhagavata to King Parikshit, bears the parrot’s name.',
+  sarasa: 'A crane’s cry for its slain mate drew the first verse from Valmiki (Ramayana 1.2).',
+  kapota: 'King Shibi gave his own flesh to save a dove that had come to him for shelter.',
+  shyena: 'Garuda, king of the birds, carries Vishnu, and brought the amrita down from heaven.',
+  matsya: 'Vishnu came to King Satyavrata as a small fish in his cupped hands (Bhagavata 8.24).',
+  shishumara: 'The stars are seen as a great dolphin, with Dhruva at the tip of its tail (Bhagavata 5.23).',
   tiger: 'The tiger is the mount of the Goddess, who rides it against the asuras.',
 };
 

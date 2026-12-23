@@ -52,7 +52,7 @@ const PROTECT = { village: 'the village', cart: 'Ekachakra’s cart', yajna: 'th
 const seen = (L, k) => !!L.seen[k];
 export const MISSIONS = [
   { id: 'earth', title: 'Bow to the Earth', text: 'Have darshan of Bhumi Devi, who carries every life.', station: 'bhumi', done: (L) => seen(L, 'd:bhumi') },
-  { id: 'lords', title: 'Vishnu and Shiva', text: 'Have darshan of the preserver, out in the Ocean of Milk, and of the lord of yoga, on top of Kailasa. The nauka waits at the southern shore.', station: 'vishnu', done: (L) => seen(L, 'd:vishnu') && seen(L, 'd:shiva') },
+  { id: 'lords', title: 'Vishnu and Shiva', text: 'Have darshan of the preserver, out in the Ocean of Milk, and of the lord of yoga, on top of Kailasa. The nauka waits at the southern shore.', station: 'vishnu', now: (L) => (seen(L, 'd:vishnu') ? 'shiva' : 'vishnu'), done: (L) => seen(L, 'd:vishnu') && seen(L, 'd:shiva') },
   { id: 'village', title: 'The raid on the village', text: 'Rakshasas raid the village of huts. Go there and protect its people.', station: 'dwellers', from: SAFE_AGE, done: (L) => L.missions.village === 'done' },
   { id: 'guest', title: 'A guest at the door', text: 'Once the village is safe, a stranger will come to your door, starving.', station: 'dwellers', done: (L) => seen(L, 's:guest') },
   { id: 'guardians', title: 'The eight guardians', text: 'Stand before the Ashta Dikpalas, the guardians of the directions.', station: 'dikpalas', done: (L) => seen(L, 'd:dikpalas') },
@@ -84,6 +84,7 @@ export const MISSIONS = [
 ];
 // a mission that waits on a siddhi is shown once the siddhi has come; a story, once the life is old enough for it
 // (once the siddhis are laid down, the missions that need them are put away; the ways out stay)
+const stationOf = (m, L) => m.now?.(L) || m.station; // (a mission of two shrines points at the one still to be seen)
 const shownMission = (m, L) => (!m.after || (L.tapas || 0) >= siddhiById(m.after).need) && (!m.from || L.age >= m.from) && (!m.needs || L.missions[m.needs] === 'done')
   && !(L.tags.renounced && m.after && !m.way);
 // Phase F: what each of the higher worlds shows in deep tapas (Bhagavata 3.11, 5.1; Vishnu Purana 2.7)
@@ -136,7 +137,7 @@ export function lifeView(b) {
           <span class="lh-hunger" id="lifeHunger" aria-label="Hunger"><span>Hunger</span><i></i></span><span class="lh-age" id="lifeAge"></span><span class="lh-hour" id="lifeHour"></span><span class="lh-karma" id="lifeKarma"></span>
           <div class="lh-tejas" id="lifeTejasWrap" hidden><span>Tejas</span><i><b id="lifeTejas"></b></i></div>
           <div class="lh-tapas" id="lifeTapas" hidden><span id="lifeTapasName"></span><i><b id="lifeTapasBar"></b></i><small id="lifeTapasNum"></small></div>
-          <button class="world-narrate" data-lmissions>Missions</button><button class="world-narrate" data-lattire title="Who walks, their clothes and astra (B)">Attire</button><button class="world-narrate lh-keys" data-lkeys aria-label="Keys" title="Keys">?</button><button class="world-narrate lh-gear" data-lsettings aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="lifeSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button></div>
+          <div class="lh-btns"><button class="world-narrate" data-lmissions>Missions</button><button class="world-narrate" data-lattire title="Who walks, their clothes and astra (B)">Attire</button><button class="world-narrate lh-keys" data-lkeys aria-label="Keys" title="Keys">?</button><button class="world-narrate lh-gear" data-lsettings aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="lifeSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button></div></div>
         <div class="life-settings" id="lifeSettings" role="group" aria-label="Settings" hidden><b>Settings</b>
           <div class="ls-row"><span id="lifeSoundLabel">Sound</span><button class="ls-switch" data-lsound role="switch" aria-checked="true" aria-labelledby="lifeSoundLabel"><i></i></button></div></div></div>
       <div class="life-foe" id="lifeFoe" hidden><b id="lifeFoeName"></b><span id="lifeFoeHp" aria-hidden="true"></span></div>
@@ -205,6 +206,7 @@ function show(stage, html, bg, cls = '') {
   stage.className = `janma-stage ${cls}`; stage.style.setProperty('--sky', bg || sky('bhur'));
   stage.innerHTML = html; requestAnimationFrame(() => stage.querySelector('.jm-card')?.classList.add('in'));
   stage.querySelector('button, a.btn')?.focus({ preventScroll: true });
+  const c = stage.querySelector('.jm-card'); if (c) c.scrollTop = 0; // (a long card opens at its title)
 }
 const bars = (g) => `<div class="jm-gunas">${[['s', 'Sattva', 'सत्त्व'], ['r', 'Rajas', 'रजस्'], ['t', 'Tamas', 'तमस्']].map(([k, n, sa]) => { const tot = Math.max(1, g.s + g.r + g.t);
   return `<div class="jg jg-${k}"><span>${n} <span class="sa">${sa}</span></span><i><b style="width:${(Math.max(0, g[k]) / tot) * 100}%"></b></i></div>`; }).join('')}</div>`;
@@ -305,7 +307,7 @@ function live(q) {
   const wake = () => { quietAt = performance.now() + 4000; document.querySelector('.life-ui')?.classList.remove('quiet'); };
   function quiet() {
     const k = `${L.punya}|${L.papa}|${Math.floor(L.age)}|${Math.round(L.prana / 8)}|${(L.hunger || 0) > 70}|${sys?.monsters.active().length || 0}|${!!sys?.siddhis.state.sitting}|${(L.tejas || 0) < 30}`;
-    if (k !== quietKey) { quietKey = k; wake(); }
+    if (k !== quietKey || sys?.siddhis.state.sitting) { quietKey = k; wake(); } // (in tapas the way to the next siddhi stays in sight)
     document.querySelector('.life-ui')?.classList.toggle('quiet', performance.now() > quietAt && ev.hidden && !card.classList.contains('show') && !paused);
   }
   function goal(id, n = 1) {
@@ -338,23 +340,50 @@ function live(q) {
       <ul class="fx-list">${Object.entries(great.need).map(([k, v]) => `<li class="${kept || (h[k] || 0) >= v ? 'done' : ''}"><span>${kept || (h[k] || 0) >= v ? '✦' : '○'} ${esc(NEED_TEXT[k])}</span><small>${Math.floor(kept ? v : h[k] || 0)}/${v}</small></li>`).join('')}</ul>
       <small>${kept ? 'Kept this year' : `A festival of the real calendar: +${GREAT_MERIT} merit while it lasts`}</small></div>`; };
 
-  // ---- the soul's first life: four first steps, shown until they are done (eat, darshan, the first fight, tapas) ----
-  const firstLife = L.n === 1 && !soul.soul().last;
+  // ---- the soul's first steps: four of them, kept with the soul and shown until they are done, whichever life they
+  // are done in (eat, darshan, the first fight, tapas). A soul of three lives or more has found its own feet ----
+  const SO = soul.soul(), FS = SO.steps ??= {}; if (L.seen['h:steps']) FS.all = 1;
+  const learning = home && !FS.all && (SO.lives || 0) < 3;
   const STEPS = [
     ['shrine', 'Find a shrine on your map and stand before it', () => Object.keys(L.seen).some((k) => k.startsWith('d:'))],
     ['eat', 'When hunger shows, eat at home in the village', () => !!L.seen['h:ate']],
     ['fight', 'Meet your first monster: dodge, then strike', () => !!L.seen['h:fought']],
     ['tapas', 'Sit in tapas at Shiva’s shrine', () => (L.tapas || 0) > 0],
   ];
+  const stepDone = ([id, , d]) => !!FS[id] || (d() ? (FS[id] = 1, true) : false);
+  // ---- where to go next, for the gold mark of the map: food when hungry, the village while it is raided, then the
+  // first steps, then the nearest open mission's place (the one being walked to is kept until it is done, so the mark
+  // never swings between two). Looked at twice a second at most: the map asks at every drawing of itself ----
+  const idx = (id) => W.stations.findIndex((s) => s.id === id);
+  let nextI = -1, nextAt = -1e9, nextFor = null;
+  // (Shiva's shrine is a long climb, so it counts as further off than it looks)
+  const farTo = (id) => { const a = w?.aim?.(idx(id)), p = open?.Y?.pos; return a && p ? Math.hypot(a.x - p.x, a.z - p.z) + (id === 'shiva' ? 350 : 0) + (a.beyond || 0) : 1e9; };
+  function nextPlace() {
+    const now = performance.now(); if (now - nextAt < 500 || !w || !open?.Y) return nextI; nextAt = now;
+    const to = (id, why = id) => { nextFor = why; return (nextI = idx(id)); };
+    if (home && (L.hunger || 0) > (L.n === 1 ? 55 : 70)) return to('dwellers'); // hungry: home to eat
+    if (!home) { const m = MISSIONS.find((x) => !x.done(L) && x.station && x.realm === realm && shownMission(x, L)); return to(m ? stationOf(m, L) : 'arrive'); }
+    if (L.missions.village === 'active') return to('dwellers');
+    if (learning && !FS.shrine) { const ids = W.stations.filter((s) => s.kind === 'devata').map((s) => s.id), kept = ids.find((id) => nextFor === 'step:' + id); const id = kept || ids.sort((a, b) => farTo(a) - farTo(b))[0]; return to(id, 'step:' + id); }
+    if (learning && !FS.tapas) return to('shiva', 'step:shiva');
+    const near = MISSIONS.filter((x) => !x.done(L) && x.station && (x.realm || 'bhur') === realm && shownMission(x, L)), kept = near.find((m) => nextFor === m.id + ':' + stationOf(m, L));
+    const m = kept || near.sort((a, b) => farTo(stationOf(a, L)) - farTo(stationOf(b, L)))[0];
+    if (!m) { nextFor = null; return (nextI = -1); } return to(stationOf(m, L), m.id + ':' + stationOf(m, L));
+  }
   function steps() {
     const box = $('lifeSteps'); if (!box) return;
-    if (!firstLife || L.seen['h:steps'] || !home) { box.hidden = true; return; }
-    const done = STEPS.filter(([, , d]) => d()).length;
-    if (done === STEPS.length) { L.seen['h:steps'] = 1; box.hidden = true; gain(50); fx.banner('Your first steps are taken', 'The land is yours to walk', '+50 merit', 'goal'); soul.save(); return; }
-    const key = STEPS.map(([, , d]) => +d()).join('');
-    if (box.dataset.k === key && !box.hidden) return; box.dataset.k = key;
-    box.innerHTML = `<p class="kicker">First steps · ${done}/${STEPS.length}</p><ul class="fx-list">${STEPS.map(([, text, d]) => `<li class="${d() ? 'done' : ''}"><span>${d() ? '✦' : '○'} ${esc(text)}</span></li>`).join('')}</ul>`;
-    box.hidden = false;
+    if (!learning || FS.all) { box.hidden = true; return; }
+    const done = STEPS.filter(stepDone).length;
+    if (done === STEPS.length) { FS.all = 1; L.seen['h:steps'] = 1; box.hidden = true; gain(50); fx.banner('Your first steps are taken', 'The land is yours to walk', '+50 merit', 'goal'); soul.save(); return; }
+    const key = STEPS.map((s) => +stepDone(s)).join('');
+    if (box.dataset.k !== key || box.hidden) { box.dataset.k = key;
+      box.innerHTML = `<p class="kicker">First steps · ${done}/${STEPS.length}</p><ul class="fx-list">${STEPS.map((s) => `<li class="${stepDone(s) ? 'done' : ''}"><span>${stepDone(s) ? '✦' : '○'} ${esc(s[1])}</span></li>`).join('')}</ul><p class="ls-way" hidden><span></span><b></b></p>`;
+      box.hidden = false; }
+    // the way to the place marked on the map, and how far it is
+    const i = nextPlace(), a = i >= 0 && w?.aim?.(i), p = open?.Y?.pos, way = box.querySelector('.ls-way'), n = a && p ? Math.round(Math.hypot(a.x - p.x, a.z - p.z) / 10) * 10 : 0;
+    way.hidden = !(n > 15); if (way.hidden) { way.dataset.k = ''; return; }
+    const name = W.stations[i].title + (a.label ? ` · ${a.label}` : ''), k = name + n; if (way.dataset.k === k) return; way.dataset.k = k;
+    way.firstChild.textContent = name; way.lastChild.textContent = `${n} steps away: follow the gold mark on the small map`;
   }
 
   // every act written with punya: the punya rises from the HUD, and is merit too
@@ -394,13 +423,14 @@ function live(q) {
     // (each part on its own, so a translation can find it)
     tw.title = [`Tejas ${Math.round(L.tejas || 0)}`, `tapas ${Math.floor(L.tapas || 0)}`, nx && `${nx.name} at ${nx.need}`, L.pride && `pride ${L.pride}`].filter(Boolean).join(' · ');
     // sitting in tapas: how near the next siddhi is
+    const tb = strip.querySelector('[data-ltapas]'), sat = !!sys?.siddhis.state.sitting; if (tb && tb.dataset.sat !== String(sat)) { tb.dataset.sat = sat; tb.textContent = sat ? 'Rise from tapas' : 'Sit in tapas'; }
     const tp = $('lifeTapas'), sitting = !!sys?.siddhis.state.sitting && !!nx && !L.tags.renounced; tp.hidden = !sitting;
     if (sitting) { const from = SIDDHIS[SIDDHIS.indexOf(nx) - 1]?.need || 0;
       if ($('lifeTapasName').textContent !== nx.name) $('lifeTapasName').textContent = nx.name;
       $('lifeTapasBar').style.width = `${Math.max(0, Math.min(1, ((L.tapas || 0) - from) / (nx.need - from))) * 100}%`;
       const num = `${Math.floor(L.tapas || 0)} / ${nx.need}`; if ($('lifeTapasNum').textContent !== num) $('lifeTapasNum').textContent = num; }
     // eight years old: the monsters of the land hunt the yatri from now on
-    if (L.age >= SAFE_AGE && !seen(L, 'h:eight')) { L.seen['h:eight'] = 1; if (L.age < SAFE_AGE + 1) toast(`You are ${SAFE_AGE} now`, 'The monsters of the land will hunt you. Dodge (Q) when the red ring shows, then strike (F) while it reels'); }
+    if (L.age >= SAFE_AGE && !seen(L, 'h:eight')) { L.seen['h:eight'] = 1; if (L.age < SAFE_AGE + 1 && SO.taught) /* (one who has yet to be taught is told by the lesson itself) */ toast(`You are ${SAFE_AGE} now`, 'The monsters of the land will hunt you. Dodge (Q) when the red ring shows, then strike (F) while it reels'); }
   }
   const saveSoon = (() => { let k = 0; return () => { if (++k % 25 === 0) soul.save(); }; })();
 
@@ -409,10 +439,10 @@ function live(q) {
     const fest = today();
     card.innerHTML = `<button class="world-card-x" data-lx aria-label="Close">×</button><p class="kicker">Life ${L.n} · ${esc(tithiName(sys?.tithi ?? L.tithi0 ?? 0))}</p><h2>Missions</h2>
       ${greatBox()}${fest ? `<div class="life-fest"><b>Today is ${esc(fest.name)} <span class="sa">${fest.sa}</span></b><span>${esc(fest.text)}</span>${L.seen['v:' + fest.name] ? '<span class="muted">The vow is kept.</span>' : ''}<small>${esc(fest.source)}</small></div>` : ''}
-      <div class="life-fest road-v"><b>The road to Vaikuntha <span class="sa">वैकुण्ठ</span></b><span>Five gates. Miss one, and you are born again.</span>${gateList(L)}</div>
       ${home ? '' : `<div class="life-fest"><b>You are in ${esc(R.name)} <span class="sa">${R.sa}</span></b><span>Bhurloka, the world of action, is where your life is lived. Its years pass here too.</span><button class="btn" data-lhome>${esc(R.home)}</button></div>`}
-      <ul class="life-missions">${MISSIONS.filter((m) => shownMission(m, L)).map((m) => { const here = (m.realm || 'bhur') === realm, d = m.done(L);
-        return `<li class="${d ? 'done' : L.missions[m.id] === 'active' ? 'active' : ''}"><b>${d ? '✦' : '○'} ${esc(m.title)}</b><span>${esc(m.text)}</span>${d ? '' : !here ? `<small class="muted">In ${esc(REALMS[m.realm || 'bhur'].name)}</small>` : m.station ? `<button class="btn" data-lgo="${m.station}">Show on the map</button>` : m.site ? `<button class="btn" data-lsite="${m.site}">Show on the map</button>` : ''}</li>`; }).join('')}</ul>
+      <ul class="life-missions">${MISSIONS.filter((m) => shownMission(m, L)).sort((a, b) => !!a.done(L) - !!b.done(L)).map((m) => { const here = (m.realm || 'bhur') === realm, d = m.done(L);
+        return `<li class="${d ? 'done' : L.missions[m.id] === 'active' ? 'active' : ''}"><b>${d ? '✦' : '○'} ${esc(m.title)}</b><span>${esc(m.text)}</span>${d ? '' : !here ? `<small class="muted">In ${esc(REALMS[m.realm || 'bhur'].name)}</small>` : m.station ? `<button class="btn" data-lgo="${stationOf(m, L)}">Show on the map</button>` : m.site ? `<button class="btn" data-lsite="${m.site}">Show on the map</button>` : ''}</li>`; }).join('')}</ul>
+      <div class="life-fest road-v"><b>The road to Vaikuntha <span class="sa">वैकुण्ठ</span></b><span>Five gates. Miss one, and you are born again.</span>${gateList(L)}</div>
       <h3>Chitragupta’s book so far</h3><ul class="life-ledger">${L.ledger.slice(-8).reverse().map((e) => `<li>${esc(e.note || e.type)}${e.punya ? ` <b>+${e.punya}</b>` : ''}${e.papa ? ` <b class="pp">+${e.papa} papa</b>` : ''}</li>`).join('') || '<li class="muted">Nothing yet.</li>'}</ul>`;
     card.classList.add('show'); card.scrollTop = 0;
   }
@@ -421,13 +451,14 @@ function live(q) {
   // (a story mission passes `after`, called with the option chosen once the player goes on, and may pass `pick`,
   // which answers an option itself instead of recording it: Gajendra's "strike at the crocodile")
   function event(S, { art: pic, after, pick, hide = [] } = {}) {
-    setFrozen(true); L.seen['s:' + S.id] = 1; soul.met(S.id);
+    setFrozen(true); soul.met(S.id);
     // (the options are shown in a new order each time, so the first is not always the right one)
     const order = S.options.map((_, k) => k); for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; } // (Fisher–Yates: every order equally likely)
     ev.innerHTML = `<div class="le-card">${pic ? `<img class="le-art" src="${art(pic)}" alt="" onerror="this.remove()">` : ''}<p class="kicker">${esc(S.story)}</p><p class="jm-text">${esc(S.text)}</p>
       <div class="jm-opts">${order.map((k) => [S.options[k], k]).map(([o, k]) => hide.includes(k) ? '' : `<button class="jm-opt" data-lo="${k}">${esc(o.text)}${o.ripu && o.ripu === soul.soul().samskara?.ripu ? '<small class="jm-pull">An old habit pulls this way</small>' : ''}${o.gain ? `<small class="jm-gain">${esc(o.gain)}</small>` : ''}</button>`).join('')}</div><p class="jm-src">${esc(S.source)}</p></div>`;
-    ev.hidden = false; ev.querySelector('.jm-opt').focus({ preventScroll: true });
+    ev.hidden = false; ev.querySelector('.jm-opt').focus({ preventScroll: true }); ev.querySelector('.le-card').scrollTop = 0;
     ev.onclick = (e) => { const b = e.target.closest('[data-lo]'); if (!b) return; const k = +b.dataset.lo, o = S.options[k];
+      L.seen['s:' + S.id] = 1; // (met once it is answered: a card left open is not yet a guest received)
       if (pick?.(k, o)) return;
       const r = soul.record('choice', { id: S.id, k, option: o }) || {}; if (S.id === 'guest' && o.tags?.includes('dana')) L.hunger = Math.min(95, (L.hunger || 0) + 40); // you gave your own food
       if (S.id === 'upamanyu' && k === 0) L.hunger = Math.min(95, (L.hunger || 0) + 30); // you bore the hunger
@@ -445,7 +476,7 @@ function live(q) {
     setFrozen(true);
     ev.innerHTML = `<div class="le-card">${pic ? `<img class="le-art" src="${art(pic)}" alt="" onerror="this.remove()">` : ''}<p class="kicker">${esc(kicker)}</p>${title ? `<h2>${esc(title)}</h2>` : ''}<p class="jm-text">${esc(text)}</p>
       <div class="jm-opts">${buttons.map(([label], k) => `<button class="jm-opt" data-ls="${k}">${esc(label)}</button>`).join('')}</div>${src ? `<p class="jm-src">${esc(src)}</p>` : ''}</div>`;
-    ev.hidden = false; ev.querySelector('.jm-opt')?.focus({ preventScroll: true });
+    ev.hidden = false; ev.querySelector('.jm-opt')?.focus({ preventScroll: true }); ev.querySelector('.le-card').scrollTop = 0;
     ev.onclick = (e) => { const b = e.target.closest('[data-ls]'); if (!b) return; const fn = buttons[+b.dataset.ls][1]; if (fn?.() === true) return; ev.hidden = true; sync(); hud(); };
     lastEvent = L.played;
   }
@@ -626,7 +657,9 @@ function live(q) {
   function overcome(m) {
     if (L.raidLeft && m.tag in L.raidLeft) L.raidLeft[m.tag] = Math.max(0, L.raidLeft[m.tag] - 1);
     const left = (tag) => sys.monsters.list.some((x) => x !== m && x.tag === tag && x.state !== 'gone' && x.state !== 'dying');
-    if (m.tag === 'village' && !left('village')) { L.missions.village = 'done'; soul.save(); open.timers.push(setTimeout(() => toast('The village is safe', 'Mission complete'), 1500)); }
+    if (m.tag === 'village' && !left('village')) { L.missions.village = 'done'; soul.save(); open.timers.push(setTimeout(() => toast('The village is safe', 'Mission complete', { calm: true }), 1500));
+      // the village's own strip, held back while it was raided, and the guest who comes once it is quiet
+      const back = () => { if (at < 0 || W.stations[at].id !== 'dwellers') return; if (fighting() || !ev.hidden || paused) open?.timers.push(setTimeout(back, 2000)); else onStation(at); }; open.timers.push(setTimeout(back, 7000)); }
     if (m.tag === 'siddha' && !left('siddha') && L.missions.siddha === 'active') {
       L.missions.siddha = 'done'; soul.record('protect', { name: 'the siddha' }); gainTapas(20); L.tejas = TEJAS_MAX; soul.save();
       open.timers.push(setTimeout(() => say({ pic: 'narada', kicker: 'The siddha opens his eyes', title: 'A siddha’s blessing', text: '“The middle air is full of those who would break a yogi’s stillness. You kept them off. Take a little of what I have gathered.” Your tejas is full, and your tapas deepens.', src: 'Bhagavata Purana 5.24.5',
@@ -683,7 +716,7 @@ function live(q) {
     const z = Wx.state.zone, now = performance.now();
     if (z && z !== zone) {
       if (z !== zoneNew) { zoneNew = z; zoneSince = now; }
-      else if (now - zoneSince > 3000) { const first = !zone; zone = z; const C = Wx.CLIMATES[z]; if (!first && C) toast(`${C.name} · ${C.sa}`, C.line); }
+      else if (now - zoneSince > 3000) { const first = !zone; zone = z; const C = Wx.CLIMATES[z]; if (!first && C) toast(`${C.name} · ${C.sa}`, C.line, { calm: true }); }
     } else zoneNew = null;
     const i = sys.hours.day % 6; if (i === ritu) return;
     const first = ritu < 0; ritu = i; Wx.set(i);
@@ -706,7 +739,12 @@ function live(q) {
     at = i; const s = W.stations[i];
     // the gate Bhurloka begins at: its strip is shown the first time in a life, not at every return to the page
     if (home && s.id === 'arrive' && seen(L, 'p:arrive')) return;
-    strip.innerHTML = stationStrip(realm, i).replace('<button class="btn gold" data-wread>', `${!home && s.id === 'arrive' ? `<button class="btn gold" data-lhome>${esc(R.home)}</button>` : ''}${home && s.id === 'shiva' ? '<button class="btn" data-ltapas>Sit in tapas</button>' : ''}${home && s.id === 'vishnu' && !L.tags.arpana && L.age >= 24 ? '<button class="btn" data-larpana>Offer every deed</button>' : ''}${home && s.id === 'vishnu' && mayRenounce() ? '<button class="btn" data-lrenounce>Lay down the siddhis</button>' : ''}${s.kind === 'devata' && L.punya >= 10 ? '<button class="btn" data-loffer>Offer punya</button>' : ''}${home && s.id === 'dwellers' ? '<button class="btn" data-leat>Eat at home</button>' : s.kind === 'devata' ? '<button class="btn" data-leat>Take prasad</button>' : ''}${lureAt(s) ? `<button class="btn lure" data-llure="${lureAt(s)}">${LURES[lureAt(s)].btn}</button>` : ''}<button class="btn ${home || s.id !== 'arrive' ? 'gold' : ''}" data-lread>`).replace('data-wclose', 'data-lclose');
+    // the village raided: nothing else is said or offered there until it is safe
+    if (home && s.id === 'dwellers' && !L.missions.village && L.age >= SAFE_AGE) { L.missions.village = 'active'; raid = villageRaid(); soul.record('errand', { name: PROTECT.village }); toast('Rakshasas raid the village!', 'Strike with F, dodge with Q'); }
+    if (home && s.id === 'dwellers' && L.missions.village === 'active') { strip.classList.remove('show'); if (!seen(L, 'p:dwellers')) { L.seen['p:dwellers'] = 1; soul.record('place', { name: s.title }); } hud(); return; }
+    // (what is done at a place is its gold button; its story, to be read, is a plain one)
+    const main = home && (s.id === 'dwellers' || s.kind === 'devata');
+    strip.innerHTML = stationStrip(realm, i).replace('<button class="btn gold" data-wread>', `${!home && s.id === 'arrive' ? `<button class="btn gold" data-lhome>${esc(R.home)}</button>` : ''}${home && s.id === 'shiva' ? '<button class="btn gold" data-ltapas>Sit in tapas</button>' : ''}${home && s.id === 'vishnu' && !L.tags.arpana && L.age >= 24 ? '<button class="btn" data-larpana>Offer every deed</button>' : ''}${home && s.id === 'vishnu' && mayRenounce() ? '<button class="btn" data-lrenounce>Lay down the siddhis</button>' : ''}${s.kind === 'devata' && L.punya >= 10 ? '<button class="btn" data-loffer>Offer punya</button>' : ''}${home && s.id === 'dwellers' ? '<button class="btn gold" data-leat>Eat at home</button>' : s.kind === 'devata' ? `<button class="btn ${home && s.id === 'shiva' ? '' : 'gold'}" data-leat>Take prasad</button>` : ''}${lureAt(s) ? `<button class="btn lure" data-llure="${lureAt(s)}">${LURES[lureAt(s)].btn}</button>` : ''}<button class="btn ${!main && s.kind !== 'devata' && (home || s.id !== 'arrive') ? 'gold' : ''}" data-lread>`).replace('data-wclose', 'data-lclose');
     strip.classList.add('show');
     if (s.id === 'vishnu' && L.vrata) L.vrata.vishnu = true;
     const lu = lureAt(s); if (lu && !seen(L, 'w:' + lu)) { L.seen['w:' + lu] = 1; toast(LURES[lu].say, LURES[lu].hush, { calm: true }); }
@@ -726,8 +764,7 @@ function live(q) {
     }
     // the village: the raid, then the guest
     if (s.id === 'dwellers') {
-      if (!L.missions.village && L.age >= SAFE_AGE) { L.missions.village = 'active'; raid = villageRaid(); soul.record('errand', { name: PROTECT.village }); toast('Rakshasas raid the village!', 'Strike with F, dodge with Q'); }
-      else if (L.missions.village === 'done' && !seen(L, 's:guest')) event(SITUATIONS.find((x) => x.id === 'guest'));
+      if (L.missions.village === 'done' && !seen(L, 's:guest')) event(SITUATIONS.find((x) => x.id === 'guest'));
       else if (L.age >= 12 && !L.missions.ekachakra) event(sit('ekachakra'), { after: (k) => { if (k === 0) startCart(); else { L.missions.ekachakra = 'declined'; soul.save(); } } });
       else if (L.missions.ekachakra === 'declined') say({ kicker: 'Ekachakra', title: 'Another week, another cart', text: 'The cart for Baka stands loaded again, and another family is weeping.', buttons: [['Go with the cart', startCart], ['Not this week', null]] });
     }
@@ -748,9 +785,17 @@ function live(q) {
   // toasts are on the screen at once: a third sends the oldest away)
   // calm: news that can wait (the day's festival) is held while a monster is coming, so the first fight's lesson and
   // the monster are not hidden behind it; it is told when the fight is over
+  // (the calm ones are told one at a time, each once the screen is clear of the last)
+  const waiting = []; let telling = false;
+  function tell() {
+    if (!open || !waiting.length) { telling = false; return; } telling = true;
+    const clear = !fighting() && ev.hidden && !paused && !loading && !document.querySelector('.life-toast:not(.out), .fx-banner');
+    if (clear) { const [a, b] = waiting.shift(); toast(a, b); }
+    open.timers.push(setTimeout(tell, clear ? 3600 : 700));
+  }
   function toast(title, sub, { calm = false } = {}) {
     if (/^Mission complete/.test(title)) return;
-    if (calm && fighting()) { if (open) open.timers.push(setTimeout(() => toast(title, sub, { calm }), 1500)); return; }
+    if (calm) { if (!waiting.some(([a]) => a === title)) waiting.push([title, sub]); if (!telling) tell(); return; }
     if (/^Mission complete/.test(sub || '')) sub = '';
     const el = document.createElement('div'); el.className = 'life-toast'; el.innerHTML = `<b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
     const ui = document.querySelector('.life-ui'), up = [...(ui?.querySelectorAll('.life-toast:not(.out)') || [])];
@@ -824,18 +869,19 @@ function live(q) {
       finds: home ? { found: (id) => !!L.found?.[id], onFind: (q) => found(q.id), night: () => sys?.hours.night() ?? 0,
         onFollow: () => toast('A lost cow follows you', 'Lead her home to the village') } : null,
       mapPanel: home ? collection : undefined,
-      nextPlace: () => { if (home && (L.hunger || 0) > 70) return W.stations.findIndex((s) => s.id === 'dwellers'); // hungry: home to eat
-        const m = MISSIONS.find((x) => !x.done(L) && x.station && (x.realm || 'bhur') === realm && shownMission(x, L)) || (!home && { station: 'arrive' }); return m ? W.stations.findIndex((s) => s.id === m.station) : -1; },
+      nextPlace,
        // the map: the open missions' sites marked, and a new place found worth a little merit (never karma)
       mapMarks: () => [...(sys?.monsters.beasts?.active() || []).map((m) => ({ kind: 'foe', x: m.pos.x, z: m.pos.z, label: m.K.name })), ...MISSIONS.filter((m) => m.site && !m.done(L) && (m.realm || 'bhur') === realm && shownMission(m, L)).map((m) => { const p = sys?.sites.at(m.site); return p && { kind: 'site', x: p.x, z: p.z, label: m.title }; }).filter(Boolean)],
-      onDiscover: (i, title) => { gain(5); toast('A new place on your map', `${title} · +5 merit`); },
+      onDiscover: (i, title) => { gain(5); toast('A new place on your map', `${title} · +5 merit`, { calm: true }); },
       onStation, onReady: () => lifeVeil.ready(true),
       onLeave: () => { at = -1; strip.classList.remove('show'); card.classList.remove('show'); clearTimeout(darshanT); },
       life: (api) => { open.Y = api.Y; open.ground = api.ground; open.walkable = api.stands; sys = lifeSystem(L, { fast, realm,
         // life comes to you as well: a situation every minute or so, when nothing is attacking and no enemy is near
         onHUD: ({ near }) => { hud(); foe(); quiet(); if (sys?.siddhis.state.sitting && (sitAcc += 0.2) >= 1) { sitAcc -= 1; goal('tapas'); } if (sys?.siddhis.state.sitting && sys.hours.night() > 0.5) greatStep('nightTapas', 0.2); if (home && open?.Y) { if (!open.Y.ride) L.pos = { x: open.Y.pos.x, z: open.Y.pos.z }; travels(); } saveSoon(); sites(); festivals(); riseShown(); visions(); },
         // (a monster slain in self-defence says so with the numbers that rise; one slain protecting others is told)
-        onSlay: (m) => { const whom = PROTECT[m.tag]; soul.record('slay', { what: m.K.name.toLowerCase(), protecting: !!whom, whom }); if (whom) toast(`The ${m.K.name.toLowerCase()} dissolves into light`, `+8 punya: you protect ${whom}`);
+        onSlay: (m) => { const whom = PROTECT[m.tag]; soul.record('slay', { what: m.K.name.toLowerCase(), protecting: !!whom, whom }); 
+          // (the last of an errand's monsters is told; a raid's end has its own banner)
+          if (whom && m.tag !== 'village' && m.tag !== 'siddha' && !sys.monsters.list.some((x) => x !== m && x.tag === m.tag && x.state !== 'gone' && x.state !== 'dying')) toast(`The ${m.K.name.toLowerCase()} dissolves into light`, `+8 punya: you protect ${whom}`);
           // merit for the slaying, more for a long combo, rising from where it fell
           L.seen['h:fought'] = 1; const s = sys.screenOf(m.pos); merit.count('slays'); gain(6 + 2 * Math.max(0, combo - 1), s.behind ? null : s); goal('slays'); overcome(m); },
         onHurt: (m, dmg) => { fx.hurt(dmg); hud(); },
@@ -847,6 +893,8 @@ function live(q) {
           onPerfect: (s) => { fx.perfect(s.x, s.y); merit.count('perfect'); gain(4); goal('perfect'); },
           onDodge: (inTime) => { if (teaching === 1 && inTime) { teaching = 2; coach('Now, while it reels', 'Strike: F'); } },
           onTaught: () => { teaching = 0; L.seen['h:fought'] = 1; coach(); soul.save(); toast('You can defend yourself now', 'More will come as you grow. After each fight, the land is quiet for a while'); },
+          // the lesson not learned yet: the bhuta draws off, and the first step is told again
+          onLesson: () => { teaching = 1; coach('It draws back. Try once more', 'Wait for the red ring to close on you, then dodge: Q'); },
         },
         // the first hunt of a life says how a fight goes
         // the first fight of the soul is taught in two steps: dodge as the ring closes, then strike while it reels
@@ -861,7 +909,7 @@ function live(q) {
           if (seen(L, 'h:hunt')) return; L.seen['h:hunt'] = 1; toast(`${m.K.name} hunts you!`, 'Dodge (Q) when the red ring shows, then strike (F) while it reels'); },
         // the creatures: a line of lore at the first sight of each kind in a life, and the karma of what is done to them
         // (once for the soul, not once a life: a creature's lore is not news in the tenth life)
-        onSight: (a) => { if (seen(L, 'a:' + a.kind)) return; L.seen['a:' + a.kind] = 1; const lore = soul.soul().lore ??= {}; if (lore[a.kind]) return; lore[a.kind] = 1; toast(`${a.K.name} · ${a.K.sa}`, LORE[a.kind]); },
+        onSight: (a) => { if (seen(L, 'a:' + a.kind)) return; L.seen['a:' + a.kind] = 1; const lore = soul.soul().lore ??= {}; if (lore[a.kind]) return; lore[a.kind] = 1; toast(`${a.K.name} · ${a.K.sa}`, LORE[a.kind], { calm: true }); },
         onTend: (a) => { soul.record('tend', { what: a.K.name.toLowerCase() }); greatStep('tend'); toast('You feed the cow', '+3 punya · seva'); goal('tends'); if (today()?.id === 'purnima') vow('Purnima'); hud(); },
         onHarm: (a) => { if (a.harmed) return; a.harmed = true; soul.record('harm', { what: a.K.name.toLowerCase() }); toast(`You struck a ${a.K.name.toLowerCase()}`, '+4 papa · it did you no harm'); hud(); },
         onBitten: () => { toast('A naga bites you!', 'Venom burns: get away, and let it be'); hud(); },
@@ -869,7 +917,7 @@ function live(q) {
         onSpare: (a) => { soul.record('spare', { what: 'naga' }); toast('The naga goes its way', '+2 punya · you stood still'); hud(); },
         // the turning of the hours (the first call only says where the life begins, and is not announced)
         // (only the hours that change the play are told: night, when the bhutas come, and Brahma muhurta)
-        onHour: (p) => { if (!hours++) return; const H = (p.id === 'night' || p.id === 'dawn') && HOUR_TOAST[p.id]; if (H) toast(H[0], H[1].replace('Bhurloka', R.name)); hud(); },
+        onHour: (p) => { if (!hours++) return; const H = (p.id === 'night' || p.id === 'dawn') && HOUR_TOAST[p.id]; if (H) toast(H[0], H[1].replace('Bhurloka', R.name), { calm: true }); hud(); },
         // tapas and the siddhis (Phase B)
         siddhi: {
           onGain,
@@ -940,7 +988,7 @@ function live(q) {
   // told once: the way up Kailasa, at the mountain's foot; and what each vehicle is, the first time it is met
   function travels() {
     if (loading || !ev.hidden) return; const p = open.Y.pos, ride = open.Y.ride?.kind, F = w?.real?.mountain?.foot;
-    const once = (key, title, line) => { if (L.seen[key]) return; L.seen[key] = 1; toast(title, line); };
+    const once = (key, title, line) => { if (L.seen[key]) return; L.seen[key] = 1; toast(title, line, { calm: true }); };
     const S = w?.real?.sacred?.[0]; if (S && Math.hypot(p.x - S.x, p.z - S.z) < S.r - 14) once('h:kshira', 'Kshirasagara, the Ocean of Milk', 'Vishnu rests here on Ananta. No monster comes into the milk');
     if (ride === 'nauka') once('h:nauka', 'The nauka', 'Vishnu is to the south, in the Ocean of Milk. Three islands lie out there too');
     else if (ride === 'rath') once('h:rath', 'The rath', 'Two horses, and the whole land before you. Run with Shift');
@@ -1028,6 +1076,8 @@ function live(q) {
   const onPauseKey = (e) => {
     if (/input|textarea|select/i.test(document.activeElement?.tagName) && !pauseEl.contains(document.activeElement)) return;
     const k = e.key.toLowerCase();
+    // (Esc has closed the map, or is about to; or it closes the settings)
+    if (k === 'escape' && !paused) { if (e.defaultPrevented || open?.Y?.mapOpen) return; if (setPanel && !setPanel.hidden) { e.preventDefault(); settings(false); return; } }
     // a card being read (a place's story, the missions) holds the world still: Esc closes it, and so does reaching for
     // a fight's keys, so a player who opened it mid-fight is never left pressing a strike that cannot land
     if (card.classList.contains('show') && !paused && ev.hidden && (k === 'escape' || /^[fqwasd]$|^arrow/.test(k))) { if (k === 'escape') e.preventDefault(); card.classList.remove('show'); sync(); return; } // (sync at once: the same press strikes)

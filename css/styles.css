@@ -1583,8 +1583,8 @@ body:has(.lp-feed:not([hidden])) .yatri-jump { right: 210px; }
 body.life-dying .yatri-jump, body.birth-on .yatri-jump { display: none; }
 
 /* the quiet HUD (live.js quiet): after a while unchanged, only the realm's name and the prana stay */
-.life-ui .world-head .life-hud > *, .life-ui .world-back, .life-ui .fx-panel { transition: opacity .8s; }
-.life-ui.quiet .world-head .life-hud > :not(.lh-prana), .life-ui.quiet .world-back, .life-ui.quiet .fx-panel { opacity: 0; pointer-events: none; }
+.life-ui .world-head .life-hud > *, .lh-btns > *, .life-ui .world-back, .life-ui .fx-panel { transition: opacity .8s; }
+.life-ui.quiet .world-head .life-hud > :not(.lh-prana):not(.lh-btns), .life-ui.quiet .lh-btns > :not([data-lmissions]), .life-ui.quiet .world-back, .life-ui.quiet .fx-panel { opacity: 0; pointer-events: none; }
 
 /* ---------- the map (worldMap.js): a small round one in the top-right corner, the whole land when opened ---------- */
 .wmap-mini { --mm: 132px; position: absolute; right: 18px; top: 18px; z-index: 7; width: var(--mm); height: var(--mm); padding: 0; border: 0; border-radius: 50%;
@@ -1641,7 +1641,7 @@ body.life-dying .wmap-mini { display: none; }
   .ts-press { display: none; }
 }
 /* the Missions button stays in reach while the quiet HUD fades the rest */
-.life-ui.quiet .world-head .life-hud > [data-lmissions] { opacity: .85; pointer-events: auto; }
+.life-ui.quiet .lh-btns > [data-lmissions] { opacity: .85; pointer-events: auto; }
 /* the first life's first steps: a small list under the HUD, gone once they are done */
 .life-steps { position: absolute; left: 18px; top: 196px; z-index: 6; width: 270px; padding: 10px 14px; border-radius: 12px; background: rgba(25, 12, 10, .72); border: 1px solid rgba(242, 181, 68, .35); font-size: 13.5px; pointer-events: none; }
 .life-steps .kicker { margin: 0 0 6px; }
@@ -1940,7 +1940,31 @@ body:has(.world-card.show) .wmap-mini { visibility: hidden; }
   .tm-item small { max-height: 5.5em; }
 }
 html[lang="ta"] .fx-panel:not(.open) .fx-goals { font-size: 11.5px; }
+/* the HUD's buttons keep a row of their own, so nothing that comes or goes above moves them */
+.lh-btns { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+/* the first steps: where to go now, and how far it is */
+.life-steps .ls-way { margin: 9px 0 0; padding-top: 8px; border-top: 1px solid rgba(201, 143, 60, .5); display: grid; gap: 1px; line-height: 1.35; } .life-steps .ls-way[hidden] { display: none; }
+.life-steps .ls-way span { color: var(--gold-hi); font-weight: 600; font-size: 15px; } .life-steps .ls-way b { font-weight: 400; color: var(--ink); }
+/* a card that scrolls: its frame is a real border, so what scrolls is cut off inside it and never runs over the lines */
+.le-card { border-width: 24px; padding: 14px 22px 10px; } .jm-card { border-width: 24px; padding: 18px clamp(8px, 4vw, 34px) 14px; } .world-card { border-width: 13px; }
+.fx-pop.merit.second { margin-top: 26px; }
+/* a finger needs 44 pixels: the life's buttons on a touch screen, and on any narrow one */
+@media (pointer: coarse), (max-width: 720px) {
+  .life-ui .life-hud .lh-btns .world-narrate { min-height: 44px; min-width: 44px; } .life-ui .world-strip .btn, .life-missions .btn, .world-card .btn { min-height: 44px; } .ws-x, .world-card-x, .wmap-x, .wr-x { width: 44px; height: 44px; }
+}
+@media (max-width: 720px) { .le-card { border-width: 20px; padding: 12px 9px 7px; } .jm-card { border-width: 20px; padding: 14px 9px 10px; } }
+@media (orientation: landscape) and (max-height: 520px) { .life-event .le-card { border-width: 18px; padding: 8px 15px 5px; } .jm-card { border-width: 18px; padding: 8px 15px; } }
 /* Tamil letters are wide and tall: a size down, and more room between the lines */
 html[lang="ta"] :is(.btn, .world-narrate, .jm-opt, .wr-row button) { font-size: 14px; } html[lang="ta"] .jm-text { font-size: 17px; line-height: 1.75; }
 html[lang="ta"] :is(h1, h2, .world-loading, .fx-banner b) { font-weight: 700; }
 html[lang="hi"] h1, html[lang="hi"] h2, html[lang="ta"] h1, html[lang="ta"] h2 { line-height: 1.35; }
+
+/* a place's strip on a phone held upright: its name on one line, the close button in the corner, and what can be done
+   there below, on as many lines as it needs */
+@media (max-width: 640px) and (orientation: portrait) {
+  .life-ui .world-strip { top: 212px; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px 14px; }
+  .life-ui .world-strip .ws-text { padding-right: 48px; min-height: 34px; display: flex; align-items: center; }
+  .life-ui .world-strip .ws-act { flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+  .life-ui .world-strip .btn { padding: 7px 13px; font-size: 14px; flex: 1 1 auto; justify-content: center; text-align: center; }
+  .life-ui .world-strip .ws-x { position: absolute; top: 8px; right: 8px; }
+}

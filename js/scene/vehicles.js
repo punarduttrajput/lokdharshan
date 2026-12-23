@@ -191,6 +191,7 @@ export function createVehicles({ scene, own, real, Y, container, glow, sound }) 
   }
   return {
     list, drive, update, leave, use,
+    boats: () => list.filter((v) => v.kind === 'nauka' && v !== Y.ride).map((v) => ({ x: v.pos.x, z: v.pos.z, label: names().nauka })),
     marks: () => list.filter((v) => v !== Y.ride).map((v) => ({ kind: 'ride', x: v.pos.x, z: v.pos.z, label: names()[v.kind], hidden: true })),
     dispose() { gone = true; removeEventListener('keydown', onKey); list.forEach((v) => v.team.forEach((b) => b.dispose())); ui.remove(); },
   };
