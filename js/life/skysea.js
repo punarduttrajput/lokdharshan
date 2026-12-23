@@ -3,14 +3,19 @@
 // land's monsters (monsters.js): hunt, wind-up (a red ring that closes), lunge, and open for a moment after; and the
 // same names for it, so the HUD, the astras and the siddhis treat them alike (system.js joins the two).
 // The yatri looses arrows of light (F) and surges out of the way (Q). The bow serves on the rath as well.
-// The bodies are Sculta's (tools/models/sea_monsters.sculta, sky_monsters.sculta); the funnel, the spray and the
-// arrows are drawn here.
+// The makara and the timingila are made in Blender (tools/models/blender/sea_monsters.py), and bend as they swim (SWIM); the
+// seizer of shadows, the khechara and the demon in the whirlwind have skeletons (monsterFigure.js). The funnel, the spray
+// and the arrows are drawn here.
 import * as THREE from 'three';
 import { loadArch, archCopy } from '../scene/arch.js';
 import { KINDS } from './kinds.js';
+import { loadFigure, makeFigure } from './monsterFigure.js';
 
 const GOLD = new THREE.Color('#ffd77a'), SQUASH = 0.18, RANGE = 80, ARROW = 105;
-const FILE = { sea: 'sea_monsters', sky: 'sky_monsters' };
+// the bodies with skeletons: how far over the monster's place each stands (its hips there, or its waist at the water)
+const BODY = { khechara: -2.5, chhayagraha: -5.1, chakravata: -6.2 }, FIG = { khechara: 'khechara', chhayagraha: 'chhaya', chakravata: 'chakravata' };
+// the swimmer's bend: a wave that runs down the body, nothing at the head and most at the tail (z0: where it begins, len: to its end)
+const SWIM = { makara: { z0: 1.6, len: 8, amp: 1.5, k: 0.62 }, timingila: { z0: 1, len: 12, amp: 2.3, k: 0.36 } };
 // how each one moves. reach: how near its blow must fall; lt: seconds of the lunge, hit: the part of it when it strikes;
 // rest: seconds between its attacks; near: how close it comes before it winds up; open: how long it reels;
 // mid: the height of its body's middle over its place; sea: it keeps to the water
@@ -19,7 +24,7 @@ const MOVE = {
   timingila: { sea: true, reach: 7, lt: 0.9, hit: 0.5, rest: 3.2, near: 26, open: 2.6, mid: 0.6, scale: 1.35, from: 70 },
   khechara: { reach: 6, lt: 0.7, hit: 0.75, rest: 2.6, near: 24, open: 1.9, mid: 0.2, scale: 1.5, from: 75 },
   chakravata: { reach: 8.5, lt: 0.8, hit: 0.9, rest: 3.4, near: 34, open: 2.4, mid: -2, scale: 1.7, from: 85 },
-  chhayagraha: { sea: true, reach: 26, lt: 0.5, hit: 0.7, rest: 1.6, near: 18, open: 2.6, mid: 9, scale: 2.6, from: 55 },
+  chhayagraha: { sea: true, reach: 26, lt: 0.5, hit: 0.7, rest: 1.6, near: 18, open: 2.6, mid: 5, scale: 2.6, from: 55 },
 };
 const ease = (k, dt) => 1 - Math.exp(-k * dt), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
@@ -72,21 +77,23 @@ export function createSkySea({ scene, own, time, camera, renderer, container, gl
   }
   function figure(kind) {
     const mv = MOVE[kind], group = new THREE.Group(), body = new THREE.Group(), mats = [], seen = new Map(); group.rotation.order = 'YXZ'; group.add(body); body.scale.setScalar(mv.scale); scene.add(group);
-    const f = { group, body, mats, U: { uFlash: { value: 0 } } };
+    const f = { group, body, mats, U: { uFlash: { value: 0 }, uSwim: { value: new THREE.Vector2(0, 1) } } };
     // (each has its own copies of the model's materials: a blow's flash and a fading are its alone)
-    const put = (at, part) => loadArch(FILE[KINDS[kind].where]).then((gl) => {
+    const put = (at, part, bend) => loadArch('sea_monsters').then((gl) => {
       if (gone || f.freed) return; const m = archCopy(gl, { part }); if (!m) return;
-      m.traverse((o) => { if (!o.isMesh) return; let q = seen.get(o.material); if (!q) { q = o.material.clone(); q.userData.e = q.emissive.clone(); q.userData.i = /^bloom/.test(q.name) ? 2 : 1; q.emissiveIntensity = q.userData.i; seen.set(o.material, q); mats.push(q); } o.material = q; });
+      m.traverse((o) => { if (!o.isMesh) return; let q = seen.get(o.material); if (!q) { q = o.material.clone(); const was = o.material.onBeforeCompile, key = o.material.customProgramCacheKey;
+        q.onBeforeCompile = (sh, r) => { was?.call(o.material, sh, r); if (!bend) return; const W = SWIM[kind]; sh.uniforms.uSwim = f.U.uSwim; sh.vertexShader = 'uniform vec2 uSwim;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  { float d = clamp((${W.z0.toFixed(1)} - position.z) / ${W.len.toFixed(1)}, 0., 1.2); transformed.x += sin(position.z * ${W.k.toFixed(2)} + uSwim.x) * d * d * ${W.amp.toFixed(2)} * uSwim.y; }`); };
+        q.customProgramCacheKey = () => (key ? key.call(o.material) : '') + (bend ? 'swim-' + kind : 'beast'); q.userData.e = q.emissive.clone(); q.userData.i = /^bloom/.test(q.name) ? 2 : 1; q.emissiveIntensity = q.userData.i; seen.set(o.material, q); mats.push(q); } o.material = q; });
       at.add(m);
     }).catch((err) => console.warn('A monster did not load.', err));
     if (kind === 'makara' || kind === 'timingila') {
-      const T_ = kind === 'timingila'; put(body, kind);
-      f.tail = add3(body, 0, 0, T_ ? -5 : -1.9); put(f.tail, `${kind}_tail`); f.jaw = add3(body, 0, T_ ? -0.7 : -0.1, T_ ? 2.2 : 1.7); put(f.jaw, `${kind}_jaw`);
-    } else if (kind === 'khechara') {
-      put(body, 'khechara'); f.wings = [1, -1].map((s) => { const side = add3(body, s * 0.55, 0.45, -0.45); side.scale.x = s; const w = add3(side, 0, 0, 0); put(w, 'khechara_wing'); return w; });
-    } else if (kind === 'chakravata') { f.head = add3(body, 0, 0, 0); put(f.head, 'chakra_head'); f.fun = funnel(); body.add(f.fun.g); }
-    else {
-      put(body, 'chhaya'); f.arms = [1, -1].map((s) => { const side = add3(body, s * 1.25, 3.3, 0); side.scale.x = s; const w = add3(side, 0, 0, 0); put(w, 'chhaya_arm'); return w; });
+      const T_ = kind === 'timingila'; put(body, kind, true); f.jaw = add3(body, 0, T_ ? -0.7 : -0.1, T_ ? 2.2 : 1.7); put(f.jaw, `${kind}_jaw`);
+    } else {
+      f.head = add3(body, 0, BODY[kind], 0); loadFigure(FIG[kind]).then((S) => { if (gone || f.freed) return; f.model = makeFigure(S, FIG[kind]); f.head.add(f.model.object); }).catch((err) => console.warn('A monster did not load.', err));
+      if (kind === 'chakravata') { f.fun = funnel(); body.add(f.fun.g); }
+    }
+    if (kind === 'chhayagraha') {
       // the grip: a rope of shadow from its hands to the viman
       f.grip = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 0.35, 1, 10, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#2a1244', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); f.grip.visible = false; scene.add(f.grip);
     }
@@ -95,8 +102,8 @@ export function createSkySea({ scene, own, time, camera, renderer, container, gl
     f.ring = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, depthTest: kind === 'makara' || kind === 'timingila', opacity: 0, side: THREE.DoubleSide })); f.ring.renderOrder = 5; scene.add(f.ring);
     return f;
   }
-  function release(m) { const f = m.f; f.freed = true; scene.remove(f.group, f.ring); f.mats.forEach((q) => q.dispose()); f.aura.material.dispose(); f.ring.material.dispose(); f.fun?.free(); if (f.grip) { scene.remove(f.grip); f.grip.geometry.dispose(); f.grip.material.dispose(); } }
-  const fade = (m, a) => { for (const q of m.f.mats) { q.transparent = a < 1; q.opacity = a; } m.f.aura.material.opacity = 0.22 * a; if (m.f.fun) { m.f.fun.U.uA.value = a; m.f.fun.veils.forEach((v) => { v.material.opacity = 0.6 * a; }); } };
+  function release(m) { const f = m.f; f.freed = true; scene.remove(f.group, f.ring); f.mats.forEach((q) => q.dispose()); f.aura.material.dispose(); f.ring.material.dispose(); f.model?.dispose(); f.fun?.free(); if (f.grip) { scene.remove(f.grip); f.grip.geometry.dispose(); f.grip.material.dispose(); } }
+  const fade = (m, a) => { m.alpha = a; for (const q of m.f.mats) { q.transparent = a < 1; q.opacity = a; } m.f.aura.material.opacity = 0.22 * a; if (m.f.fun) { m.f.fun.U.uA.value = a; m.f.fun.veils.forEach((v) => { v.material.opacity = 0.6 * a; }); } };
 
   function add(kind, x, z, extra = {}) {
     const K = KINDS[kind], mv = MOVE[kind], y = mv.sea ? WL - 12 : Y.pos.y + 10;
@@ -188,14 +195,14 @@ export function createSkySea({ scene, own, time, camera, renderer, container, gl
     if (dt > 0) { if (m.state !== 'lunge' || m.kind === 'khechara') m.yaw = turnTo(m.yaw, m.state === 'hunt' && m.mv.sea && m.kind !== 'chhayagraha' || m.state === 'home' ? along : toYou, ease(6, dt)); m.last.copy(m.pos); }
     const want = m.lean || (wind && m.kind === 'makara' ? -0.45 * k : 0); m.tilt += (want - m.tilt) * ease(14, dt); m.roll += ((open ? Math.sin(t * 5 + m.a) * 0.4 : 0) - m.roll) * ease(5, dt);
     const g = f.group; g.position.copy(m.pos); g.rotation.set(m.tilt, m.yaw, m.roll); g.visible = !m.mv.sea || m.pos.y > WL - 11;
-    if (f.tail) { const w = 3 + Math.min(6, sp * 0.3); m.sw = (m.sw || 0) + dt * w; f.tail.rotation.y = Math.sin(m.sw) * 0.35; f.tail.rotation.x = m.state === 'lunge' ? -0.3 : 0; f.jaw.rotation.x += ((m.state === 'lunge' ? 0.75 : wind ? 0.6 * k : open ? 0.3 : 0.06) - f.jaw.rotation.x) * ease(10, dt);
+    if (f.jaw) { const w = 2.6 + Math.min(6, sp * 0.3); f.U.uSwim.value.x += dt * w; f.U.uSwim.value.y += ((m.state === 'lunge' ? 1.5 : wind ? 0.5 : 1) - f.U.uSwim.value.y) * ease(5, dt); f.jaw.rotation.x += ((m.state === 'lunge' ? 0.75 : wind ? 0.6 * k : open ? 0.3 : 0.06) - f.jaw.rotation.x) * ease(10, dt);
       if (m.pos.y > WL - 2.8 && sp > 5 && Math.random() < dt * 16) burst(m.pos.x + Math.sin(m.yaw) * 4, WL + 0.15, m.pos.z + Math.cos(m.yaw) * 4, 2, { r: 1.2, up: 2.4, out: 2, size: 0.45, life: 0.7, g: 8 }); }
-    if (f.wings) { m.fl = (m.fl || 0) + dt * (wind ? 6 : m.state === 'lunge' ? 2 : open ? 15 : 8); const a = m.state === 'lunge' ? -0.25 : wind ? 0.55 + Math.sin(m.fl) * 0.25 : Math.sin(m.fl) * 0.55 + 0.12; f.wings.forEach((w) => { w.rotation.z = a; w.rotation.y = m.state === 'lunge' ? 0.55 : 0; }); f.body.rotation.x = m.state === 'lunge' ? 0.35 : wind ? -0.5 : 0; }
-    if (f.fun) { f.head.rotation.x = open ? 0.5 : wind ? -0.25 : 0; f.head.position.y = Math.sin(t * 2.2) * 0.3 - (open ? 1.2 : 0); f.fun.veils.forEach((v, i) => { v.rotation.y -= dt * (i ? 6 : 4) * (wind ? 1.8 : 1); }); f.fun.U.uK.value += ((open ? 0.6 : wind ? 1.5 : 1) - f.fun.U.uK.value) * ease(4, dt); }
-    if (f.arms) {
-      const up = wind ? 0 : m.state === 'lunge' ? -0.5 : open ? 1.9 : 0.9 + Math.sin(t * 1.7) * 0.15; f.arms.forEach((w) => { w.rotation.z += (-up * 0.8 - w.rotation.z) * ease(7, dt); w.rotation.x += ((open ? 0.9 : 0.15) - w.rotation.x) * ease(7, dt); });
+    // (the clips say the rest: a wind-up, a blow, a reel, a fall)
+    if (f.model) { const dur = { wind: m.K.wind, lunge: m.mv.lt, open: m.stun || m.mv.open, dying: 2.2 }[m.state] || 1; f.model.pose(m.calm ? 'home' : m.state, clamp(m.t / dur), Math.min(sp, 30) / m.mv.scale, dt, t, f.U.uFlash.value, m.alpha ?? 1); }
+    if (f.fun) { f.head.position.y = BODY.chakravata + Math.sin(t * 2.2) * 0.3 - (open ? 1.2 : 0); f.fun.veils.forEach((v, i) => { v.rotation.y -= dt * (i ? 6 : 4) * (wind ? 1.8 : 1); }); f.fun.U.uK.value += ((open ? 0.6 : wind ? 1.5 : 1) - f.fun.U.uK.value) * ease(4, dt); }
+    if (f.grip) { // from her two hands, held up before her
       const grip = wind && Y.ride; f.grip.visible = !!grip;
-      if (grip) { const y = m.pos.y + 7.6 * m.mv.scale; f.grip.position.set(m.pos.x, y, m.pos.z); v3.set(T.x - m.pos.x, T.y - 1 - y, T.z - m.pos.z); const l = v3.length(); f.grip.quaternion.setFromUnitVectors(UP, v3.normalize()); f.grip.scale.set(1 + Math.sin(t * 9) * 0.12, l, 1 + Math.cos(t * 8) * 0.12); f.grip.material.opacity = 0.35 + 0.3 * k; }
+      if (grip) { const y = m.pos.y + 13, fx = m.pos.x + Math.sin(m.yaw) * 4.6, fz = m.pos.z + Math.cos(m.yaw) * 4.6; f.grip.position.set(fx, y, fz); v3.set(T.x - fx, T.y - 1 - y, T.z - fz); const l = v3.length(); f.grip.quaternion.setFromUnitVectors(UP, v3.normalize()); f.grip.scale.set(1 + Math.sin(t * 9) * 0.12, l, 1 + Math.cos(t * 8) * 0.12); f.grip.material.opacity = 0.35 + 0.3 * k; }
     }
     const fl = f.U.uFlash; fl.value = Math.max(0, fl.value - real_ * 2.5); const hot = fl.value * 0.9 + (dying ? 0.7 : 0);
     for (const q of f.mats) { q.emissive.copy(q.userData.e).lerp(GOLD, Math.min(1, hot)); q.emissiveIntensity = q.userData.i + hot * 0.4; }
@@ -246,7 +253,7 @@ export function createSkySea({ scene, own, time, camera, renderer, container, gl
   }
   function stir(dt, { ok, age, night }) {
     const on = list.some((m) => foe(m) && m.state !== 'home'); if (fighting && !on) quiet = Math.max(quiet, 26 + Math.random() * 14); fighting = on;
-    const z = zone(); if (z) for (const w of ['sea', 'sky']) if (!wake.has(w) && (w === z || z === 'sky')) { wake.add(w); loadArch(FILE[w]).catch(() => {}); }
+    const z = zone(); if (z) for (const w of ['sea', 'sky']) if (!wake.has(w) && (w === z || z === 'sky')) { wake.add(w); (w === 'sea' ? Promise.all([loadArch('sea_monsters'), loadFigure('chhaya')]) : Promise.all([loadFigure('khechara'), loadFigure('chakravata')])).catch(() => {}); }
     if (!ok || !z) { quiet = Math.max(quiet, 9); return; } if (on || (quiet -= dt * (night ? 1.6 : 1)) > 0) return;
     if (z === 'sea' && real.moorings.some((q) => Math.hypot(q.x - Y.pos.x, q.z - Y.pos.z) < 45)) { quiet = 3; return; } // (never at a jetty)
     quiet = Math.max(18, 40 - age * 0.35) + Math.random() * 12; const q = Math.random(), over = z === 'sky' && deep(Y.pos.x, Y.pos.z, 2.5) && Y.pos.y < 100;

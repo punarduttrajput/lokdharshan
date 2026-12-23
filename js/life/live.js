@@ -778,7 +778,7 @@ function live(q) {
 
   // ---- the world, with the life running in it ----
   // the rakshasa's figure is asked for at once, so the veil waits for it too
-  if (home) import('./rakshasaFigure.js').then(({ loadRakshasa }) => loadRakshasa()).catch(() => {});
+  if (home) import('./monsterFigure.js').then(({ loadFigure }) => Promise.all(['rakshasa', 'bhuta'].map(loadFigure))).catch(() => {});
   // (travel while this world is still loading mounts another life in its place: this load, superseded, stands down)
   const mine = open, current = () => stage.isConnected && open === mine;
   // (the veil is let reach the screen before the world is built: building it holds the page still for some seconds, and

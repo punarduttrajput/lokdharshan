@@ -6,17 +6,18 @@
 // darkest nights). The rpg skill's targets, checked by the test: a normal monster falls in 2-4 strikes and the yatri
 // survives 5-8 of its blows; a weak one falls in 1-2 and its blows are light; a heavy one takes 3-5 and hits hard.
 export const KINDS = {
-  // (a rakshasa, and Baka, walk as the sculpted figure once it has loaded: rakshasaFigure.js; figure: its tint)
-  rakshasa: { name: 'Rakshasa', sa: 'राक्षस', color: '#ff3b2a', hp: 3, dmg: 15, speed: 7, lunge: 26, aggro: 30, scale: 1.35, wind: 0.8, figure: true, role: 'normal',
+  // (figure: which of the bodies it has, once it has loaded: monsterFigure.js; tint: its colour, if not the body's own)
+  rakshasa: { name: 'Rakshasa', sa: 'राक्षस', color: '#ff3b2a', hp: 3, dmg: 15, speed: 7, lunge: 26, aggro: 30, scale: 1.35, wind: 0.8, figure: 'rakshasa', role: 'normal',
     // the fire it breathes from further off: the breath drawn in (wind), the seconds it pours, its burn, the rest between
     fire: { wind: 1.15, pour: 1.5, dmg: 13, rest: 7 } },
   // (a bhuta, of Shiva's ganas and the restless dead, is pale as the ash of the burning ground, with a cold blue light)
-  bhuta: { name: 'Bhuta', sa: 'भूत', color: '#a9bcd8', hp: 2, dmg: 9, speed: 9, lunge: 30, aggro: 24, scale: 1.05, wind: 0.6, role: 'weak' },
+  bhuta: { name: 'Bhuta', sa: 'भूत', color: '#a9bcd8', hp: 2, dmg: 9, speed: 9, lunge: 30, aggro: 24, scale: 1.05, wind: 0.6, figure: 'bhuta', role: 'weak' },
   // Phase D: the vetala that wakes on the darkest nights (slow, and its blow is heavy), and the yaksha who keeps the
-  // lake: no monster at all, he never hunts and cannot be struck
-  vetala: { name: 'Vetala', sa: 'वेताल', color: '#b8ff9a', hp: 4, dmg: 20, speed: 5.5, lunge: 22, aggro: 26, scale: 1.2, wind: 1.0, role: 'heavy' },
+  // lake: no monster at all, he never hunts and cannot be struck. (hangs: it waits head down in a dead tree of its own,
+  // as the vetala of the Vetala-panchavimshati hung from his, and drops when the yatri comes near)
+  vetala: { name: 'Vetala', sa: 'वेताल', color: '#b8ff9a', hp: 4, dmg: 20, speed: 5.5, lunge: 22, aggro: 26, scale: 1.2, wind: 1.0, figure: 'vetala', hangs: true, role: 'heavy' },
   // Baka, who waits in his grove for Ekachakra's cart: he is Bhima's to end, not the yatri's (Mahabharata, Adi Parva)
-  baka: { name: 'Baka', sa: 'बक', color: '#c2281a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 2.6, wind: 1, friend: true, figure: '#d9a08a' },
+  baka: { name: 'Baka', sa: 'बक', color: '#c2281a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 2.6, wind: 1, friend: true, figure: 'rakshasa', tint: '#d9a08a' },
   yaksha: { name: 'Yaksha', sa: 'यक्ष', color: '#ffe08a', hp: 99, dmg: 0, speed: 1, lunge: 0, aggro: 0, scale: 1.5, wind: 1, friend: true },
   // the ocean and the sky, met from the nauka and the viman (skysea.js says how each moves; where: which file holds its
   // body; lore: told at the first of its kind). The named ones of the stories, Panchajana, Trinavarta and Simhika, are
