@@ -904,9 +904,11 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   bloom.enabled = (!real || !!real.bloom) && !gfxLow();
   // worlds lit by jewels, lava or stars keep a bloom of their own
   if (real?.bloom) [bloom.strength, bloom.radius, bloom.threshold] = real.bloom;
+  // (a fourth number: the brightest a point counts for, so the sun's own image in polished marble does not flood the view)
+  if (real?.bloom?.[3]) { const m = bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('texture2D( tDiffuse, vUv )', `min(texture2D( tDiffuse, vUv ), vec4(${real.bloom[3].toFixed(1)}))`); m.needsUpdate = true; }
   // with the bloom off (a daylit world, Graphics: Low, or given up as it runs) the frame is drawn straight (post.js)
   // (the film grade for a free walk: post.js. Without the composer, on a phone or Low, the stage gets a CSS grade)
-  const composer = post(renderer, scene, camera, bloom, { grade: !!Y });
+  const composer = post(renderer, scene, camera, bloom, { grade: !!Y, warm: real?.warm ?? 1 });
   container.classList.toggle('graded', !!Y && !bloom.enabled);
   // a sunlit world's air (air.js): the mist in its valleys and the sun's glare and shafts, at no cost of a pass
   const airFx = real?.air ? createAir({ scene, own, glowTex }, real.air, { lite: gfxLite() }) : null;
@@ -1087,22 +1089,25 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     lite = true; renderer.shadowMap.enabled = false; bloom.enabled = false; if (waterFx) waterFx.off = true; container.classList.toggle('graded', !!Y);
     scene.traverse((o) => [].concat(o.material || []).forEach((m) => { m.needsUpdate = true; }));
   }
+  // (between the mirror and the shadows: the bloom, whose full-screen passes cost more than either on a laptop's own graphics)
+  const dropBloom = () => { bloom.enabled = false; container.classList.toggle('graded', !!Y); };
   const area = () => container.clientWidth * container.clientHeight;
-  const keepFit = () => saveFit(world.id, area(), { pr: renderer.getPixelRatio(), lite, off: !!waterFx?.off });
-  const applyFit = () => { const f = fitFor(world.id, area()); if (!f) return false; if (f.off && waterFx) waterFx.off = true; if (f.lite) goLite(); if (f.pr < renderer.getPixelRatio()) setPR(Math.max(1, f.pr)); return true; };
+  const keepFit = () => saveFit(world.id, area(), { pr: renderer.getPixelRatio(), lite, off: !!waterFx?.off, plain: !bloom.enabled });
+  const applyFit = () => { const f = fitFor(world.id, area()); if (!f) return false; if (f.off && waterFx) waterFx.off = true; if (f.plain && bloom.enabled) dropBloom(); if (f.lite) goLite(); if (f.pr < renderer.getPixelRatio()) setPR(Math.max(1, f.pr)); return true; };
   // the quality chosen behind the veil: a few frames are timed, and what is too slow given up, all at once if far too
   // slow; true once a measure changes nothing (or after seven seconds). A device already measured starts from its fit
   let known = false, fitEnd = 0, skip = 0, fitPrev = 0, fitFt = [];
   function fit(t) {
     if (!fitEnd) { fitEnd = t + 7; skip = 2; }
-    if (skip-- > 0) { fitPrev = t; return known && skip < 0; }
+    if (skip-- > 0) { fitPrev = t; if (!fitFt.length) fitEnd = Math.max(fitEnd, t + 3); return known && skip < 0; } // (the first frames, when the shaders are made ready, may take seconds: not counted)
     if (known) return true;
     fitFt.push(t - fitPrev); fitPrev = t; if (fitFt.length < 5) return t > fitEnd;
     const fps = 1 / Math.max(1e-4, fitFt.sort((a, b) => a - b)[2]), pr = renderer.getPixelRatio(), auto = gfxChoice() === 'auto'; fitFt = []; skip = 2;
     if (fps >= 45) { keepFit(); return true; }
-    if (auto && fps < 18 && !lite) { goLite(); if (pr > 1) setPR(1); }
+    if (auto && fps < 18 && !lite) { if (bloom.enabled) { dropBloom(); if (waterFx) waterFx.off = true; } else goLite(); if (pr > 1) setPR(1); }
     else if (auto && waterFx?.mirror && !waterFx.off) waterFx.off = true;
     else if (pr > 1) setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25)));
+    else if (auto && fps < 30 && bloom.enabled) dropBloom();
     else if (auto && fps < 30 && !lite) goLite();
     else { keepFit(); return true; }
     keepFit(); return t > fitEnd;
@@ -1120,6 +1125,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // (Graphics: Auto: the water's mirror goes first, as it costs the same at any size: water.js)
     if (fps < 45 && waterFx?.mirror && !waterFx.off && gfxChoice() === 'auto') { waterFx.off = true; keepFit(); }
     else if (fps < 45 && pr > 1) { ceil = pr; setPR(Math.max(1, pr - (fps < 30 ? 0.5 : 0.25))); keepFit(); }
+    else if (fps < 30 && gfxChoice() === 'auto' && bloom.enabled) { dropBloom(); keepFit(); }
     else if (fps < 30 && gfxChoice() === 'auto' && !lite) { goLite(); keepFit(); }
     else if (fps > 57 && pr < PR_MAX && pr + 0.25 < ceil) { setPR(Math.min(PR_MAX, pr + 0.25)); keepFit(); }
     else probe.from = t + 5; // steady: look again in a while

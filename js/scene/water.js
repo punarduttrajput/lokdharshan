@@ -90,7 +90,7 @@ vec3 flowPhase() { float p0 = fract(uWT * .3), p1 = fract(uWT * .3 + .5); return
 
   // ---- the mirror (after three.js's Reflector: the eye reflected in the plane, its near plane tilted to the water's
   // so nothing under the water is drawn) ----
-  let rt = null;
+  let rt = null, gone = false; // (gone: there was a mirror, and it was given up)
   const mirror = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4();
   const N0 = new THREE.Vector3(0, 1, 0), P0 = new THREE.Vector3(), cp = new THREE.Vector3(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), rot = new THREE.Matrix4();
   const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
@@ -161,6 +161,7 @@ vec3 flowPhase() { float p0 = fract(uWT * .3), p1 = fract(uWT * .3 + .5); return
     },
     get mirror() { return !!rt; },
     // (Graphics: Auto, when the frame rate cannot keep up: lokaWorld's adapt gives the mirror up first)
-    set off(v) { if (v && rt) { rt = null; U.uReflOn.value = 0; } },
+    get off() { return gone; },
+    set off(v) { if (v && rt) { rt = null; gone = true; U.uReflOn.value = 0; } },
   };
 }

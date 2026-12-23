@@ -35,26 +35,27 @@ export const SKY_TEXEL = `vec4 skyTexel(sampler2D map, vec3 d){
 // fine moving grain; tint: the season's cast (weather.js). One full-screen pass, only where the bloom's composer
 // already draws (without it, the same look comes from a CSS filter and a vignette overlay: lokaWorld.js) ----
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uVig: { value: 0.55 }, uGrain: { value: 0.035 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uWarm: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain; uniform vec3 uTint; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain, uWarm; uniform vec3 uTint; varying vec2 vUv;
   void main() {
     vec4 s = texture2D(tDiffuse, vUv); vec3 c = s.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c *= mix(vec3(0.92, 0.99, 1.06), vec3(1.08, 1.0, 0.88), smoothstep(0.15, 0.85, l));
-    c = (c - 0.5) * 1.08 + 0.5; c = mix(vec3(l), c, 0.92); c *= uTint;
-    vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.5;
+    c *= mix(vec3(1.), mix(vec3(0.92, 0.99, 1.06), vec3(1.08, 1.0, 0.88), smoothstep(0.15, 0.85, l)), uWarm);
+    c = (c - 0.5) * 1.08 + 0.5; c = mix(vec3(l), c, mix(1.16, 0.92, uWarm)); c *= uTint;
+    vec2 d = vUv - 0.5; c *= 1.0 - uVig * (0.35 + 0.65 * uWarm) * dot(d, d) * 1.5;
     float n = fract(sin(dot(vUv * 1000.0 + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453); c += (n - 0.5) * uGrain;
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), s.a);
   }`,
 };
 
+// warm: how much of the split tone is laid on (Vaikuntha's marble keeps its white, its colours their fullness)
 // grade: the film grade above (the walking worlds ask for it; the cosmos and the Lila scenes do not)
-export function post(renderer, scene, camera, bloom, { grade = false } = {}) {
+export function post(renderer, scene, camera, bloom, { grade = false, warm = 1 } = {}) {
   // (a phone smooths edges with 2 samples, not 4: half the memory traffic, and on its dense screen hardly seen)
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? (gfxPhone() ? 2 : 4) : 0 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
-  const gp = grade ? new ShaderPass(GRADE) : null; if (gp) composer.addPass(gp);
+  const gp = grade ? new ShaderPass(GRADE) : null; if (gp) { gp.uniforms.uWarm.value = warm; composer.addPass(gp); }
   return {
     composer, grade: gp?.uniforms || null,
     render() { if (gp) gp.uniforms.uTime.value = performance.now() / 1000; if (bloom.enabled) composer.render(); else renderer.render(scene, camera); },

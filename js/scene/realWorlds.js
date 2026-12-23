@@ -481,10 +481,10 @@ export function createReal(ctx) {
     instanced(geo, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), scatter(n, n * 14, ok).map(([x, y, z]) => [x, seatY(x, z, y - sink, 3), z]),
       () => { const s = 0.4 + Math.pow(R(), 2.4) * 3.2; return [s * (0.8 + R() * 0.5), s * (0.6 + R() * 0.4), s * (0.8 + R() * 0.5)]; });
   }
-  function grass(n, ok, hue = [78, 102], tintC = '#d9e4b0') {
+  function grass(n, ok, hue = [78, 102], tintC = '#d9e4b0', lit = 24) {
     const blades = canvasTexture(128, (d) => d.fill(0), true), cx = blades.image.getContext('2d'); cx.clearRect(0, 0, 128, 128);
     for (let k = 0; k < 22; k++) { const x0 = 10 + R() * 108, w = 2 + R() * 3, top = 8 + R() * 60, bend = (R() - 0.5) * 26;
-      cx.fillStyle = `hsl(${hue[0] + R() * (hue[1] - hue[0])}, ${38 + R() * 20}%, ${24 + R() * 22}%)`;
+      cx.fillStyle = `hsl(${hue[0] + R() * (hue[1] - hue[0])}, ${38 + R() * 20}%, ${lit + R() * 22}%)`;
       cx.beginPath(); cx.moveTo(x0 - w, 128); cx.quadraticCurveTo(x0 + bend * 0.4, (128 + top) / 2, x0 + bend, top); cx.quadraticCurveTo(x0 + bend * 0.4 + w * 0.3, (128 + top) / 2, x0 + w, 128); cx.fill(); }
     blades.wrapS = blades.wrapT = THREE.ClampToEdgeWrapping; blades.needsUpdate = true; own(blades);
     const tuft = own(mergeGeometries([0, 1, 2].map((k) => { const q = new THREE.PlaneGeometry(1.2, 0.9); q.translate(0, 0.45, 0); q.rotateY((k * Math.PI) / 3); return q; })));
@@ -1155,8 +1155,8 @@ export function createReal(ctx) {
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 168; const c = cv.getContext('2d');
       c.fillStyle = '#8f7b5c'; c.fillRect(0, 0, 512, 168); c.fillStyle = '#b9a47f'; c.fillRect(8, 8, 496, 152);
       c.strokeStyle = '#6d5a3f'; c.lineWidth = 4; c.strokeRect(16, 16, 480, 136);
-      c.fillStyle = '#3b2a18'; c.textAlign = 'center'; c.font = '600 58px "Noto Sans Devanagari", "Nirmala UI", serif'; c.fillText(dev, 256, 78);
-      c.font = '600 34px Georgia, serif'; c.fillText(sub ? `${en} · ${sub}` : en, 256, 132);
+      c.fillStyle = '#3b2a18'; c.textAlign = 'center'; c.font = '600 58px Eczar, "Nirmala UI", serif'; c.fillText(dev, 256, 78);
+      c.font = '600 34px Eczar, Georgia, serif'; c.fillText(sub ? `${en} · ${sub}` : en, 256, 132);
       const tex = own(new THREE.CanvasTexture(cv)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       return new THREE.Mesh(own(new THREE.PlaneGeometry(w, w * 168 / 512)), own(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 })));
     };
@@ -1451,8 +1451,8 @@ export function createReal(ctx) {
           // his name, cut in a plaque on the plinth's face
           const pc = document.createElement('canvas'); pc.width = 512; pc.height = 128; const p2 = pc.getContext('2d');
           p2.fillStyle = '#5a4a38'; p2.fillRect(0, 0, 512, 128); p2.fillStyle = COL[id]; p2.fillRect(0, 0, 512, 10); p2.fillRect(0, 118, 512, 10);
-          p2.fillStyle = '#f3e6c8'; p2.textAlign = 'center'; p2.font = '600 46px "Noto Sans Devanagari", "Nirmala UI", serif'; p2.fillText(NAMES[id][0], 256, 60);
-          p2.font = '500 30px Georgia, serif'; p2.fillText(`${NAMES[id][1]} · ${NAMES[id][2]}`, 256, 104);
+          p2.fillStyle = '#f3e6c8'; p2.textAlign = 'center'; p2.font = '600 46px Eczar, "Nirmala UI", serif'; p2.fillText(NAMES[id][0], 256, 60);
+          p2.font = '500 30px Eczar, Georgia, serif'; p2.fillText(`${NAMES[id][1]} · ${NAMES[id][2]}`, 256, 104);
           const pt = own(new THREE.CanvasTexture(pc)); pt.colorSpace = THREE.SRGBColorSpace;
           const plaque = new THREE.Mesh(own(new THREE.PlaneGeometry(2.4, 0.6)), own(new THREE.MeshStandardMaterial({ map: pt, roughness: 0.8 })));
           const [qx, qz] = L(0, 1.81); plaque.position.set(qx, 0.87, qz); plaque.rotation.y = ry; g.add(plaque);
@@ -2107,7 +2107,7 @@ export function createReal(ctx) {
 
   // =========================================================================================================
   else if (kind === 'heaven') {
-    const H = HEAVEN[world.id] || HEAVEN.vaikuntha;
+    const H = HEAVEN[world.id] || HEAVEN.vaikuntha; let heavenSun = null;
     renderer.toneMappingExposure = H.exp;
     const sunDir = sky({ el: H.el, az: H.az, turb: H.turb, ray: H.ray });
     scene.fog = new THREE.FogExp2(C(H.fog), H.night ? 0.002 : 0.0009);
@@ -2121,7 +2121,7 @@ export function createReal(ctx) {
       scene.add(stars);
       const pole = halo('#ffffff', 60, 1); pole.position.set(centre.x, 700, centre.y - 1300); scene.add(pole);
       bloom = [0.8, 0.5, 0.72];
-    } else lights({ sunDir: H.lit == null ? sunDir : new THREE.Vector3(Math.sin(H.lit) * 0.7, 0.72, -Math.cos(H.lit) * 0.7), sun: '#fff0d8', sunI: 2.6, sky: '#cfe0ff', gnd: H.cloud, hemiI: 0.75 });
+    } else heavenSun = lights({ sunDir: H.lit == null ? sunDir : new THREE.Vector3(Math.sin(H.lit) * 0.7, 0.72, -Math.cos(H.lit) * 0.7), sun: '#fff0d8', sunI: 2.6, sky: '#cfe0ff', gnd: H.cloud, hemiI: 0.75 });
     // the way runs at walking level over a sea of cloud far below: a marble causeway, a terrace of cloud at
     // every station, and flat-topped cloud islands where the gardens grow; towering cloud banks far off
     shape = (x, z) => { const d = dCentre(x, z);
@@ -2161,7 +2161,7 @@ export function createReal(ctx) {
     };
     station = (s, g) => (s.kind === 'landmark' && s.variant % 3 === 1 ? temple(g, stone) : null);
     // Vaikuntha is a land of its own (vaikuntha.js), under this same sky
-    if (world.id === 'vaikuntha') ({ shape, walkable, build, station, update, waterLevel } = vaikuntha({ world, scene, own, R, low, fbm, smooth, lerp, arch, halo, anims, platforms, liquid, ground, sheet, scatter, modelBeds, grass, forest, causeway, cloudLumps, pathD, stationD, inBounds, dCentre, span, gold, flow, lump, tree, windMat, BROAD, LEAVES, staticShadows, marble: marbleMap }));
+    if (world.id === 'vaikuntha') ({ shape, walkable, build, station, update, waterLevel, waterFx, air, bloom } = vaikuntha({ world, scene, own, R, low, fbm, smooth, lerp, arch, halo, anims, platforms, liquid, ground, sheet, scatter, modelBeds, grass, forest, causeway, cloudLumps, pathD, stationD, inBounds, dCentre, span, gold, flow, lump, tree, windMat, BROAD, LEAVES, staticShadows, marble: marbleMap, shadeUnder, heights: () => grid, stoneTex, glowTex, time, surfaces: () => terrainTextures(true), light: heavenSun, sunDir }));
   }
 
   // =========================================================================================================
@@ -2328,7 +2328,7 @@ export function createReal(ctx) {
 
   return {
     // heightFast: the same land read off the ground's cached triangles (the shape itself off the ground): the map's picture
-    kind, height: (x, z) => shape(x, z), heightFast: (x, z) => field(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, air, get water() { return waterFx?.mesh ? waterFx : null; },
+    kind, height: (x, z) => shape(x, z), heightFast: (x, z) => field(x, z), walkable: (x, z, h) => walkable(x, z, h), stone, gold, waterLevel, lake, get bloom() { return bloom; }, warm: world.id === 'vaikuntha' ? 0.15 : 1, air, get water() { return waterFx?.mesh ? waterFx : null; },
     // the climates' shares at a point (Bhurloka; null elsewhere): weather.js lets rain or snow fall by them
     climate, bounds, get brahmapuri() { return brahmapuri; },
     // where the yatri's feet are: the ground, or a bridge deck over a river

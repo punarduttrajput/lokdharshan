@@ -68,15 +68,15 @@ function streaks() {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// air: { dir, light, i0, mist: { y, h, k } } (realWorlds.js); lite: a phone or Graphics: Low (no streaks)
+// air: { dir, light, i0, mist: { y, h, k }, glare (how strong the sun's glow is, 1) } (realWorlds.js); lite: a phone or Graphics: Low (no streaks)
 export function createAir({ scene, own, glowTex }, air, { lite = false } = {}) {
   const m = air.mist || {}; HF.x = m.k ?? 0.002; HF.y = m.y ?? 0; HF.z = 1 / (m.h ?? 7); HF.w = 1; HS.x = air.dir.x; HS.y = air.dir.y; HS.z = air.dir.z;
   const sprite = (map, color, size, opacity) => {
     const s = new THREE.Sprite(own(new THREE.SpriteMaterial({ map, color: new THREE.Color(color), transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
     s.scale.setScalar(size); s.renderOrder = 2; s.userData.o = opacity; return s;
   };
-  const glow = sprite(glowTex, '#ffc98a', 620, 0.5), core = sprite(glowTex, '#fff0d0', 150, 0.85);
-  const fan = lite ? null : sprite(own(streaks()), '#ffd59a', 1500, 0.3);
+  const glow = sprite(glowTex, '#ffc98a', 620, 0.5 * (air.glare ?? 1)), core = sprite(glowTex, '#fff0d0', 150, 0.85 * (air.glare ?? 1));
+  const fan = lite ? null : sprite(own(streaks()), '#ffd59a', 1500, 0.3 * (air.glare ?? 1));
   const parts = [glow, core, fan].filter(Boolean); parts.forEach((s) => scene.add(s));
   const at = new THREE.Vector3();
   own({ dispose() { HF.w = 0; HT.w = 0; parts.forEach((s) => scene.remove(s)); } });

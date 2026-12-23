@@ -144,7 +144,7 @@ export function voiceFor(code = speechLang()) {
 }
 
 // the page outside the views: <html lang>, the top bar and the search box, and the fonts for the script
-const FONTS = { hi: 'family=Noto+Sans+Devanagari:wght@400;500;600', ta: 'family=Noto+Sans+Tamil:wght@400;500;600&family=Noto+Serif+Tamil:wght@500;600' };
+const FONTS = { ta: 'family=Arima:wght@400;500;600;700&family=Tiro+Tamil:ital@0;1' }; // (Hindi is written in the page's own faces, which carry Devanagari)
 export function applyLang() {
   const l = lang();
   document.documentElement.lang = l;

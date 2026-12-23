@@ -278,7 +278,7 @@ addEventListener('soul-adopted', render);
 addEventListener('soul-save-failed', () => {
   if (document.querySelector('.save-warn')) return;
   const n = document.createElement('p'); n.className = 'save-warn'; n.setAttribute('role', 'alert');
-  n.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99;max-width:min(92vw,520px);margin:0;padding:10px 14px;border-radius:10px;background:#3a1410;color:#ffd9cf;border:1px solid #a0442f;font:500 14px/1.4 Inter,sans-serif;text-align:center';
+  n.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99;max-width:min(92vw,520px);margin:0;padding:10px 14px;border-radius:2px;background:#3a1410;color:#ffd9cf;border:1px solid #a0442f;font:500 16px/1.4 Eczar,Arima,serif;text-align:center';
   n.textContent = t('This browser could not save your progress. Free some storage or leave private browsing, or it will be lost when the page closes.');
   n.addEventListener('click', () => n.remove()); document.body.appendChild(n);
 });

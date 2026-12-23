@@ -175,10 +175,10 @@ function dvipaMap() {
       <g class="bm-rays" opacity=".5">${Array.from({ length: 16 }, (_, i) => `<path d="M${C} ${C - 4} l0 -24" stroke="#FFE7A8" stroke-width=".8" transform="rotate(${i * 22.5} ${C} ${C - 4})"/>`).join('')}</g>
       <path d="M${C - 7} ${C + 6} L${C - 11} ${C - 14} H${C + 11} L${C + 7} ${C + 6}Z" fill="#F2B544" filter="url(#bmGlow)"/>
       <path d="M${C} ${C - 6 - 8} V${C - r - 34}" stroke="#F2B544" stroke-width=".6" stroke-dasharray="3 4" opacity=".5"/>
-      <text x="${C}" y="${C - 20}" fill="#FFE7A8" font-size="11" text-anchor="middle" font-family="Inter">Meru</text>
+      <text x="${C}" y="${C - 20}" fill="#FFE7A8" font-size="11" text-anchor="middle" font-family="Eczar">Meru</text>
       <circle cx="${C}" cy="${C}" r="${mr.toFixed(1)}" fill="none" stroke="#FFD27A" stroke-width="1.2" stroke-dasharray="1 5" opacity=".7"/>
       <g${still() ? ` transform="translate(${(C + mr).toFixed(1)} ${C})"` : ''}>${still() ? '' : `<animateMotion dur="36s" repeatCount="indefinite" path="M${C + mr} ${C} a${mr} ${mr} 0 1 1 ${-2 * mr} 0 a${mr} ${mr} 0 1 1 ${2 * mr} 0"/>`}
-        <circle r="16" fill="url(#bmSun)"/><circle r="5" fill="#FFF8E1"/><text y="-12" fill="#FFE7A8" font-size="10" text-anchor="middle" font-family="Inter" class="ch-label">Surya</text></g>
+        <circle r="16" fill="url(#bmSun)"/><circle r="5" fill="#FFF8E1"/><text y="-12" fill="#FFE7A8" font-size="10" text-anchor="middle" font-family="Eczar" class="ch-label">Surya</text></g>
       <text x="${C}" y="${(C + lok.r1 + 14).toFixed(0)}" class="ch-label ch-faint" style="text-anchor:middle">beyond Lokaloka: the unlit (aloka)</text></g></svg>`;
 }
 export function dvipaInfo(id, kind = 'land') {
@@ -209,13 +209,13 @@ function jambuMap() {
     if (i < order.length - 1) rows += `<rect x="${C - R}" y="${y + h - 3}" width="${2 * R}" height="6" fill="#4B3A22" opacity=".8" pointer-events="none"/>`;
     y += h;
   });
-  const name = (id, x, yy) => `<text x="${x}" y="${yy}" fill="#0B1A0E" font-size="15" font-weight="600" text-anchor="middle" font-family="Inter" pointer-events="none" aria-hidden="true">${esc(vName(id))}</text>`;
+  const name = (id, x, yy) => `<text x="${x}" y="${yy}" fill="#0B1A0E" font-size="15" font-weight="600" text-anchor="middle" font-family="Eczar" pointer-events="none" aria-hidden="true">${esc(vName(id))}</text>`;
   let ly = C - R, labels = '';
   order.forEach((id, i) => { const h = id === 'mid' ? midH : heights[i]; if (id !== 'mid') labels += name(id, C, ly + h / 2 + (id === 'uttarakuru' ? 14 : id === 'bharata' ? -8 : 5)); ly += h; });
   labels += name('ketumala', C - R * 0.72, C + 5) + name('bhadrashva', C + R * 0.72, C + 5);
   const meru = `<g pointer-events="none"><circle cx="${C}" cy="${C}" r="40" fill="#F2B544"/><circle cx="${C}" cy="${C}" r="26" fill="#FFE7A8"/><circle cx="${C}" cy="${C}" r="10" fill="#F2B544"/>
     ${MERU.buttresses.map((b, i) => { const a = [0, 90, 180, 270][i] * Math.PI / 180 - Math.PI / 2 + Math.PI / 2; const pos = { East: [1, 0], South: [0, 1], West: [-1, 0], North: [0, -1] }[b.dir]; return `<circle cx="${C + pos[0] * 56}" cy="${C + pos[1] * 56}" r="9" fill="#C98930"/>`; }).join('')}
-    <text x="${C}" y="${C + 62 + 20}" fill="#0B1A0E" font-size="13" font-weight="700" text-anchor="middle" font-family="Inter">Ilavrita · Meru</text></g>`;
+    <text x="${C}" y="${C + 62 + 20}" fill="#0B1A0E" font-size="13" font-weight="700" text-anchor="middle" font-family="Eczar">Ilavrita · Meru</text></g>`;
   const ocean = `<circle cx="${C}" cy="${C}" r="${R + 30}" fill="#4F7BD6" opacity=".9"/><circle class="sea-glint" style="animation-duration:20s" cx="${C}" cy="${C}" r="${R + 15}" fill="none" stroke="#fff" stroke-width="8" stroke-dasharray="2 12" stroke-linecap="round" opacity=".3" pointer-events="none"/>`;
   // The Ganga falls on Meru and parts into four rivers, one to each quarter (SB 5.17).
   const rivers = [['Sita', 1, 0], ['Alakananda', 0, 1], ['Chakshu', -1, 0], ['Bhadra', 0, -1]].map(([n, dx, dy], i) =>
@@ -230,7 +230,7 @@ function jambuMap() {
     <filter id="jGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
     <g pointer-events="none">${stars}<g transform="translate(${C} ${C})" opacity=".22">${mandalaSvg(R + 62, '#FFE2A8')}</g></g>
     ${ocean}<g clip-path="url(#jclip)">${rows}${labels}<g pointer-events="none">${rivers}</g></g>${glow}${meru}
-    <text x="${C}" y="${C - R - 8}" fill="#DDE6FF" font-size="12" text-anchor="middle" font-family="Inter" pointer-events="none">NORTH</text><text x="${C}" y="${C + R + 20}" fill="#DDE6FF" font-size="12" text-anchor="middle" font-family="Inter" pointer-events="none">SOUTH · Lavana ocean</text></svg>`;
+    <text x="${C}" y="${C - R - 8}" fill="#DDE6FF" font-size="12" text-anchor="middle" font-family="Eczar" pointer-events="none">NORTH</text><text x="${C}" y="${C + R + 20}" fill="#DDE6FF" font-size="12" text-anchor="middle" font-family="Eczar" pointer-events="none">SOUTH · Lavana ocean</text></svg>`;
 }
 export function varshaInfo(id) {
   // an unknown varsha shows Ilavrita, Meru's own
@@ -247,7 +247,7 @@ export function kalaView(sel = 'kali') {
   let a0 = -90;
   const segs = YUGAS.map((y) => { const a1 = a0 + (y.years / total) * 360, p = (a) => [C + R * Math.cos(a * Math.PI / 180), C + R * Math.sin(a * Math.PI / 180)], s = p(a0 + 0.8), e = p(a1 - 0.8), large = a1 - a0 > 180 ? 1 : 0, mid = (a0 + a1) / 2;
     const out = `<path class="seg ${y.id === sel ? 'on' : ''}" ${pick(y.name)} data-yuga="${y.id}" d="M${s[0].toFixed(1)} ${s[1].toFixed(1)} A${R} ${R} 0 ${large} 1 ${e[0].toFixed(1)} ${e[1].toFixed(1)}" stroke="${y.color}" stroke-width="${w}" fill="none"><title>${y.name}</title></path>
-      <text x="${(C + (R + w / 2 + 22) * Math.cos(mid * Math.PI / 180)).toFixed(1)}" y="${(C + (R + w / 2 + 22) * Math.sin(mid * Math.PI / 180) + 4).toFixed(1)}" fill="#DDE6FF" font-size="13" text-anchor="middle" font-family="Inter" pointer-events="none">${y.name.split(' ')[0]}</text>`;
+      <text x="${(C + (R + w / 2 + 22) * Math.cos(mid * Math.PI / 180)).toFixed(1)}" y="${(C + (R + w / 2 + 22) * Math.sin(mid * Math.PI / 180) + 4).toFixed(1)}" fill="#DDE6FF" font-size="13" text-anchor="middle" font-family="Eczar" pointer-events="none">${y.name.split(' ')[0]}</text>`;
     a0 = a1; return out; }).join('');
   const Y = YUGAS.find((y) => y.id === sel), el = kaliElapsed();
   // Around the wheel: the 27 nakshatras and the 12 rashis turn in opposite directions, and a hand of
@@ -270,7 +270,7 @@ export function kalaView(sel = 'kali') {
       <g pointer-events="none" opacity=".35"><g transform="translate(${C} ${C})">${mandalaSvg(R - w / 2 - 16, '#FFE2A8')}</g></g>
       <g pointer-events="none">${spin(60)}<path d="M${C} ${C} L${C + R + w / 2 + 6} ${C}" stroke="url(#kHand)" stroke-width="2.5" stroke-linecap="round"/><circle cx="${C + R + w / 2 + 6}" cy="${C}" r="5" fill="#FFF8E1" filter="url(#kGlow)"/></g>
       <circle cx="${C}" cy="${C}" r="5" fill="#FFE7A8" filter="url(#kGlow)" pointer-events="none"/>
-      <text x="${C}" y="${C - 8}" fill="#FFE7A8" font-size="30" text-anchor="middle" font-family="Cormorant Garamond" font-weight="600" class="kala-num">4,320,000</text><text x="${C}" y="${C + 18}" fill="#A4AFD6" font-size="13" text-anchor="middle" font-family="Inter" class="kala-num">years in one mahayuga</text></svg>
+      <text x="${C}" y="${C - 8}" fill="#FFE7A8" font-size="30" text-anchor="middle" font-family="Eczar" font-weight="600" class="kala-num">4,320,000</text><text x="${C}" y="${C + 18}" fill="#D9C09A" font-size="13" text-anchor="middle" font-family="Eczar" class="kala-num">years in one mahayuga</text></svg>
       <div id="yugaInfo">${yugaInfo(Y)}</div></div>
     <h2 style="margin:56px 0 8px">The great scale</h2><p class="muted">Each bar is drawn on a logarithmic scale: every step to the right is ten times longer.</p>
     <table class="scale-table">${SCALE.map((s) => `<tr><td><b>${esc(s.name)}</b><small>${esc(s.note)}</small><i class="scale-bar" style="--w:${(((Math.log10(s.years) - minLog) / (maxLog - minLog)) * 100).toFixed(1)}%"></i></td><td>${big(s.years)} years</td></tr>`).join('')}</table>

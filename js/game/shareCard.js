@@ -3,19 +3,19 @@
 // card = { kicker, title, sa, line, colors: [light, deep], stats: [[value, label], ...] }
 const W = 1080, H = 1350;
 import { t } from '../i18n/index.js';
-// Hindi and Tamil text falls through to the Noto faces that js/i18n loads for those languages
-const INDIC = "'Noto Sans Devanagari', 'Noto Serif Tamil', 'Noto Sans Tamil'";
-const DISPLAY = `'Cormorant Garamond', ${INDIC}, Georgia, serif`, SANS = `'Inter', ${INDIC}, system-ui, sans-serif`, DEVA = "'Tiro Devanagari Sanskrit', serif";
+// Hindi and Tamil text falls through to the faces that js/i18n loads for those languages
+const INDIC = "'Arima', 'Tiro Tamil'";
+const TITLE = `'Rozha One', ${INDIC}, Georgia, serif`, DISPLAY = `'Tiro Devanagari Sanskrit', ${INDIC}, Georgia, serif`, SANS = `'Eczar', ${INDIC}, Georgia, serif`, DEVA = "'Tiro Devanagari Sanskrit', serif";
 
 export async function drawCard(card) {
   // canvas text uses whatever is loaded: wait for the page's own fonts so the card matches the site
   const sample = [card.kicker, card.title, card.sa, card.line, ...(card.stats || []).map((s) => s[1])].join(' ');
-  try { await Promise.all([`600 120px ${DISPLAY}`, `italic 40px ${DISPLAY}`, `600 30px ${SANS}`, `600 62px ${SANS}`, `64px ${DEVA}`].map((f) => document.fonts.load(f, sample))); } catch { /* fall back to system fonts */ }
+  try { await Promise.all([`400 120px ${TITLE}`, `italic 40px ${DISPLAY}`, `600 30px ${SANS}`, `600 62px ${SANS}`, `64px ${DEVA}`].map((f) => document.fonts.load(f, sample))); } catch { /* fall back to system fonts */ }
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'), [hi, deep] = card.colors || ['#FFE7A8', '#F2B544'];
 
   // night sky, warmed from below by the loka's own colour
-  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#05081A'); bg.addColorStop(1, '#0C1230');
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#160B08'); bg.addColorStop(1, '#3A1A0E');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const glow = g.createRadialGradient(W / 2, 420, 20, W / 2, 420, 620); glow.addColorStop(0, alpha(deep, .42)); glow.addColorStop(1, alpha(deep, 0));
   g.fillStyle = glow; g.fillRect(0, 0, W, H);
@@ -32,8 +32,8 @@ export async function drawCard(card) {
   egg(g, W / 2, 330, 118, 158, hi, deep);
 
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.fillStyle = '#F2B544'; g.font = `600 28px ${SANS}`; spaced(g, (card.kicker || '').toUpperCase(), W / 2, 580, 6);
-  g.fillStyle = '#FFF4D6'; g.font = `600 ${fit(g, card.title, 128, W - 180, DISPLAY)}px ${DISPLAY}`; g.fillText(card.title, W / 2, 720);
+  g.fillStyle = '#F2B544'; g.font = `500 34px ${SANS}`; spaced(g, card.kicker || '', W / 2, 580, 0);
+  g.fillStyle = '#FFF4D6'; g.font = `400 ${fit(g, card.title, 128, W - 180, TITLE)}px ${TITLE}`; g.fillText(card.title, W / 2, 720);
   if (card.sa) { g.fillStyle = hi; g.font = `64px ${DEVA}`; g.fillText(card.sa, W / 2, 820); }
   if (card.line) { g.fillStyle = '#D9CFB8'; g.font = `italic 40px ${DISPLAY}`; wrap(g, card.line, W / 2, 900, W - 220, 50, 2); }
 
@@ -42,13 +42,12 @@ export async function drawCard(card) {
   g.strokeStyle = alpha('#F2B544', .3); g.beginPath(); g.moveTo(140, 1030); g.lineTo(W - 140, 1030); g.stroke();
   stats.forEach(([v, label], i) => {
     const x = 100 + cw * (i + .5);
-    // Inter's lining figures: the display face's old-style 1 reads as an I at this size
     g.fillStyle = '#FFE7A8'; g.font = `600 62px ${SANS}`; g.fillText(String(v), x, 1126);
-    g.fillStyle = '#9AA3C7'; g.font = `500 24px ${SANS}`; spaced(g, label.toUpperCase(), x, 1172, 3);
+    g.fillStyle = '#D9C09A'; g.font = `500 28px ${SANS}`; spaced(g, label, x, 1172, 0);
   });
 
-  g.fillStyle = '#F2B544'; g.font = `600 34px ${DISPLAY}`; g.fillText('Lokdharshan  ·  लोकदर्शन', W / 2, 1252);
-  g.fillStyle = '#7F88AE'; g.font = `500 22px ${SANS}`; g.fillText(site(), W / 2, 1290);
+  g.fillStyle = '#F2B544'; g.font = `400 36px ${TITLE}`; g.fillText('Lokdharshan  ·  लोकदर्शन', W / 2, 1252);
+  g.fillStyle = '#B4966C'; g.font = `500 22px ${SANS}`; g.fillText(site(), W / 2, 1290);
   return c;
 }
 
@@ -75,7 +74,7 @@ function alpha(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n 
 function round(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
 // letter-spacing only for Latin: spaced-out Devanagari or Tamil breaks its joined letters
 function spaced(g, s, x, y, sp) { if ('letterSpacing' in g && !/[ऀ-௿]/.test(s)) { g.letterSpacing = sp + 'px'; g.fillText(s, x + sp / 2, y); g.letterSpacing = '0px'; } else g.fillText(s, x, y); }
-function fit(g, s, size, max, fam) { for (; size > 56; size -= 4) { g.font = `600 ${size}px ${fam}`; if (g.measureText(s).width <= max) break; } return size; }
+function fit(g, s, size, max, fam) { for (; size > 56; size -= 4) { g.font = `400 ${size}px ${fam}`; if (g.measureText(s).width <= max) break; } return size; }
 function wrap(g, s, x, y, max, lh, lines) {
   const words = s.split(' '); let line = '', n = 0;
   for (let i = 0; i < words.length; i++) {
@@ -91,7 +90,7 @@ function egg(g, x, y, rx, ry, hi, deep) {
   const body = g.createLinearGradient(x, y - ry, x, y + ry); body.addColorStop(0, hi); body.addColorStop(.55, deep); body.addColorStop(1, '#3B1E06');
   g.save(); g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fillStyle = body; g.fill(); g.clip();
   // fourteen worlds, seven above and seven below the middle
-  g.strokeStyle = alpha('#05081A', .28); g.lineWidth = 2;
+  g.strokeStyle = alpha('#160B08', .28); g.lineWidth = 2;
   for (let i = 1; i < 14; i++) { const yy = y - ry + (2 * ry * i) / 14; g.beginPath(); g.moveTo(x - rx, yy); g.lineTo(x + rx, yy); g.stroke(); }
   g.restore();
   g.strokeStyle = '#FFE7A8'; g.lineWidth = 4; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.stroke();

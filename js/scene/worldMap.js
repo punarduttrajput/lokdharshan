@@ -60,7 +60,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
   }
   // ---- the fog over it: a small picture, softened as it is drawn larger ----
   const fogC = document.createElement('canvas'); fogC.width = fogC.height = G; const fc = fogC.getContext('2d'), fimg = fc.createImageData(G, G);
-  const paintFog = () => { for (let i = 0; i < G * G; i++) { const o = i * 4; fimg.data[o] = 14; fimg.data[o + 1] = 16; fimg.data[o + 2] = 26; fimg.data[o + 3] = fog[i] ? 0 : 236; } fc.putImageData(fimg, 0, 0); };
+  const paintFog = () => { for (let i = 0; i < G * G; i++) { const o = i * 4; fimg.data[o] = 30; fimg.data[o + 1] = 15; fimg.data[o + 2] = 9; fimg.data[o + 3] = fog[i] ? 0 : 236; } fc.putImageData(fimg, 0, 0); };
   paintFog();
 
   // ---- the small map ----
@@ -84,6 +84,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
   const dot = (g, x, y, r, fill, ring) => { g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fillStyle = fill; g.fill(); if (ring) { g.lineWidth = Math.max(1, r * 0.35); g.strokeStyle = ring; g.stroke(); } };
   const markCol = { site: '#7fd8ff', cow: '#f2e7c8', item: '#ffd77a', ride: '#ffb0c8', foe: '#ff5a3a' };
   // the yatri faces (sin h, cos h) in x and z; on the map x runs right and z down, so the arrow turns by π − h
+  const FACE = "Eczar, Arima, Georgia, serif";
   const yAng = () => Math.PI - (Y.heading || 0);
 
   function drawMini(time) {
@@ -91,7 +92,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
     if (mc.width !== px) { mc.width = mc.height = px; }
     const g = m2, R = px / 2, view = 260, k = px / view; // metres across
     g.clearRect(0, 0, px, px); g.save(); g.beginPath(); g.arc(R, R, R, 0, 6.283); g.clip();
-    g.fillStyle = '#0e101a'; g.fillRect(0, 0, px, px);
+    g.fillStyle = '#1a0d08'; g.fillRect(0, 0, px, px);
     const sx = (x) => R + (x - Y.pos.x) * k, sz = (z) => R + (z - Y.pos.z) * k;
     g.imageSmoothingEnabled = true;
     g.drawImage(land, sx(x0), sz(z0), S * k, S * k); g.drawImage(fogC, sx(x0), sz(z0), S * k, S * k);
@@ -99,13 +100,14 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
     arrow(g, R, R, yAng(), px * 0.07, '#ffe7a8');
     g.restore();
     g.beginPath(); g.arc(R, R, R - 1, 0, 6.283); g.lineWidth = 2; g.strokeStyle = 'rgba(255,231,168,.55)'; g.stroke();
-    g.fillStyle = 'rgba(255,231,168,.9)'; g.font = `600 ${Math.round(px * 0.09)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(t('N'), R, px * 0.03);
+    g.fillStyle = 'rgba(255,231,168,.9)'; g.font = `600 ${Math.round(px * 0.09)}px ${FACE}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(t('N'), R, px * 0.03);
   }
   // the places found, the next place, and the missions' sites; on the small map, what lies beyond its edge is shown
   // at the edge as an arrow toward it (only the next place and the sites)
   function drawMarks(g, sx, sz, r, time, labels, R) {
     const want = nextPlace(), pulse = 0.5 + 0.5 * Math.sin(time * 4);
     const edge = (x, y, col) => { if (!R) return [x, y, false]; const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), lim = R - r * 1.8; if (d <= lim) return [x, y, false]; return [R + (dx / d) * lim, R + (dy / d) * lim, true, Math.atan2(dy, dx) + Math.PI / 2, col]; };
+    const names = []; // [text, x, y, what it stands clear of]: written after every mark is drawn
     titles.forEach((title, i) => {
       const s = spots[i], isNext = i === want, known = found.has(ids[i]);
       if (!known && !isNext) return;
@@ -114,7 +116,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
       if (out) { arrow(g, x, y, ang, r * 1.3, '#ffd77a'); return; }
       if (isNext) { g.beginPath(); g.arc(x, y, r * (1.6 + pulse * 0.8), 0, 6.283); g.lineWidth = Math.max(1.5, r * 0.4); g.strokeStyle = `rgba(255,215,122,${0.5 + pulse * 0.5})`; g.stroke(); }
       dot(g, x, y, r, known ? '#ffd77a' : 'rgba(255,215,122,.35)', '#1a1206');
-      if (labels && (known || isNext)) label(g, known ? title : t('A place not yet found'), x, y - r * 1.9, r);
+      if (labels && (known || isNext)) names[isNext ? 'unshift' : 'push']([known ? title : t('A place not yet found'), x, y]); // (the next place has first choice of room)
     });
     for (const m of marks()) {
       if (m.hidden && !seen(m.x, m.z)) continue;
@@ -123,26 +125,31 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
       if (out) { if (m.kind === 'site') arrow(g, x, y, ang, r * 1.1, col); continue; }
       if (m.kind === 'site') { g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = col; g.strokeStyle = '#0b1a24'; g.lineWidth = Math.max(1, r * 0.3); g.fillRect(-r, -r, r * 2, r * 2); g.strokeRect(-r, -r, r * 2, r * 2); g.restore(); }
       else dot(g, x, y, r * (m.kind === 'item' ? 0.7 : 0.8), col, '#1a1206');
-      if (labels && m.label) label(g, m.label, x, y - r * 1.9, r);
+      if (labels && m.label) names.push([m.label, x, y]);
     }
+    const taken = []; for (const [text, x, y] of names) label(g, text, x, y, r, taken);
     if (focus) { const x = sx(focus.x), y = sz(focus.z); g.beginPath(); g.arc(x, y, r * (2.4 + pulse), 0, 6.283); g.lineWidth = Math.max(2, r * 0.45); g.strokeStyle = '#7fd8ff'; g.stroke(); }
   }
-  function label(g, text, x, y, r) {
+  // a name is written above its mark, or below or beside it where that is free, and left out where nothing is (every
+  // name is in the list beside the map)
+  function label(g, text, x, y, r, taken) {
     text = tx(text); // (a name from the life's own text, in the reader's language)
     if (text.length > 30) text = text.slice(0, 28).trim() + '…'; // (the whole name is in the list beside the map)
-    g.font = `600 ${Math.round(r * 2.6)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom';
-    const half = g.measureText(text).width / 2 + 4, W = g.canvas.width; x = Math.max(half, Math.min(W - half, x));
-    g.lineWidth = Math.max(2, r * 0.9); g.strokeStyle = 'rgba(8,10,18,.85)'; g.strokeText(text, x, y); g.fillStyle = '#fff3d6'; g.fillText(text, x, y);
+    g.font = `600 ${Math.round(r * 2.6)}px ${FACE}`; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    const half = g.measureText(text).width / 2 + 4, W = g.canvas.width, h = r * 2.9, cx = (v) => Math.max(half, Math.min(W - half, v));
+    const spot = [[cx(x), y - r * 1.5], [cx(x), y + r * 1.5 + h], [x + half + r * 1.6, y + h / 2], [x - half - r * 1.6, y + h / 2]].find(([a, b]) => a - half >= 0 && a + half <= W && !taken.some(([p, q, w]) => Math.abs(a - p) < half + w && Math.abs(b - q) < h));
+    if (!spot) return; [x, y] = spot; taken.push([x, y, half]);
+    g.lineWidth = Math.max(2, r * 0.9); g.strokeStyle = 'rgba(28,12,6,.92)'; g.strokeText(text, x, y); g.fillStyle = '#fff3d6'; g.fillText(text, x, y);
   }
   function drawFull(time) {
     const css = fcv.clientWidth; const px = Math.round(css * Math.min(2, devicePixelRatio || 1)); if (!px) return;
     if (fcv.width !== px) { fcv.width = fcv.height = px; }
     const g = f2, k = px / S, sx = (x) => (x - x0) * k, sz = (z) => (z - z0) * k;
-    g.fillStyle = '#0e101a'; g.fillRect(0, 0, px, px); g.imageSmoothingEnabled = true;
+    g.fillStyle = '#1a0d08'; g.fillRect(0, 0, px, px); g.imageSmoothingEnabled = true;
     g.drawImage(land, 0, 0, px, px); g.drawImage(fogC, 0, 0, px, px);
     drawMarks(g, sx, sz, Math.max(4, px * 0.009), time, true, 0);
     arrow(g, sx(Y.pos.x), sz(Y.pos.z), yAng(), px * 0.022, '#ffe7a8');
-    g.fillStyle = 'rgba(255,231,168,.9)'; g.font = `600 ${Math.round(px * 0.03)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(t('N'), px / 2, px * 0.012);
+    g.fillStyle = 'rgba(255,231,168,.9)'; g.font = `600 ${Math.round(px * 0.03)}px ${FACE}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(t('N'), px / 2, px * 0.012);
   }
   function fillSide() {
     const n = titles.length, k = ids.filter((id) => found.has(id)).length, want = nextPlace();
