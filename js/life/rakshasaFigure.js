@@ -1,163 +1,80 @@
-// The rakshasa as a figure: a sculpted, horned rakshasa (models/rakshasa.glb) that comes with no skeleton, so one is
-// made for it here when it loads, and it is moved by hand as monsters.js asks: a prowl and a run while it hunts, its
-// fists raised over its head as it winds up, brought down as it lunges, a stagger while it is open to a blow, breath
-// when still. Struck, it flashes; overcome, it fades as the smoke figure dissolves into light around it.
-// The model stands 1 unit tall, centred on y = 0, facing +z, arms hanging out from the shoulders (an A pose).
+// The rakshasa as a figure: horned and tusked, with a copper mane, a tiger's skin and gold (models/rakshasa.glb, made in
+// Blender on MPFB's CC0 body: tools/models/blender/rakshasa_*.py), and moved by its own clips as monsters.js asks: a
+// prowl and a run while it hunts, a roar at the first sight of the yatri, the claw's blow, fire breathed from its mouth
+// (fireBreath.js), a stagger while it is open to a blow, and its fall. Struck, it flashes; overcome, it fades as the
+// smoke figure dissolves into light around it. It stands on y = 0, facing +z.
 import * as THREE from 'three';
 
-const FILE = 'models/rakshasa.glb';
+const FILE = 'models/rakshasa.glb', TALL = 1.8; // (to the top of its head, in the file; the horns stand above)
 export const HEIGHT = 4.4; // in the monster group's own units (the group is scaled by the kind's scale)
-const J = {
-  hips: [0, -0.1, 0], chest: [0, 0.12, -0.01], head: [0, 0.35, 0],
-  shoulder: [0.16, 0.27, -0.01], elbow: [0.245, 0.12, 0.02], wrist: [0.28, 0.02, 0.05], tip: [0.3, -0.1, 0.06],
-  hip: [0.08, -0.12, 0], knee: [0.1, -0.33, 0], ankle: [0.17, -0.44, 0],
-};
-const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
-const V = (a) => new THREE.Vector3(...a);
-// distance from p to the segment a–b, and how far along it (0 at a, 1 at b)
-function seg(p, a, b) {
-  const ab = b.clone().sub(a), t = THREE.MathUtils.clamp(p.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1);
-  return { d: p.distanceTo(a.clone().addScaledVector(ab, t)), t };
-}
+const LOOPS = ['idle', 'walk', 'run', 'breathe', 'dazed'], WIND = 0.8, HIT = 0.98, INHALE = 1.12; // (moments in the clips: rakshasa_anim.py)
 
-// the weights, worked out once for the shared geometry: each vertex to at most four bones, by where it lies
-const NAMES = ['root', 'hips', 'chest', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR'];
-function weigh(geo) {
-  const p = geo.attributes.position, n = p.count, I = Object.fromEntries(NAMES.map((b, i) => [b, i]));
-  const idx = new Uint16Array(n * 4), wt = new Float32Array(n * 4), v = new THREE.Vector3();
-  const arm = (s) => ['shoulder', 'elbow', 'wrist', 'tip'].map((k) => V([J[k][0] * s, J[k][1], J[k][2]]));
-  const arms = { L: arm(1), R: arm(-1) };
-  for (let i = 0; i < n; i++) {
-    v.fromBufferAttribute(p, i); const { x, y } = v, ax = Math.abs(x), side = x > 0 ? 'L' : 'R', w = {};
-    const add = (b, k) => { if (k > 1e-4) w[b] = (w[b] || 0) + k; };
-    // the arm: near the line from shoulder to fingertips, and out beyond the body (the belt of skulls is not the hand)
-    const [S, E, W, T] = arms[side], up = seg(v, S, E), lo = seg(v, E, T);
-    // (the belt reaches 0.17 from the middle; the arm's inner edge is just beyond it)
-    const out = y > 0.16 ? smooth(0.12, 0.2, ax) : smooth(0.168, 0.178, ax);
-    // (below the shoulders, nothing but an arm reaches out past 0.2)
-    const onArm = y > -0.13 && y < 0.33 && (Math.min(up.d, lo.d) < 0.075 || (ax > 0.2 && y < 0.16)) ? out : 0;
-    let body = 1 - onArm;
-    if (onArm) {
-      // upper arm into forearm round the elbow; at the shoulder, part of the chest
-      const fore = up.d < lo.d ? smooth(0.75, 1, up.t) * 0.5 : 0.5 + 0.5 * smooth(0, 0.25, lo.t), sh = up.d < lo.d ? 1 - smooth(0, 0.3, up.t) : 0;
-      add('chest', onArm * sh * 0.6); add('arm' + side, onArm * (1 - sh * 0.6) * (1 - fore)); add('fore' + side, onArm * (1 - sh * 0.6) * fore);
-    }
-    if (body > 0) {
-      if (y < J.hips[1] + 0.02) {
-        // the legs, blending across the middle where the loincloth hangs between them; the top held by the hips
-        const s = smooth(-0.04, 0.04, x), shin = 1 - smooth(J.knee[1] - 0.04, J.knee[1] + 0.04, y), h = smooth(-0.2, -0.08, y);
-        add('hips', body * h);
-        add('thighL', body * (1 - h) * (1 - shin) * s); add('thighR', body * (1 - h) * (1 - shin) * (1 - s));
-        add('shinL', body * (1 - h) * shin * s); add('shinR', body * (1 - h) * shin * (1 - s));
-      } else {
-        const c = smooth(J.hips[1] + 0.02, J.chest[1], y), hd = smooth(J.head[1] - 0.03, J.head[1] + 0.04, y);
-        add('hips', body * (1 - c)); add('chest', body * c * (1 - hd)); add('head', body * c * hd);
-      }
-    }
-    const e = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = e.reduce((s, [, k]) => s + k, 0) || 1;
-    e.forEach(([b, k], q) => { idx[i * 4 + q] = I[b]; wt[i * 4 + q] = k / sum; });
-  }
-  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
-  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4));
-}
-
-// loaded once, shared by every rakshasa (and by Baka)
+// loaded once, shared by every rakshasa (and by Baka): each is a skinned copy, its clips and its shape shared
 let shared = null;
 export function loadRakshasa() {
-  shared ??= import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(FILE)).then((g) => {
-    let src = null; g.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
-    src.updateWorldMatrix(true, false); const geo = src.geometry.clone().applyMatrix4(src.matrixWorld);
-    geo.computeBoundingBox(); const box = geo.boundingBox;
-    weigh(geo);
-    const m = src.material; m.metalness = 0; m.roughness = 0.9;
-    return { geo, mat: m, minY: box.min.y, size: box.max.y - box.min.y };
-  });
+  shared ??= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, SU]) => new GLTFLoader().loadAsync(FILE).then((g) => {
+    let info = null; g.scene.traverse((o) => { if (o.userData.rigInfo) info = JSON.parse(o.userData.rigInfo); });
+    return { g, clone: SU.clone, mouth: info.mouth };
+  })).catch((e) => { shared = null; throw e; });
   return shared;
 }
 
 // a soft ember glow, drawn once and shared by every rakshasa's eyes and the glow at its feet
 let EMBER = null;
-function emberTexture() {
+export function emberTexture() {
   if (EMBER) return EMBER;
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   EMBER = new THREE.CanvasTexture(c); return EMBER;
 }
 
-// one rakshasa: its own skeleton and material over the shared geometry
+// one rakshasa: its own skeleton and materials over the shared shape
 export function makeRakshasa(S, tint) {
-  const bone = (name, at, parent, from) => { const b = new THREE.Bone(); b.name = name; b.position.set(at[0] - (from?.[0] || 0), at[1] - (from?.[1] || 0), at[2] - (from?.[2] || 0)); parent?.add(b); return b; };
-  const L = (k) => J[k], R = (k) => [-J[k][0], J[k][1], J[k][2]];
-  const root = bone('root', [0, 0, 0]);
-  const hips = bone('hips', J.hips, root), chest = bone('chest', J.chest, hips, J.hips), head = bone('head', J.head, chest, J.chest);
-  const armL = bone('armL', L('shoulder'), chest, J.chest), foreL = bone('foreL', L('elbow'), armL, L('shoulder'));
-  const armR = bone('armR', R('shoulder'), chest, J.chest), foreR = bone('foreR', R('elbow'), armR, R('shoulder'));
-  const thighL = bone('thighL', L('hip'), hips, J.hips), shinL = bone('shinL', L('knee'), thighL, L('hip'));
-  const thighR = bone('thighR', R('hip'), hips, J.hips), shinR = bone('shinR', R('knee'), thighR, R('hip'));
-  const bones = [root, hips, chest, head, armL, foreL, armR, foreR, thighL, shinL, thighR, shinR];
-  const mat = S.mat.clone(); mat.emissive = new THREE.Color('#000'); if (tint) mat.color.set(tint);
-  const mesh = new THREE.SkinnedMesh(S.geo, mat); mesh.add(root); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
-  mesh.castShadow = true; mesh.frustumCulled = false;
-  const s = HEIGHT / S.size, holder = new THREE.Group(); holder.scale.setScalar(s); holder.position.y = -S.minY * s; holder.add(mesh);
-  const b = { hips, chest, head, armL, foreL, armR, foreR, thighL, shinL, thighR, shinR }, rest = hips.position.clone();
+  const body = S.clone(S.g.scene), holder = new THREE.Group(), s = HEIGHT / TALL; holder.scale.setScalar(s); holder.add(body);
+  const mats = [], bones = {};
+  body.traverse((o) => { if (o.isBone) bones[o.name] = o; if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; const m = o.material = o.material.clone(); m.emissive = new THREE.Color('#000'); mats.push(m); if (m.name === 'eye') m.userData.eye = true; else if (tint && m.name !== 'gold') m.color.set(tint); });
+  // the mouth, on the head bone as it was bound (the fire comes from it)
+  body.updateMatrixWorld(true); const sk = []; body.traverse((o) => o.isSkinnedMesh && sk.push(o)); const inv = sk[0].skeleton.boneInverses[sk[0].skeleton.bones.indexOf(bones.head)];
+  const mouthAt = new THREE.Vector3(...S.mouth).applyMatrix4(inv);
   // Its look, from the texts (Valmiki Ramayana; the Puranas): eyes that burn like embers, strength that grows with
-  // the night. The eyes ride on the head bone (they flare as it winds up a blow), and a smouldering red glow lies on
-  // the ground beneath it, so it reads at a distance and at night. Two sprites and a plane: three draws
-  const glowT = emberTexture(), U = S.size;
-  const eyeMat = new THREE.SpriteMaterial({ map: glowT, color: tint ? new THREE.Color(tint).lerp(new THREE.Color('#ffd27a'), 0.5) : new THREE.Color('#ffb03a'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-  const eyes = [-1, 1].map((sx) => { const e = new THREE.Sprite(eyeMat); e.position.set(sx * 0.03 * U, 0.062 * U, 0.095 * U); /* (on the face, just before it, so the head never hides them) */ e.scale.setScalar(0.07 * U); head.add(e); return e; });
+  // the night. The eyes flare as it winds up a blow, and a smouldering red glow lies on the ground beneath it, so it
+  // reads at a distance and at night
+  const glowT = emberTexture(), eyeMat = new THREE.SpriteMaterial({ map: glowT, color: tint ? new THREE.Color(tint).lerp(new THREE.Color('#ffd27a'), 0.5) : new THREE.Color('#ffb03a'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const eyes = [-1, 1].map((x) => { const e = new THREE.Sprite(eyeMat); e.position.set(x * 0.036, S.mouth[1] + 0.083, S.mouth[2] + 0.018).applyMatrix4(inv); bones.head.add(e); return e; });
   const auraMat = new THREE.MeshBasicMaterial({ map: glowT, color: '#ff3b1a', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
-  const auraGeo = new THREE.PlaneGeometry(0.9 * U, 0.9 * U), aura = new THREE.Mesh(auraGeo, auraMat); aura.rotation.x = -Math.PI / 2; aura.position.y = S.minY + 0.01 * U; root.add(aura);
-  const st = { phase: Math.random() * 6, amt: 0, last: null };
-  const FLASH = new THREE.Color('#ff6a3a');
+  const auraGeo = new THREE.PlaneGeometry(1.9, 1.9), aura = new THREE.Mesh(auraGeo, auraMat); aura.rotation.x = -Math.PI / 2; aura.position.y = 0.02; holder.add(aura);
+  const mixer = new THREE.AnimationMixer(body), act = {}, w = {};
+  for (const c of S.g.animations) { const a = act[c.name] = mixer.clipAction(c); a.play(); a.timeScale = 0; w[c.name] = 0; a.setEffectiveWeight(0); }
+  w.idle = 1; const FLASH = new THREE.Color('#ff6a3a'), EYE = new THREE.Color('#ff9a1e'), len = (n) => act[n].getClip().duration; let phase = Math.random(), seen = false, roarT = 9, was = '';
+  const stride = { walk: 0.74 / 0.6 * s, run: 1.02 / 0.4 * s }; // the ground one cycle covers, in the group's units
   return {
     object: holder,
-    // state: the monster's (idle, hunt, wind, lunge, open, home, dying); k: how far through it (0–1); speed: units/s
+    // where its mouth is now, in the world
+    mouth: (out) => bones.head.localToWorld(out.copy(mouthAt)),
+    // state: the monster's (idle, hunt, wind, lunge, open, home, dying; inhale and fire when it breathes flame); k: how
+    // far through it (0–1); speed: units/s, over the group's scale
     pose(state, k, speed, dt, t, flash = 0, alpha = 1) {
-      st.amt += (Math.min(1, speed / 6) - st.amt) * Math.min(1, dt * 6);
-      st.phase += dt * (3 + speed * 0.9) * (speed > 0.2 ? 1 : 0);
-      const a = st.amt, s1 = Math.sin(st.phase), c1 = Math.cos(st.phase), run = THREE.MathUtils.smoothstep(speed, 4, 8);
-      const breath = Math.sin(t * 1.3) * 0.02;
-      // the stride (and a heavy, hunched gait)
-      b.thighL.rotation.set(s1 * (0.5 + 0.2 * run) * a, 0, 0); b.thighR.rotation.set(-s1 * (0.5 + 0.2 * run) * a, 0, 0);
-      b.shinL.rotation.x = Math.max(0, -c1) * 0.9 * a + 0.1 * a; b.shinR.rotation.x = Math.max(0, c1) * 0.9 * a + 0.1 * a;
-      b.hips.position.copy(rest); b.hips.position.y += Math.abs(c1) * 0.015 * a;
-      let lean = 0.12 + 0.18 * run * a, look = -0.1, twist = s1 * 0.12 * a;
-      // arms: swinging with the stride, claws a little forward; raised, slammed, or hanging, as the fight goes
-      let up = -s1 * 0.45 * a - 0.15, upR = s1 * 0.45 * a - 0.15, spread = 0, fore = -0.35 - 0.3 * run * a;
-      if (state === 'wind') {
-        const e = THREE.MathUtils.smoothstep(k, 0, 0.7);
-        up = upR = THREE.MathUtils.lerp(up, -2.7, e); spread = 0.25 * e; fore = -0.9 * e - 0.3; lean = 0.12 - 0.35 * e; look = -0.1 - 0.25 * e;
-      } else if (state === 'lunge') {
-        const e = THREE.MathUtils.smoothstep(k, 0, 0.45);
-        up = upR = THREE.MathUtils.lerp(-2.7, -0.7, e); spread = 0.25 * (1 - e); fore = -1.2 + 0.9 * e; lean = -0.23 + 0.8 * e; look = -0.35 + 0.5 * e;
-      } else if (state === 'open') {
-        // dazed: bent over, head hanging, arms loose, swaying
-        const e = 1 - THREE.MathUtils.smoothstep(k, 0.75, 1), sway = Math.sin(t * 5) * 0.08 * e;
-        lean = THREE.MathUtils.lerp(lean, 0.55, e); look = THREE.MathUtils.lerp(look, 0.35, e); up = THREE.MathUtils.lerp(up, 0.1, e); upR = up; fore = THREE.MathUtils.lerp(fore, -0.1, e); twist += sway;
-        b.hips.rotation.z = sway;
-      } else if (state === 'dying') {
-        // overcome: it sinks to its knees as it fades into light
-        const e = THREE.MathUtils.smoothstep(k, 0, 0.6);
-        b.thighL.rotation.x = b.thighR.rotation.x = -1.2 * e; b.shinL.rotation.x = b.shinR.rotation.x = 2.2 * e; b.hips.position.y -= 0.17 * e;
-        lean = 0.5 * e; look = 0.45 * e; up = upR = 0.1; fore = -0.1;
-      }
-      if (state !== 'open') b.hips.rotation.z = 0;
-      b.hips.rotation.x = lean * 0.4; b.hips.rotation.y = twist * 0.5;
-      b.chest.rotation.set(lean * 0.6 - breath, -twist, 0);
-      b.head.rotation.set(look, 0, 0);
-      // (each arm hangs out at its own side: a spread is away from the body)
-      b.armL.rotation.set(up, 0, spread); b.armR.rotation.set(upR, 0, -spread);
-      b.foreL.rotation.set(fore, 0, 0); b.foreR.rotation.set(fore, 0, 0);
-      mat.emissive.copy(FLASH).multiplyScalar(flash * 0.8);
-      const fading = alpha < 0.999; if (mat.transparent !== fading) { mat.transparent = fading; mat.needsUpdate = true; }
-      mat.opacity = alpha; mesh.visible = alpha > 0.01;
+      // the first sight of the yatri is met with a roar, which any blow cuts short
+      if (state === 'hunt' && was === 'idle' && !seen) { seen = true; roarT = 0; } if (state !== 'hunt') roarT = 9; if (state === 'idle') seen = false; was = state; roarT += dt;
+      const run = THREE.MathUtils.smoothstep(speed, 2.2, 4.4), move = THREE.MathUtils.smoothstep(speed, 0.15, 0.8), want = {}; let quick = 10;
+      const at = (n, time) => { want[n] = 1; act[n].time = Math.min(len(n) - 1e-3, Math.max(0, time)); quick = 18; };
+      if (state === 'wind') at('claw', k * WIND); else if (state === 'lunge') at('claw', WIND + (HIT + 0.14 - WIND) * Math.min(1, k * 1.6));
+      else if (state === 'inhale') at('inhale', k * INHALE); else if (state === 'fire') { want.breathe = 1; quick = 24; }
+      else if (state === 'open') { const e = THREE.MathUtils.smoothstep(k, 0.8, 1); want.dazed = 1 - e; want.idle = e; quick = 12; }
+      else if (state === 'dying') at('fall', k * len('fall'));
+      else if (roarT < len('roar') - 0.05) at('roar', roarT);
+      else { want.idle = 1 - move; want.walk = move * (1 - run); want.run = move * run; }
+      phase = (phase + dt * Math.min(2.4, speed / (stride.walk + (stride.run - stride.walk) * run))) % 1;
+      act.walk.time = phase * len('walk'); act.run.time = phase * len('run'); act.idle.time = t % len('idle'); act.breathe.time = t % len('breathe'); act.dazed.time = t % len('dazed');
+      const ease = 1 - Math.exp(-quick * Math.max(dt, 0)); for (const n in act) { w[n] += ((want[n] || 0) - w[n]) * ease; act[n].setEffectiveWeight(w[n] < 0.002 ? 0 : w[n]); }
+      mixer.update(0);
+      const fading = alpha < 0.999, hot = state === 'inhale' ? k : state === 'fire' ? 1 : state === 'wind' ? k * 0.7 : 0, out = state === 'dying' ? Math.max(0, 1 - k * 2) : 1;
+      for (const m of mats) { if (m.userData.eye) m.emissive.copy(EYE).multiplyScalar((0.5 + hot) * out); else m.emissive.copy(FLASH).multiplyScalar(flash * 0.7 + hot * hot * 0.05); if (m.transparent !== fading) { m.transparent = fading; m.needsUpdate = true; } m.opacity = alpha; }
+      holder.visible = alpha > 0.01;
       // the eyes burn steadily, flare as it winds up, and go out as it is overcome; the glow beneath breathes
-      const flare = state === 'wind' ? 1.6 : state === 'open' ? 0.4 : 1, out = state === 'dying' ? Math.max(0, 1 - k * 2) : 1;
-      eyeMat.opacity = Math.min(1, (0.75 + 0.25 * Math.sin(t * 7)) * flare) * out * alpha;
-      eyes.forEach((e) => e.scale.setScalar(0.07 * U * (state === 'wind' ? 1.3 : 1)));
-      auraMat.opacity = (0.28 + 0.1 * Math.sin(t * 2.2)) * out * alpha * (state === 'wind' ? 1.5 : 1);
+      eyeMat.opacity = Math.min(1, (0.42 + 0.1 * Math.sin(t * 7) + hot * 0.5) * (state === 'open' ? 0.5 : 1)) * out * alpha; const e = 0.10 + 0.07 * hot; eyes.forEach((x) => x.scale.setScalar(e));
+      auraMat.opacity = (0.28 + 0.1 * Math.sin(t * 2.2)) * out * alpha * (1 + 0.6 * hot);
     },
-    dispose() { mat.dispose(); eyeMat.dispose(); auraMat.dispose(); auraGeo.dispose(); },
+    dispose() { mixer.stopAllAction(); mixer.uncacheRoot(body); mats.forEach((m) => m.dispose()); eyeMat.dispose(); auraMat.dispose(); auraGeo.dispose(); },
   };
 }

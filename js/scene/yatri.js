@@ -1,21 +1,24 @@
-// The yatri: a pilgrim the visitor walks through a world. The saffron sage (models/sage.glb, rigged with Mesh2Motion), or a man or a woman (CC0 animated figures by Quaternius,
+// The yatri: a pilgrim the visitor walks through a world. The hero, whose clothes and astras are the player's to choose (hero.js), the saffron sage (models/sage.glb, rigged with Mesh2Motion), or a man or a woman (CC0 animated figures by Quaternius,
 // models/man.glb and models/woman.glb), dressed for the road: saffron and cream, barefoot, a small lamp in the
 // right hand. Until the figure arrives (or if it cannot be fetched) a pilgrim built from simple shapes walks instead.
 // A soft round shadow follows on the ground (the world's own shadow map is drawn once, so it cannot carry a walker).
 import * as THREE from 'three';
+import { dressHero, attire, keepAttire, RANGED } from './hero.js';
 
 const C = (h) => new THREE.Color(h);
 const HEIGHT = 2.55; // the figure's height in world units, as the simple pilgrim stood
 const KEY = 'lokdharshan.pilgrim';
-export const KINDS = ['sage', 'man', 'woman'];
-// the saffron sage is the yatri unless the player has chosen otherwise
-export const pilgrimKind = () => { try { const k = localStorage.getItem(KEY); return KINDS.includes(k) ? k : 'sage'; } catch { return 'sage'; } };
+export const KINDS = ['hero', 'sage', 'man', 'woman'];
+// the hero is the yatri unless the player has chosen otherwise
+export const pilgrimKind = () => { try { const k = localStorage.getItem(KEY); return KINDS.includes(k) ? k : 'hero'; } catch { return 'hero'; } };
 // the story game's clothes, after the birth's leaning: an ashram's saffron, a city's maroon, a village's earth
 const LEAN_CLOTH = { s: '#d4772a', r: '#8e2c48', t: '#6b5a3e' }, GREY = C('#cfcac2');
 const saveKind = (k) => { try { localStorage.setItem(KEY, k); } catch { /* the choice lasts this visit only */ } };
 
 // each figure: its file, its clips, the bones the lamp and the bow use, and its new colours
 const FIGURES = {
+  // the hero (his height is given: a crown or a topknot must not make him stand smaller)
+  hero: { file: 'models/hero.glb', idle: 'idle', walk: 'walk', run: 'run', bow: null, sit: 'meditate', hand: 'hand_r', spine: ['spine', 'chest'], bend: 0.4, tall: 1.71, dressed: true },
   man: { file: 'models/man.glb', idle: 'Man_Idle', walk: 'Man_Walk', run: 'Man_Run', bow: 'Man_Clapping', sit: 'Man_Sitting', hand: 'MiddleHand.R', spine: ['Abdomen'], bend: 0.55,
     colours: { Shirt: '#d4772a', Pants: '#efe5cf', Socks: '#9c6643', Skin: '#9c6643', Hair: '#1d1410' },
     // his eyes and his shoes share one dark colour: below the ankle it becomes bare feet (the mesh's up is +z)
@@ -38,9 +41,9 @@ const FIGURES = {
 // of the sage's. A file that failed is tried again next time.
 const LOADED = {};
 const fetchFigure = (k) => (LOADED[k] ??= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')])
-  .then(([{ GLTFLoader }, SU]) => new GLTFLoader().loadAsync(FIGURES[k].file).then((g) => {
+  .then(([{ GLTFLoader }, SU]) => Promise.all([FIGURES[k].file, ...(FIGURES[k].dressed ? ['models/astras.glb'] : [])].map((f) => new GLTFLoader().loadAsync(f))).then(([g, astras]) => {
     const re = FIGURES[k].still; if (re) g.animations.forEach((a) => { a.tracks = a.tracks.filter((tr) => !re.test(tr.name)); });
-    return { g, clone: SU.clone };
+    return { g, clone: SU.clone, astras };
   })).catch((err) => { delete LOADED[k]; throw err; }));
 
 // ---- how fast each walking clip carries the figure: its feet's backward speed while they are planted ----
@@ -148,7 +151,7 @@ export function createYatri(own) {
   // closes; what each copy makes for itself (`mine`: its materials, the man's bare feet, the woman's palette) is let
   // go of as soon as another figure takes its place
   const shared = new Set(), share = (x) => { if (x && !shared.has(x)) { shared.add(x); own(x); } };
-  const letGo = (f) => { if (!f) return; root.remove(f.holder); f.mixer.stopAllAction(); f.mixer.uncacheRoot(f.mixer.getRoot()); f.mine.forEach((x) => x.dispose()); };
+  const letGo = (f) => { if (!f) return; f.hero?.dispose(); root.remove(f.holder); f.mixer.stopAllAction(); f.mixer.uncacheRoot(f.mixer.getRoot()); f.mine.forEach((x) => x.dispose()); };
   function dress(scene, F, mine) {
     let band = null; // (the woman's palette, kept so look() can paint her hair and blouse again)
     scene.traverse((o) => {
@@ -176,12 +179,13 @@ export function createYatri(own) {
   function load(k) {
     if (k === kind || k === want) return; want = k;
     const F = FIGURES[k];
-    fetchFigure(k).then(({ g, clone }) => {
+    fetchFigure(k).then(({ g, clone, astras }) => {
       if (gone || want !== k) return;
-      const scene = clone(g.scene), mine = [], band = dress(scene, F, mine);
+      const scene = clone(g.scene), mine = [], band = F.dressed ? null : dress(scene, F, mine);
+      if (F.dressed) for (const s of [scene, astras.scene]) s.traverse((o) => { if (o.isMesh) { share(o.geometry); if (s !== scene) share(o.material); } });
       if (F.still) holdBindPose(scene, F.still);
       // stand it on the ground at the pilgrim's height, facing the way the yatri walks (+z)
-      scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(scene), s = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
+      scene.updateMatrixWorld(true); const box = F.tall ? new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(0, F.tall, 0)) : new THREE.Box3().setFromObject(scene), s = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
       const holder = new THREE.Group(); holder.scale.setScalar(s); holder.position.y = -box.min.y * s; holder.add(scene);
       const clip = (n) => n && g.animations.find((a) => a.name.endsWith(n));
       // the ground each gait covers in a second, in world units (measured before the figure's own mixer plays)
@@ -194,20 +198,23 @@ export function createYatri(own) {
       const act = {}; for (const n of ['idle', 'walk', 'run', 'bow', 'sit']) { const c = clip(F[n]); if (c) { act[n] = mixer.clipAction(c); act[n].play(); act[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } }
       // the walk and the run are not left to run on their own clocks: their time is set from the ground covered (below)
       if (act.walk) act.walk.timeScale = 0; if (act.run) act.run.timeScale = 0;
+      // (the hero has two seats to choose from: hands on the knees, or arms raised in tapas)
+      const seats = F.dressed ? { meditate: act.sit, tapas: mixer.clipAction(clip('tapas')) } : null; if (seats) seats.tapas.play().setEffectiveWeight(0);
       const bone = (n) => scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n)); // the loader drops dots from names
       letGo(fig);
       fig = { holder, mixer, act, mine, gait, band, phase: 0, hand: bone(F.hand), spine: F.spine.map(bone).filter(Boolean), bend: F.bend, once: F.once || [], w: { idle: 1, walk: 0, run: 0, bow: 0, sit: 0 } };
-      root.add(holder); body.visible = false; root.add(lampHolder); lampHolder.scale.setScalar(SIMPLE);
-      fig.mala = wearMala(scene, mine);
+      if (F.dressed) { fig.hero = dressHero({ body: scene, holder, clips: g.animations, astraScene: astras.scene, mixer, mine }); fig.seats = seats; lookKey = ''; }
+      root.add(holder); body.visible = false; flame.scale.setScalar(1); root.add(lampHolder); lampHolder.scale.setScalar(SIMPLE);
+      if (!F.dressed) fig.mala = wearMala(scene, mine);
       // the sage's lamp is the chakra in his hand: its glow rides at the disc's middle, and no diya is shown
       lampHolder.children[0].visible = !F.chakra;
       if (F.chakra && fig.hand) { holder.updateMatrixWorld(true); fig.lampAt = fig.hand.worldToLocal(scene.localToWorld(new THREE.Vector3(...F.chakra))); }
       kind = k; out.kind = k; want = null;
     }).catch((err) => { if (want === k) want = null; console.warn('The pilgrim figure did not load; the simple one walks instead.', err); });
   }
+  let phase = 0, amt = 0, grown = 1, lookKey = '', greetT = 0;
   load(pilgrimKind());
 
-  let phase = 0, amt = 0, grown = 1, lookKey = '';
   // the story game's look: hair greying from middle age, clothes after the birth's leaning (LEAN_CLOTH), and a child
   // who chose the sage walks as a boy until fourteen (a bearded sadhu of five was a play-test's complaint)
   function look({ age = 30, lean = null } = {}) {
@@ -217,6 +224,7 @@ export function createYatri(own) {
     const aged = (h) => C(h).lerp(GREY, grey);
     hair.color.copy(aged('#231912')); shawl.color.set(robe || '#d4772a');
     if (!fig) return;
+    if (fig.hero) { fig.hero.age(grey, age); return; }
     const F = FIGURES[kind];
     fig.holder.traverse((o) => { const m = o.material; if (!m || Array.isArray(m)) return;
       if (m.name === 'Hair' && F.colours?.Hair) m.color.copy(aged(F.colours.Hair));
@@ -236,8 +244,16 @@ export function createYatri(own) {
     // change between the man and the woman (remembered for later visits)
     setKind(k) { saveKind(k); load(k); },
     choice: pilgrimKind,
+    // ---- the hero's own (hero.js); any other figure answers false, and the game shows the blow in light alone ----
+    wear(a) { keepAttire(a); fig?.hero?.wear(a); },
+    ranged: () => !!fig?.hero && !!RANGED[fig.hero.held], hero: () => !!fig?.hero,
+    blow: (o) => !!fig?.hero && fig.hero.blow(o) !== false,
+    // hit: he reels; guard: he covers; kneel: he sinks to his knees, until rise
+    react(what) { if (!fig?.hero) return; greetT = 0; if (what === 'rise') fig.hero.rest(); else if (what === 'kneel' || !fig.hero.busy) fig.hero.play(what, what === 'guard' ? { rate: 1.7 } : {}); },
+    // joined hands before a devata, once he has come to a stand
+    greet() { greetT = 5; },
     dispose() { gone = true; letGo(fig); fig = null; },
-    // speed01: 0 standing, 1 walking, 2 running (speed / 6.5); speed: the same in world units a second, when known
+    // speed01: 0 standing, 1 walking, 2 running; speed: the same in world units a second, when known
     // bow01: 0 upright, 1 bowed low with joined hands (namaskara)
     // sit01: 0 standing, 1 seated in meditation (the story game's tapas)
     update(dt, speed01, t, bow01 = 0, sit01 = 0, speed = speed01 * 6.5) {
@@ -247,14 +263,18 @@ export function createYatri(own) {
         // - slow, the walk; quicker, the run, blended between the two by speed against each clip's own pace (gait);
         // - both cycles share one phase, advanced by the distance walked over the blended stride, so the legs of the
         //   two clips are always at the same point of the step and the blend never shuffles them.
+        if (fig.hero && greetT > 0) { greetT -= dt; if (speed < 0.3 && !fig.hero.busy && sit01 < 0.1) { greetT = 0; fig.hero.play('namaste'); } }
+        if (fig.seats && sit01 > 0 && fig.w.sit < 0.02) { const s = fig.seats[attire().pose]; if (s !== fig.act.sit) { fig.act.sit.setEffectiveWeight(0); fig.act.sit = s; } }
         const G = fig.gait, k = (x) => 1 - Math.exp(-x * dt); // (eased by rate, the same at any frame rate)
         const move = THREE.MathUtils.smoothstep(speed, 0.12, 0.6);
         const run = fig.act.run ? THREE.MathUtils.smoothstep(speed, G.walk * 1.25, Math.max(G.walk * 1.25 + 0.6, G.run * 0.75)) : 0;
         const bow = fig.act.bow ? bow01 : 0, sit = fig.act.sit ? sit01 : 0, up = (1 - bow) * (1 - sit);
         const goal = { idle: (1 - move) * up, walk: move * (1 - run) * up, run: move * run * up, bow: bow * (1 - sit), sit };
+        // what a blow has of the hero's body, the walk gives up
+        const left = 1 - (fig.hero ? fig.hero.before(dt, move) : 0);
         // a clip played once (the sage's bow) starts from its beginning each time it is called for
         for (const n of fig.once) if (fig.act[n] && goal[n] > 0.05 && fig.w[n] < 0.02) fig.act[n].time = 0;
-        for (const n in fig.act) { fig.w[n] += (goal[n] - fig.w[n]) * k(10); fig.act[n].setEffectiveWeight(fig.w[n]); }
+        for (const n in fig.act) { fig.w[n] += (goal[n] - fig.w[n]) * k(10); fig.act[n].setEffectiveWeight(fig.w[n] * left); }
         // the stride of one whole cycle, blended as the clips are; past the run's own pace the legs quicken with the
         // ground, up to twice the clip's tempo (beyond that a little glide is kinder than a blur of legs)
         const wr = fig.w.run / Math.max(1e-3, fig.w.walk + fig.w.run) || 0;
@@ -269,6 +289,8 @@ export function createYatri(own) {
         fig.mixer.update(dt);
         fig.bent = bow01 * fig.bend;
         if (fig.bent) for (const b of fig.spine) b.rotateX(fig.bent);
+        // (an astra in the hero's hand leaves no room for the lamp: only its light goes with him)
+        if (fig.hero) { fig.hero.after(dt, { sit: fig.w.sit, run: fig.w.run }); const lit = fig.hero.held === 'none' && fig.w.sit < 0.3 && !fig.hero.busy; lampHolder.children[0].visible = lit; flame.scale.setScalar(lit ? 1 : 0.01); }
         // the lamp rides in the right hand (the sage's glow at the middle of his chakra, so the flame's lift is taken off)
         if (fig.hand) {
           root.updateMatrixWorld(true);

@@ -1697,3 +1697,26 @@ body.life-dying .beast-mark { display: none; }
 @media (max-width: 720px) { .ride-ui { bottom: 174px; } .riding .ride-ui { bottom: 180px; left: auto; right: 14px; transform: none; justify-items: end; max-width: 218px; } .riding .ride-row { flex-wrap: wrap; justify-content: flex-end; } .riding .ride-btn { order: 3; } .view:has(.riding) .life-steps { display: none; } .free-walk:has(.world-card.show) .ride-ui { display: none; } }
 @media (max-height: 480px) and (orientation: landscape) { .ride-ui { bottom: 14px; } }
 body.life-dying .ride-ui, body.birth-on .ride-ui { display: none; }
+
+
+/* ---- the wardrobe (js/scene/wardrobe.js): who walks, what they wear, the astra in hand ---- */
+.wardrobe { position: absolute; right: 18px; top: 18px; max-height: calc(100% - 36px); width: min(330px, calc(100vw - 24px)); overflow: auto; box-sizing: border-box; padding: 14px 16px 16px; z-index: 9; pointer-events: auto; background: rgba(7, 11, 26, .92); border: 1px solid var(--line2); border-radius: 14px; color: var(--ink); }
+.wardrobe[hidden] { display: none; }
+.wardrobe header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.wardrobe h2 { margin: 0; font-size: 20px; }
+.wr-x { width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
+.wr-row { margin-top: 12px; }
+.wr-row > b { display: block; font: 600 13px var(--sans); color: var(--muted); margin-bottom: 6px; }
+.wr-row > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.wr-row button:not(.wr-dot) { font: 500 13.5px var(--sans); color: var(--ink); background: rgba(255, 255, 255, .06); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 11px; cursor: pointer; }
+.wr-row button:not(.wr-dot):hover { border-color: var(--gold); }
+.wr-row button:not(.wr-dot)[aria-pressed="true"] { background: rgba(232, 178, 58, .24); border-color: var(--gold); color: var(--gold-hi); }
+.wr-dot { position: relative; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); background: var(--c); cursor: pointer; box-sizing: border-box; }
+.wr-dot[aria-pressed="true"] { box-shadow: 0 0 0 2px rgba(7, 11, 26, 1), 0 0 0 4px var(--gold); }
+.wr-any { display: inline-block; background: conic-gradient(#d33, #dd3, #3b5, #3bd, #35d, #c3c, #d33); overflow: hidden; }
+.wr-any input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.wardrobe :is(button, .wr-any):focus-visible, .wr-any:focus-within { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.wardrobe p { font-size: 14px; color: var(--muted); }
+body.dressing :is(.wmap-mini, .world-hint, .life-pad, .life-siddhis, .world-strip, .yatri-jump, .yatri-run) { visibility: hidden; }
+@media (max-width: 640px), (max-height: 480px) { .wardrobe { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 46%; } .wr-row button:not(.wr-dot) { padding: 10px 12px; } .wr-dot { width: 36px; height: 36px; } }
+@media (max-height: 480px) and (orientation: landscape) { .wardrobe { left: auto; top: 8px; width: min(46vw, 330px); max-height: none; } }

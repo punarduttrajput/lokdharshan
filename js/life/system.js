@@ -59,21 +59,30 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     const slash = new THREE.Sprite(api.own(new THREE.SpriteMaterial({ map: api.glowTex, color: new THREE.Color('#ffd77a'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
     slash.scale.set(5, 2.2, 1); api.scene.add(slash);
     // where a point of the world is on the screen (the numbers that rise from a blow)
-    const v3 = new THREE.Vector3();
+    const v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
     function screenOf(p, up = 3.5) {
       const r = api.renderer.domElement.getBoundingClientRect(); v3.set(p.x, p.y + up, p.z).project(api.camera);
       return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, behind: v3.z > 1 };
     }
     function strike() {
-      if (Y.dead || Y.frozen || strikeCd > 0) return; if (Y.ride) { loose(); return; }
-      strikeCd = perks.strikeCd; swing = 0.25;
-      const crit = critT > 0, n = M.strike(crit);
+      if (Y.dead || Y.frozen || Y.mapOpen || strikeCd > 0) return; if (Y.ride) { loose(); return; }
+      const crit = critT > 0;
+      // the hero's bow and chakra reach far: a mark within 18 is struck when the arrow or the disc comes to it
+      if (Y.y?.ranged?.() && (L.age || 0) >= SAFE_AGE) {
+        const m = land.nearest(Y.pos.x, Y.pos.z, 18); strikeCd = perks.strikeCd * 2.1;
+        if (m) { Y.heading = Math.atan2(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z); critT = 0; } else A.struck();
+        const live = () => m && m.state !== 'gone' && m.state !== 'dying';
+        Y.y.blow({ target: m ? () => (live() ? v4.set(m.pos.x, m.pos.y + 2.4 * m.K.scale, m.pos.z) : null) : null, hit: m && (() => { if (!live()) return; M.hits.length = 0; land.wound(m, m.state === 'open' || crit ? 2 : 1); landed(crit); }) });
+        return;
+      }
+      strikeCd = perks.strikeCd; swing = 0.25; Y.y?.blow?.();
+      const n = M.strike(crit);
       if (!n) { A.struck(); return; }
       critT = 0; landed(crit);
     }
     // riding, the yatri has a bow: an arrow of light, which counts double on a monster left open, as the sword does
     function loose() {
-      if (!B || Y.mapOpen) return; strikeCd = perks.strikeCd * 1.45; const crit = critT > 0;
+      if (!B || Y.mapOpen) return; strikeCd = perks.strikeCd * 1.45; Y.y?.blow?.({ bow: true }); const crit = critT > 0;
       const m = B.shoot(crit, land.list, (h, c) => { M.hits.length = 0; if (h.beast) { const dmg = B.pierce(h, c); if (!dmg) return 0; M.hits.push({ m: h, dmg, crit: dmg > 1 }); } else land.wound(h, h.state === 'open' || c ? 2 : 1); landed(c); return 1; });
       if (m && !m.under) critT = 0;
     }
@@ -91,13 +100,13 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     function dodge() {
       if (Y.dead || Y.frozen || (Y.ride && !B) || dodgeCd > 0) return; dodgeCd = perks.dodgeCd; dodgeT = Y.ride ? 0.8 : 0.45;
       // at the last moment of a monster's wind-up, near enough to have struck: a perfect dodge
-      const close = M.list.find((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - perks.perfect && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < (m.beast ? 60 : 9));
+      const close = M.list.find((m) => m.state === 'wind' && !m.calm && m.t > (m.wind || m.K.wind) - perks.perfect && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < (m.beast ? 60 : m.breath ? 14 : 9));
       if (close) { close.dodged = true; slowT = 0.6; critT = 1.8; const s = screenOf(Y.pos, 2.5); fight.onPerfect?.(s); }
       fight.onDodge?.(!!close || M.list.some((m) => m.state === 'wind' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < 9));
       // riding, it is the vehicle that leaps ahead
       if (Y.ride) { Y.ride.surge = 0.45; api.sfx('wind', 0.4, { rate: 1.8, dur: 0.8 }); return; }
       const k = Y.keys, back = !(k.has('f') || k.has('b') || k.has('l') || k.has('r')) && Math.hypot(Y.joy.x, Y.joy.y) < 0.2;
-      const a = Y.heading + (back ? Math.PI : 0); Y.dash = { x: Math.sin(a), z: Math.cos(a), t: 0.25 };
+      const a = Y.heading + (back ? Math.PI : 0); Y.dash = { x: Math.sin(a), z: Math.cos(a), t: 0.25 }; Y.y?.react?.('guard');
     }
     const onKey = (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
@@ -138,8 +147,8 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
     function hurt(m, dmg, cause = { kind: 'slain', by: m?.K.name }, flash = true) {
       if (Y.dead) return;
       // (a blow taken is a medium moment: the monsters hold for it too; with flashing reduced, the red is a faint tint)
-      L.prana = Math.max(0, L.prana - dmg); calmT = 0; if (flash) { combo = 0; fight.onCombo?.(0); stopT = Math.max(stopT, 0.05); onHurt?.(m, dmg); const a = fight.flash?.() === false ? 0.25 : 0.7; container.animate([{ boxShadow: `inset 0 0 120px rgba(255,40,20,${a})` }, { boxShadow: 'inset 0 0 0 rgba(255,40,20,0)' }], { duration: 600 }); }
-      if (L.prana <= 0) { Y.dead = true; Y.frozen = true; onDeath?.(cause); }
+      L.prana = Math.max(0, L.prana - dmg); calmT = 0; if (flash) { Y.y?.react?.('hit'); combo = 0; fight.onCombo?.(0); stopT = Math.max(stopT, 0.05); onHurt?.(m, dmg); const a = fight.flash?.() === false ? 0.25 : 0.7; container.animate([{ boxShadow: `inset 0 0 120px rgba(255,40,20,${a})` }, { boxShadow: 'inset 0 0 0 rgba(255,40,20,0)' }], { duration: 600 }); }
+      if (L.prana <= 0) { Y.dead = true; Y.frozen = true; Y.y?.react?.('kneel'); onDeath?.(cause); }
     }
     // a naga's bite: a blow, then venom that burns for a while (Parikshit died of Takshaka's bite, Bhagavata 12.6)
     let venom = 0;
@@ -224,7 +233,7 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         pad.classList.toggle('crit', critT > 0);
         stir(dt);
         // the rhythm of a fight, on the buttons: dodge as the red ring closes in, strike while a monster reels within reach
-        pad.classList.toggle('warn', M.list.some((m) => m.state === 'wind' && !m.calm && m.t > m.K.wind - 0.45)); // (the last moment, when a dodge works)
+        pad.classList.toggle('warn', M.list.some((m) => m.state === 'wind' && !m.calm && m.t > (m.wind || m.K.wind) - 0.45)); // (the last moment, when a dodge works)
         pad.classList.toggle('open', M.list.some((m) => m.state === 'open' && Math.hypot(m.pos.x - Y.pos.x, m.pos.z - Y.pos.z) < (m.beast ? 80 : Y.ride ? 34 : 5.2)));
         // a child of five is drawn about three fifths grown, and is full grown by sixteen (yatri.js grow)
         { const a = Math.max(0, Math.min(1, ((L.age || 0) - 5) / 11)); Y.y?.grow?.(0.62 + 0.38 * a * a * (3 - 2 * a)); Y.y?.look?.({ age: L.age || 0, lean: L.lean }); }
@@ -241,12 +250,12 @@ export function lifeSystem(L, { onHUD, onDeath, onSlay, onHurt, onHunt, onHour, 
         if (venom > 0) { venom -= dt; hurt(null, dt * 4, { kind: 'snakebite' }, false); }
         if (L.hunger >= 100) hurt(null, dt * 1.6, { kind: 'starvation' }, false);
         calmT += dt; if (calmT > 5 && !M.active().length && venom <= 0 && L.hunger < 100) L.prana = Math.min(L.pranaMax, L.prana + dt * perks.regen);
-        if (L.age >= L.span) { Y.dead = true; Y.frozen = true; onDeath?.({ kind: 'age' }); }
+        if (L.age >= L.span) { Y.y?.react?.('kneel'); Y.dead = true; Y.frozen = true; onDeath?.({ kind: 'age' }); }
         if (t - hudT > 0.2) { hudT = t; onHUD?.({ near: M.active().length }); }
       },
       // a mission can wake monsters at a place: they come for the yatri from there
       raid(x, z, n = 2, tag, kinds = ['rakshasa']) { const made = []; for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; let px = x + Math.sin(a) * 14, pz = z + Math.cos(a) * 14; if (!walkable(px, pz)) { px = x + Math.sin(a) * 7; pz = z + Math.cos(a) * 7; } made.push(M.add(kinds[k % kinds.length], px, pz, { tag, dormant: !taught() })); } return made; },
-      revive() { Y.dead = false; Y.frozen = false; },
+      revive() { Y.dead = false; Y.frozen = false; Y.y?.react?.('rise'); },
       // the yaksha's water drunk unasked: the yatri falls senseless at the shore (never to death)
       faint(n) { L.prana = Math.max(8, L.prana - n); calmT = 0; },
       // a meal: hunger gone, and some strength back

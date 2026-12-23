@@ -682,7 +682,7 @@ export default {
   "Vitala": "वितल",
   "Viveka": "विवेक",
   "Vow to win a throne greater than your father’s": "अपने पिता से भी बड़ा सिंहासन पाने का व्रत लें",
-  "W A S D to walk · Shift to run · F to strike · Q to dodge · G to feed a cow · 1–4 and Z X C V siddhis · 5–7 astras · drag to look": "W A S D से चलें · Shift से दौड़ें · F से प्रहार · Q से बचाव · G से गाय को खिलाएँ · 1–4 और Z X C V से सिद्धियाँ · 5–7 से अस्त्र · देखने के लिए खींचें",
+  "W A S D to walk · Shift to run · F to strike · Q to dodge · G to feed a cow · 1–4 and Z X C V siddhis · 5–7 astras · B attire · R next weapon · drag to look": "W A S D से चलें · Shift से दौड़ें · F से प्रहार · Q से बचाव · G से गाय को खिलाएँ · 1–4 और Z X C V से सिद्धियाँ · 5–7 से अस्त्र · B से वेशभूषा · R से अगला हथियार · देखने के लिए खींचें",
   "W A S D to walk · Shift to run · drag to look": "W A S D से चलें · Shift से दौड़ें · देखने के लिए खींचें",
   "Walk": "चलें",
   "Walk beside it: it rolls only while you are near": "उसके साथ-साथ चलें: वह तभी चलती है जब आप पास हों",

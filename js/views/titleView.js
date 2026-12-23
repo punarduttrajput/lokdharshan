@@ -22,7 +22,7 @@ const set = (k, v) => { try { localStorage.setItem(KEYS[k], v); } catch { /* the
 // each setting's value (in English, as stored and compared) and the label shown for it
 const setting = {
   sound: () => (get('sound') === '0' ? 'Off' : 'On'),
-  pilgrim: () => (get('pilgrim') === 'woman' ? 'Woman' : 'Man'),
+  pilgrim: () => ({ sage: 'Sage', man: 'Man', woman: 'Woman' }[get('pilgrim')] || 'Hero'),
   narrate: () => (get('narrate') === '1' ? 'On' : 'Off'),
   gfx: () => ({ low: 'Low', high: 'High' }[get('gfx')] || 'Auto'),
   lowdata: () => (lowData() ? 'On' : 'Off'),
@@ -124,7 +124,7 @@ export function mountTitle(root, { onExplore, onSound = () => {}, onMove = () =>
       const k = s.dataset.ts;
       if (k === 'lang') { setLang(nextLang()); onLang(); return; } // the whole screen is drawn again in the new language
       if (k === 'sound') { set('sound', setting.sound() === 'On' ? '0' : '1'); onSound(setting.sound() === 'On'); }
-      if (k === 'pilgrim') set('pilgrim', setting.pilgrim() === 'Man' ? 'woman' : 'man');
+      if (k === 'pilgrim') { const K = ['Hero', 'Sage', 'Man', 'Woman']; set('pilgrim', K[(K.indexOf(setting.pilgrim()) + 1) % 4].toLowerCase()); }
       if (k === 'narrate') set('narrate', setting.narrate() === 'On' ? '0' : '1');
       if (k === 'gfx') set('gfx', GFX[(GFX.indexOf(setting.gfx().toLowerCase()) + 1) % GFX.length]);
       if (k === 'lowdata') setLowData(!lowData());

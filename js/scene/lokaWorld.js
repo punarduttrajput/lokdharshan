@@ -39,6 +39,8 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const GLSL_NOISE = `float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }
   float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 3.1; a *= .5; } return s; }`;
+// how fast the yatri goes, in world units a second (a person of 1.7 m stands 2.55 units tall: 1.5 units to the metre)
+const PACE = { walk: 2.6, fight: 5, run: 9.4, far: 10.5 };
 const canvasTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
 // the walking camera: back and up from the yatri, the height it looks at, how far to the right of them it aims, and
@@ -705,7 +707,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
 
   function arrive(i) {
     current = i; lastAim = i; container.classList.toggle('show-pits', stations[i].s.kind === 'narakas');
-    if (stations[i].s.kind === 'devata') sound?.play('ghanta', 0.4, { dur: 7 }); // the shrine's bell
+    if (stations[i].s.kind === 'devata') { sound?.play('ghanta', 0.4, { dur: 7 }); if (Y && !Y.ride) Y.y.greet?.(); } // the shrine's bell, and joined hands
     // turn to what the station shows: the station itself, or what it looks out at (the sea, Meru)
     if (Y) { const v = stations[i].view, f = v.face || v.toward || [stations[i].g.position.x, stations[i].g.position.z]; Y.face = Math.atan2(f[0] - Y.pos.x, f[1] - Y.pos.z); } stations.forEach((st, k) => st.label.element.classList.toggle('here', k === i));
     statues.filter((x) => within(x.holder, stations[i].g)).forEach((x) => { if (x.start < 0 && !x.wantStart) { if (x.ready) x.start = clock.getElapsedTime() + x.delay; else x.wantStart = true; } });
@@ -736,7 +738,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // a long walk to a chosen station goes at a pilgrim's run; a long run of the keys too
     // (Y.speedMul, Y.light, Y.lift and Y.sit are set by the story game's siddhis and tapas, js/life/siddhi.js)
     // (the long walk is a run the legs can keep up with: yatri.js steps the feet to the ground covered)
-    const target = amount > 0.05 ? (Y.auto?.far && amount ? 14 : run ? 13 : 6.5) * amount * (Y.speedMul || 1) : 0;
+    // (a brisk walk, a run that outpaces every monster of the land, and on their toes while one is hunting them)
+    const target = amount > 0.05 ? (Y.auto?.far && amount ? PACE.far : run ? PACE.run : busy ? PACE.fight : PACE.walk) * amount * (Y.speedMul || 1) : 0;
     // speed and heading eased by 1 − e^(−rate·dt): the same feel at 30 frames a second as at 144
     const px = Y.pos.x, pz = Y.pos.z;
     Y.moved ??= 0;
@@ -814,7 +817,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     Y.vy = Y.vy == null || Y.air || Y.mantle || Math.abs(Y.pos.y - Y.vy) > 3 ? Y.pos.y : Y.vy + (Y.pos.y - Y.vy) * (1 - Math.exp(-16 * dt));
     // in the air the body leans into the leap; on landing it dips (the sage has no clip for either: a pose, Y.land)
     Y.y.root.position.set(Y.pos.x, Y.vy - (Y.land || 0) * 0.6, Y.pos.z); Y.y.root.rotation.set(Y.air ? 0.16 : Y.mantle ? -0.25 : 0, Y.heading, 0);
-    Y.y.update(dt, Y.speed / 6.5, t, 0, Y.sit || 0, Y.speed);
+    Y.y.update(dt, Math.min(2, Y.speed / PACE.walk), t, 0, Y.sit || 0, Y.speed);
     }
     // the camera travels with the yatri; while walking (and not being dragged) it swings gently back behind them
     const dx = Y.pos.x - px, dz = Y.pos.z - pz, dy = Y.vy + 2.4 - controls.target.y;

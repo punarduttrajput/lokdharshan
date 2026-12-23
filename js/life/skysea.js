@@ -214,7 +214,7 @@ export function createSkySea({ scene, own, time, camera, renderer, container, gl
     list.forEach((m) => foe(m) && m.state !== 'home' && weigh(m, RANGE, m.mv.mid)); land.forEach((m) => m.state !== 'gone' && m.state !== 'dying' && !m.K.friend && weigh(m, 34, 2));
     const g = new THREE.Group(), s = new THREE.Sprite(haze); s.scale.setScalar(1.7); s.position.z = 1.5; g.add(new THREE.Mesh(shaft, light), s); scene.add(g); g.position.set(Y.pos.x, Y.pos.y + 1.5, Y.pos.z);
     const a = { g, m: best, crit, t: 0, onArrive, dir: new THREE.Vector3(Math.sin(Y.heading), 0.05, Math.cos(Y.heading)), under: !!best?.under }; if (best) mark(a, a.dir).sub(g.position).normalize(); arrows.push(a);
-    bowT = 0.55; bow.visible = true; bow.position.copy(g.position).addScaledVector(a.dir, 0.7); bow.lookAt(v3.copy(bow.position).add(a.dir)); bow.rotateY(Math.PI / 2); sfx('found', 0.16, { rate: 2.6, dur: 0.6 }); return best;
+    bowT = 0.55; bow.visible = !Y.y?.hero?.(); /* (the hero draws his own) */ bow.position.copy(g.position).addScaledVector(a.dir, 0.7); bow.lookAt(v3.copy(bow.position).add(a.dir)); bow.rotateY(Math.PI / 2); sfx('found', 0.16, { rate: 2.6, dur: 0.6 }); return best;
   }
   const mark = (a, out) => out.set(a.m.pos.x, a.under ? WL : a.m.pos.y + (a.m.mv ? a.m.mv.mid : 2), a.m.pos.z);
   function flyArrows(dt) {

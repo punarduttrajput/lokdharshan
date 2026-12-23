@@ -1,7 +1,7 @@
 // Vaikuntha, after Bhagavata 3.15.13-27: a garden land in bright water, one straight avenue from the landing over the
 // river Viraja and through seven gates to the Lord's palace, with the homes of his associates, the wishing trees of
 // Naihshreyasa and Lakshmi's lotus lake on either side. realWorlds.js calls this for the 'heaven' whose id is vaikuntha;
-// worlds.js says where each place stands. The models: tools/models/vaikuntha_kit, _garden and _palace.sculta.
+// worlds.js says where each place stands. The models: tools/models/blender/vaikuntha_kit, _garden and _palace.py.
 import * as THREE from 'three';
 import { throne, lotuses, lotusLamps, solidIn } from './kshira.js';
 

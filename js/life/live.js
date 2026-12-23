@@ -3,6 +3,7 @@
 //   #/life/live   the life itself, in Bhurloka: missions, life events, monsters, the inner enemies, prana and age
 //   #/life/court  after death: Yama's messengers, the Vaitarani, Chitragupta reading the real ledger, the verdict,
 //                 then Svarga (spend punya on boons until it runs out), a naraka (purify), or an ending of no return
+import { createWardrobe } from '../scene/wardrobe.js';
 import { esc } from '../views/pages.js';
 import { worldFor, NARAKAS } from '../data/worlds.js';
 import { lokaById } from '../data/lokas.js';
@@ -135,13 +136,13 @@ export function lifeView(b) {
           <span class="lh-hunger" id="lifeHunger" aria-label="Hunger"><span>Hunger</span><i></i></span><span class="lh-age" id="lifeAge"></span><span class="lh-hour" id="lifeHour"></span><span class="lh-karma" id="lifeKarma"></span>
           <div class="lh-tejas" id="lifeTejasWrap" hidden><span>Tejas</span><i><b id="lifeTejas"></b></i></div>
           <div class="lh-tapas" id="lifeTapas" hidden><span id="lifeTapasName"></span><i><b id="lifeTapasBar"></b></i><small id="lifeTapasNum"></small></div>
-          <button class="world-narrate" data-lmissions>Missions</button><button class="world-narrate lh-keys" data-lkeys aria-label="Keys" title="Keys">?</button><button class="world-narrate lh-gear" data-lsettings aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="lifeSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button></div>
+          <button class="world-narrate" data-lmissions>Missions</button><button class="world-narrate" data-lattire title="Who walks, their clothes and astra (B)">Attire</button><button class="world-narrate lh-keys" data-lkeys aria-label="Keys" title="Keys">?</button><button class="world-narrate lh-gear" data-lsettings aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="lifeSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button></div>
         <div class="life-settings" id="lifeSettings" role="group" aria-label="Settings" hidden><b>Settings</b>
           <div class="ls-row"><span id="lifeSoundLabel">Sound</span><button class="ls-switch" data-lsound role="switch" aria-checked="true" aria-labelledby="lifeSoundLabel"><i></i></button></div></div></div>
       <div class="life-foe" id="lifeFoe" hidden><b id="lifeFoeName"></b><span id="lifeFoeHp" aria-hidden="true"></span></div>
       <section class="world-card" id="worldCard" aria-label="About this place"></section>
       <section class="world-strip" id="worldStrip" aria-live="polite"></section>
-      <p class="world-hint">W A S D to walk · Shift to run · F to strike · Q to dodge · G to feed a cow · 1–4 and Z X C V siddhis · 5–7 astras · drag to look</p>
+      <p class="world-hint">W A S D to walk · Shift to run · F to strike · Q to dodge · G to feed a cow · 1–4 and Z X C V siddhis · 5–7 astras · B attire · R next weapon · drag to look</p>
       <p class="world-hint touch-hint">The stick to walk · the buttons on the right to strike, dodge and jump · drag to look</p>
       <aside class="life-steps" id="lifeSteps" hidden aria-label="First steps"></aside>
       <button class="life-rise" id="lifeRise" hidden>Rise on the wind to Bhuvarloka</button>
@@ -275,7 +276,7 @@ function live(q) {
   // the world the life is in now (Phase E): Bhurloka, or a world the siddhis have opened
   const realm = REALMS[L.realm] ? L.realm : 'bhur', R = REALMS[realm], home = realm === 'bhur';
   const W = worldFor(realm), stage = document.getElementById('worldStage'), strip = document.getElementById('worldStrip'), card = document.getElementById('worldCard'), ev = document.getElementById('lifeEvent');
-  document.body.classList.add('life-on');
+  document.body.classList.add('life-on'); let wardrobe = null; // (the clothes and the astra: B)
   const $ = (id) => document.getElementById(id);
   // coming from another world: what was left open there is closed, and the page names where the life now is
   ev.hidden = true; strip.classList.remove('show'); card.classList.remove('show'); $('worldLoading')?.classList.remove('done');
@@ -287,7 +288,7 @@ function live(q) {
 
   // ---- the seeker's road (merit.js, fx.js): merit, the rank's perks, the day's sankalpa, and how a fight feels ----
   // a monster is coming at the yatri or striking: the notices that can wait (the season, the day's festival) wait
-  const fighting = () => !!sys?.monsters.list.some((m) => m.state === 'hunt' || m.state === 'wind' || m.state === 'lunge' || m.state === 'open');
+  const fighting = () => !!sys?.monsters.list.some((m) => m.state === 'hunt' || m.state === 'wind' || m.state === 'fire' || m.state === 'lunge' || m.state === 'open');
   const fx = createFx(document.querySelector('.life-ui'), { busy: fighting }), P = merit.perks();
   // the rank's prana, given once to each life (and again if the rank rises while it is lived)
   if ((L.perkPrana || 0) !== P.prana) { L.pranaMax += P.prana - (L.perkPrana || 0); L.prana = Math.min(L.pranaMax, L.prana + Math.max(0, P.prana - (L.perkPrana || 0))); L.perkPrana = P.prana; }
@@ -916,7 +917,8 @@ function live(q) {
         return sys; },
     });
     if (!current()) { w.dispose(); return; }
-    open.world = w; document.body.classList.add('free-walk'); fx.setSound(w.sound); fx.setWorld(w); fx.drawPanel();
+    open.world = w; wardrobe = createWardrobe(document.querySelector('.life-ui'), w.pilgrim, { camera: w.camera, hold: (on) => { if (open?.Y) open.Y.mapOpen = on; } });
+    document.body.classList.add('free-walk'); fx.setSound(w.sound); fx.setWorld(w); fx.drawPanel();
     // the life waits under the veil (its years, its hunger, and the monsters), as the comment above says it does
     sync(); hud();
     // back in Bhurloka from another world: set down where the life left it
@@ -963,6 +965,7 @@ function live(q) {
     // (a tap anywhere else closes the settings)
     if (setPanel && !setPanel.hidden && !t.closest('#lifeSettings') && !t.closest('[data-lsettings]')) settings(false);
     if (t.closest('[data-lsettings]')) settings(setPanel?.hidden);
+    else if (t.closest('[data-lattire]')) wardrobe?.open();
     else if (t.closest('[data-lsound]')) setSound(!(w?.sound ? w.sound.on : soundOn()));
     else if (t.closest('#lifeRise')) riseUp();
     else if (t.closest('[data-larpana]')) arpana();
@@ -1030,13 +1033,13 @@ function live(q) {
     if (card.classList.contains('show') && !paused && ev.hidden && (k === 'escape' || /^[fqwasd]$|^arrow/.test(k))) { if (k === 'escape') e.preventDefault(); card.classList.remove('show'); sync(); return; } // (sync at once: the same press strikes)
     if ((k === 'p' || k === 'escape') && !e.repeat && ev.hidden && !card.classList.contains('show')) { e.preventDefault(); pause(!paused); }
   };
-  const onAway = () => { if (document.visibilityState === 'hidden' || !document.hasFocus()) pause(true); };
+  const onAway = () => { if (document.visibilityState !== 'hidden' && wardrobe?.shown) return; /* (the browser's own colour picker takes the focus) */ if (document.visibilityState === 'hidden' || !document.hasFocus()) pause(true); };
   addEventListener('keydown', onPauseKey); addEventListener('blur', onAway); document.addEventListener('visibilitychange', onAway);
   addEventListener('keydown', wake); addEventListener('pointerdown', wake);
   open.off = () => { document.removeEventListener('click', onClick); removeEventListener('pagehide', onHide); removeEventListener('keydown', onKeys);
     removeEventListener('keydown', onPauseKey); removeEventListener('blur', onAway); document.removeEventListener('visibilitychange', onAway);
     removeEventListener('keydown', wake); removeEventListener('pointerdown', wake); cardWatch.disconnect(); clearTimeout(darshanT); offRecord(); fx.dispose(); soul.save();
-    pauseEl.remove(); coach(); }; // (the page itself stays on a travel to another world: what this life added to it goes)
+    pauseEl.remove(); wardrobe?.dispose(); wardrobe = null; coach(); }; // (the page itself stays on a travel to another world: what this life added to it goes)
 
   // the monster on the hunt nearest the yatri: its name and the blows it can still take
   let foeWas = '';

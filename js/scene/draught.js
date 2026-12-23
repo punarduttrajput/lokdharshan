@@ -1,5 +1,5 @@
 // The animals that draw things, and the bullock cart they draw: the horses of the rath (vehicles.js), the bullocks of
-// the village's cart, and of Ekachakra's (js/life/sites.js). The cart is modelled with Sculta (tools/models/cart_kit).
+// the village's cart, and of Ekachakra's (js/life/sites.js). The cart is made in Blender (tools/models/blender/cart_kit.py).
 import * as THREE from 'three';
 import { archIn } from './arch.js';
 import { dressCoat } from './coats.js';

@@ -1,7 +1,7 @@
 // Kshirasagara, the Ocean of Milk (Bhurloka's southern sea): Vishnu on Ananta Shesha, Lakshmi beside him, Brahma on the
 // lotus that rises behind (Bhagavata 3.8), a marble walk all the way round for pradakshina, and a quay where the nauka
 // comes in. realWorlds.js builds it as Vishnu's station; vaikuntha.js uses the same throne and lotuses.
-// The models are Sculta's: tools/models/kshira_kit.sculta and kshira_deck.sculta.
+// The models are made in Blender: tools/models/blender/kshira_kit.py and kshira_deck.py.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 

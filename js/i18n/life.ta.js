@@ -681,7 +681,7 @@ export default {
   "Vitala": "விதலம்",
   "Viveka": "விவேகம்",
   "Vow to win a throne greater than your father’s": "உங்கள் தந்தையினுடையதை விடப் பெரிய அரியணையை அடைவதாகச் சபதம் செய்யுங்கள்",
-  "W A S D to walk · Shift to run · F to strike · Q to dodge · G to feed a cow · 1–4 and Z X C V siddhis · 5–7 astras · drag to look": "நடக்க W A S D · ஓட Shift · தாக்க F · விலக Q · பசுவுக்கு உணவளிக்க G · சித்திகள் 1–4, Z X C V · அஸ்திரங்கள் 5–7 · பார்க்க இழுங்கள்",
+  "W A S D to walk · Shift to run · F to strike · Q to dodge · G to feed a cow · 1–4 and Z X C V siddhis · 5–7 astras · B attire · R next weapon · drag to look": "நடக்க W A S D · ஓட Shift · தாக்க F · விலக Q · பசுவுக்கு உணவளிக்க G · சித்திகள் 1–4, Z X C V · அஸ்திரங்கள் 5–7 · உடை B · அடுத்த ஆயுதம் R · பார்க்க இழுங்கள்",
   "W A S D to walk · Shift to run · drag to look": "நடக்க W A S D · ஓட Shift · பார்க்க இழுங்கள்",
   "Walk": "நடங்கள்",
   "Walk beside it: it rolls only while you are near": "அதனுடன் நடங்கள்: நீங்கள் அருகில் இருக்கும்போது மட்டுமே அது நகரும்",

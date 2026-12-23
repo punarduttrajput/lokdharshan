@@ -1,4 +1,4 @@
-// The architecture of the walking worlds, modelled with Sculta (tools/models/*.sculta → models/arch/*.glb; see
+// The architecture of the walking worlds, modelled with Sculta or in Blender (tools/models/*.sculta, tools/models/blender/*.py → models/arch/*.glb; see
 // tools/models/build.mjs): the torana, the shrines and temples, the bridge spans, the cave front, the waterfall's
 // cliff and the ruins. Each file is fetched once and cloned for every place it stands; a place first draws simple
 // shapes, swapped for the model when it comes (and kept if it never does).
@@ -15,28 +15,28 @@ export function loadArch(name) {
 
 // ---- the finish of what never ages (the Ocean of Milk and Vaikuntha): polished marble in slabs with grey and gold
 // veins, Ananta's scales, the leaves of the wishing trees dappled. Sculta gives each one flat colour; the rest is
-// drawn from the place of each point (the world's, or the model's own for the serpent) ----
+// drawn from the place of each point in the world, or on the serpent's own skin (his model's UVs count its scales) ----
 const FINISH = {
   marble: `vec3 q = vFinW, a = abs(normalize(vFinN)); vec2 u = a.y > max(a.x, a.z) ? q.xz : a.x > a.z ? q.zy : q.xy;
     float n = fN(u * .55) * .6 + fN(u * 1.7 + 7.) * .3 + fN(u * 5.) * .1, v = 1. - smoothstep(0., .045, abs(n - .5)), v2 = 1. - smoothstep(0., .02, abs(fN(u * .8 + 31.) * .7 + fN(u * 3.1) * .3 - .5));
     diffuseColor.rgb *= mix(vec3(1.), vec3(.74, .75, .8), v * .55) * (.93 + .1 * n); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .56, .2), v2 * .3);
     if (a.y > .8) { vec2 e = abs(fract(u / 2.4) - .5); diffuseColor.rgb *= 1. - .22 * smoothstep(.488, .494, max(e.x, e.y)); }`,
-  scales: `vec3 q = vFinL; float an = atan(q.x, q.z), rr = length(q.xz); vec2 u = vec2(an * 13., (q.y < 3.7 ? atan(q.y - (q.y < 1.1 ? .5 : q.y < 2.3 ? 1.65 : 2.8), rr - (q.y < 1.1 ? 6.7 : q.y < 2.3 ? 5.75 : 4.8)) * 2.6 : q.y * 2.4));
-    if (q.y > 3.7) u.x = q.x * 2.6; u.x += .5 * mod(floor(u.y), 2.); vec2 c = fract(u) - vec2(.5, .0); float d = length(c * vec2(1., .82)); float rim = smoothstep(.42, .56, d);
-    diffuseColor.rgb *= mix(vec3(1.02, 1.02, 1.05), vec3(.42, .55, .8), rim * .75); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95, .74, .36), (1. - smoothstep(.0, .16, length(c - vec2(0., .2)))) * .55);`,
+  scales: `vec2 u = vFinUv; if (u.x > .0001) { float w = fwidth(vFinUv.y), far = 1. - smoothstep(.25, .9, w); u.x += .5 * mod(floor(u.y), 2.); vec2 c = fract(u) - vec2(.5, .0); float d = length(c * vec2(1., .82)), rim = smoothstep(.42, .56, d) * far;
+    diffuseColor.rgb *= mix(vec3(1.02, 1.02, 1.05), vec3(.50, .64, .86), rim * .7); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95, .74, .36), (1. - smoothstep(.0, .16, length(c - vec2(0., .2)))) * .45 * far); }`,
   leaf: `vec3 q = vFinW; float n = fN(q.xz * 1.6 + q.y) * .5 + fN(q.xy * 3.7 + q.z) * .5; diffuseColor.rgb *= .55 + .95 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .62, .16), smoothstep(.62, .8, n) * .5);`,
 };
 function finish(m) {
   const k = /^(marble|ivory)/.test(m.name) ? 'marble' : m.name === 'pearl' ? 'scales' : m.name === 'emerald_leaf' ? 'leaf' : null; if (!k || m.userData.finish) return;
   m.userData.finish = k; if (k === 'marble') m.roughness = 0.24;
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'varying vec3 vFinL, vFinW, vFinN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    sh.vertexShader = 'varying vec3 vFinW, vFinN; varying vec2 vFinUv;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vFinUv = uv;
       #ifdef USE_INSTANCING
-        vFinL = transformed; vFinW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; vFinN = mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal;
+        vFinW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; vFinN = mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal;
       #else
-        vFinL = transformed; vFinW = (modelMatrix * vec4(transformed, 1.)).xyz; vFinN = mat3(modelMatrix) * objectNormal;
+        vFinW = (modelMatrix * vec4(transformed, 1.)).xyz; vFinN = mat3(modelMatrix) * objectNormal;
       #endif`);
-    sh.fragmentShader = `varying vec3 vFinL, vFinW, vFinN;
+    sh.fragmentShader = `varying vec3 vFinW, vFinN; varying vec2 vFinUv;
       float fH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float fN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(fH(i), fH(i+vec2(1,0)), f.x), mix(fH(i+vec2(0,1)), fH(i+vec2(1,1)), f.x), f.y); }
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>

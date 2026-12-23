@@ -2,7 +2,7 @@
 // two white horses over the land, and Pushpaka, Kubera's viman, which "goes where its rider wills", in the sky. Each
 // waits at its own place (realWorlds.js says where: its `moorings`). E, or the button on a touch screen, gets on and
 // off; getting off is allowed only where there is ground to stand on, so no one is left in the sea or the air.
-// The models are Sculta's: tools/models/ride_kit.sculta and viman_kit.sculta.
+// The models are made in Blender: tools/models/blender/ride_kit.py and viman_kit.py.
 // lokaWorld's walk hands its input to drive() while Y.ride is set, and the feet, the jump and the climb wait.
 import * as THREE from 'three';
 import { archIn } from './arch.js';
