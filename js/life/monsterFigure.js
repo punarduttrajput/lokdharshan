@@ -60,7 +60,7 @@ function dress(m, F, U) {
 export function makeFigure(S, name, tint = FIGURES[name].tint) {
   const F = FIGURES[name], body = S.clone(S.g.scene), holder = new THREE.Group(), s = F.height / F.tall; holder.scale.setScalar(s); holder.add(body);
   const mats = [], bones = {}, U = { uRim: { value: new THREE.Color(F.rim || '#000') }, uT: { value: 0 } }, rim = U.uRim.value.clone();
-  body.traverse((o) => { if (o.isBone) bones[o.name] = o; if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; const m = o.material = o.material.clone(); m.emissive = new THREE.Color('#000'); mats.push(m); if (m.name === 'eye') m.userData.eye = true; else { if (tint && m.name !== 'gold') m.color.set(tint); dress(m, F, U); } });
+  body.traverse((o) => { if (o.isBone) bones[o.name] = o; if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; const m = o.material = o.material.clone(); m.emissive = new THREE.Color('#000'); m.userData.fades = 'transparent'; mats.push(m); if (m.name === 'eye') m.userData.eye = true; else { if (tint && m.name !== 'gold') m.color.set(tint); dress(m, F, U); } });
   // the mouth, on the head bone as it was bound (the fire comes from it)
   body.updateMatrixWorld(true); const sk = []; body.traverse((o) => o.isSkinnedMesh && sk.push(o)); const inv = sk[0].skeleton.boneInverses[sk[0].skeleton.bones.indexOf(bones.head)];
   const mouthAt = new THREE.Vector3(...S.mouth).applyMatrix4(inv);

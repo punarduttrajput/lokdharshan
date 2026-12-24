@@ -41,7 +41,7 @@ export function createCull({ scene, camera, renderer, sight, lite = false }) {
   function place(root, K) {
     if (root.name === 'ground' || root.isLight || root.isCamera) return;
     const gone = hidden(root);
-    root.traverse((o) => { if (!(o.isMesh || o.isSprite) || o.isSkinnedMesh && !gone) return; if (!o.frustumCulled && !o.isSkinnedMesh) return; show(o, !gone && pixels(o, K) >= (o.isSprite ? SPRITE : MESH)); });
+    root.traverse((o) => { if (!(o.isMesh || o.isSprite)) return; if (o.isSkinnedMesh) { if (gone || masks.has(o)) show(o, !gone); return; } if (!o.frustumCulled) return; show(o, !gone && pixels(o, K) >= (o.isSprite ? SPRITE : MESH)); });
   }
   return {
     // each frame, once the camera has moved

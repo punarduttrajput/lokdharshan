@@ -18,7 +18,7 @@ export function feel() {
 export function setFeel(p) { try { localStorage.setItem(FEEL, JSON.stringify({ ...feel(), ...p })); } catch { /* kept for this visit only */ } }
 
 // busy(): a fight is on (live.js), so a banner that only tells the time of year waits for it to end
-export function createFx(ui, { busy = () => false } = {}) {
+export function createFx(ui, { busy = () => false, note = null } = {}) { // note(kicker, title, sub): true if it tells it itself (a phone: live.js)
   let sound = null, comboEl = null, comboT = 0, world = null;
   const timers = new Set(), later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
   const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -74,6 +74,7 @@ export function createFx(ui, { busy = () => false } = {}) {
   // ---- a banner for each thing won, one after another, never on top of each other ----
   const queue = []; let showing = false;
   function banner(kicker, title, sub = '', kind = '') {
+    if (note?.(kicker, title, sub)) return;
     queue.push({ kicker, title, sub, kind }); if (!showing) next();
   }
   function next() {

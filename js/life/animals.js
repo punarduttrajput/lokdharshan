@@ -130,7 +130,7 @@ export function createAnimals({ scene, own, Y, ground, walkable, stations, trail
     for (const a of list) {
       if (!a.root.visible) continue;
       const K = a.K, dYat = Math.hypot(a.pos.x - Y.pos.x, a.pos.y - Y.pos.z), near = dYat < FAR;
-      if (a.model.visible !== near) a.model.visible = near;
+      if (a.model.visible !== near) a.model.visible = a.model.matrixWorldAutoUpdate = near;
       if (!a.seen && dYat < 16) { a.seen = true; onSight?.(a); }
       if (frozen) { if (near) a.mixer?.update(dt * 0.3); continue; }
       a.t += dt;

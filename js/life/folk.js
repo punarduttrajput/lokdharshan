@@ -68,8 +68,9 @@ export function person(own, kind, { cloth = ['#8a4a2a', '#e8dcc2'], choli = '#7a
 
 // Yama astride Paundraka, his black buffalo. Returns { root, soul (a group in the noose), update(dt, speed, alpha), grant() }:
 // speed is the ground covered, in the world's units; the buffalo's steps keep time with it
+const ghostly = (scene, f) => f.mats.forEach((m) => { m.userData.fades = 'alphaHash'; }); // (its second shader is made ready: scene/warm.js)
 export function yamaRides(own, k = 1.95) {
-  const root = new THREE.Group(); root.scale.setScalar(k); const bull = figure(own, fetchFile('mahisha'), 'idle'), lord = figure(own, fetchFile('yama'), 'halt'), soul = new THREE.Group(); root.add(bull.root); let on = false;
+  const root = new THREE.Group(); root.scale.setScalar(k); const bull = figure(own, fetchFile('mahisha'), 'idle', ghostly), lord = figure(own, fetchFile('yama'), 'halt', ghostly), soul = new THREE.Group(); root.add(bull.root); let on = false;
   Promise.all([bull.ready, lord.ready]).then(([b, y]) => { if (!b || !y) return; b.at('barrel', b.info.seat).add(y.root); y.at('hand_l', y.info.soul).add(soul); on = true; });
   return { root, soul, get here() { return on; }, grant: () => lord.act('grant', true),
     update(dt, speed, alpha) { const go = speed > 0.25; bull.act(go ? 'walk' : 'idle'); lord.act(go ? 'ride' : 'halt'); bull.update(dt, Math.max(0.35, speed / k / (bull.info.stride || 1.28) * 1.1)); lord.update(dt); bull.fade(alpha); lord.fade(alpha); } };

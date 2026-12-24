@@ -1439,16 +1439,8 @@ export function createReal(ctx) {
       return own(new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 }));
     })();
     station = (s, g, kit) => {
-      // arrival: a stone torana (Sanchi style) at the landing ghat on the southern shore
+      // arrival: the open southern shore, with nothing built on it
       if (s.id === 'arrive') {
-        // the torana, drawn simply first, then the one modelled with Sculta in its place (tools/models/torana.sculta)
-        const tg = new THREE.Group(); g.add(tg); arch(g, 'torana', tg);
-        for (const x of [-4.2, 4.2]) { box(tg, 1.1, 9, 1.1, stone, x, 4.5, 0); box(tg, 1.8, 1.2, 1.8, stone, x, 9.6, 0); }
-        [10.6, 12.4, 14.2].forEach((y, k) => { box(tg, 13 - k * 0.6, 0.7, 0.9, stone, 0, y, 0);
-          for (const sx of [-1, 1]) { const v = cyl(tg, 0.55, 0.55, 0.9, stone, sx * (6.5 - k * 0.3), y, 0); v.rotation.x = Math.PI / 2; }
-          if (k < 2) for (const x of [-1.8, 0, 1.8]) box(tg, 0.4, 1.1, 0.5, stone, x, y + 0.9, 0); });
-        kalasha(tg, 14.9, 0.8);
-        for (let k = 0; k < 6; k++) box(g, 16, 0.5, 2.2, stone, 0, -0.25 - k * 0.42, 4 + k * 2.1);
         return { look: 6, dist: 26, height: 2, r: 0 };
       }
       // the eight guardians at Meru's foot (SB 5.16.28–29): an octagonal court of three steps, a lotus of inlaid stone

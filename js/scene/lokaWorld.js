@@ -18,7 +18,8 @@ import { createBirth } from './birth.js';
 import { createWeather } from './weather.js';
 import { createWaterfall } from './waterfall.js';
 import { createSound } from './sound.js';
-import { gfxChoice, gfxLow, gfxLite, gfxPR, frameGate, fitFor, saveFit } from './gfx.js';
+import { gfxChoice, gfxLow, gfxLite, gfxPR, gfxPhone, frameGate, fitFor, saveFit } from './gfx.js';
+import { steadyLights, createWarm } from './warm.js';
 import { t } from '../i18n/index.js';
 import { ICON } from './icons.js';
 import { createWorldMap } from './worldMap.js';
@@ -59,6 +60,7 @@ const STEP = 0.8, REACH = 2.8, JUMP = 8, GRAVITY = 22;
 export function mountLokaWorld(container, world, { onStation, onPit, onReady, onLeave, life, settled = false, bornNow = false, startAt = 0, nextPlace, mapMarks, mapPanel, onDiscover, finds = null, weather: wantWeather = false, reduceFlash = () => false, relics = null } = {}) {
   const T = world.theme, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.debug.checkShaderErrors = false; // (asking holds the page still until the shader is built)
   renderer.setPixelRatio(gfxPR()); // Graphics: Low draws no extra pixels, a phone at most 1.5 a pixel (gfx.js)
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -449,7 +451,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     hit.position.y = 6 + (view.base || 0); hit.userData = { station: i }; if (s.kind !== 'narakas' && s.kind !== 'river') { g.add(hit); pickables.push(hit); }
     // a place's name floats above it; clicking it walks there (freely walking, the yatri sets off on foot)
     const lb = label(s.title.length > 34 ? s.title.slice(0, 32) + '…' : s.title, s.sa, 'station-label', () => go(i));
-    lb.position.set(0, s.kind === 'narakas' ? 18 : s.kind === 'light' ? 13 : 15 + (view.base || 0), 0); g.add(lb); // (base: how far the scene stands over the land under it: at sea)
+    if (world.id === 'bhur' && s.id === 'arrive') lb.visible = false; lb.position.set(0, s.kind === 'narakas' ? 18 : s.kind === 'light' ? 13 : 15 + (view.base || 0), 0); g.add(lb); // (base: how far the scene stands over the land under it: at sea)
     // each station carries its own light so its stonework reads against the dark (at most eight lights in all)
     if (i < 8 && !real) { const pl = new THREE.PointLight(C(s.color || T.accent), 60, 45, 1.6); pl.position.set(0, (view.look || 4) + 3, 6); g.add(pl); }
     scene.add(g); stations.push({ s, g, view, label: lb });
@@ -490,31 +492,19 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (matchMedia('(pointer: coarse)').matches) {
       const joy = document.createElement('div'); joy.className = 'yatri-joy'; joy.setAttribute('aria-hidden', 'true'); joy.innerHTML = '<span></span>'; container.appendChild(joy);
       const knob = joy.firstChild; let id = null;
-      // (the thumb pushed well out past the stick's rim runs, while it stays there: a way to run with one thumb, as
-      // most phone games have it, beside the Run toggle)
-      const move = (e) => { const r = joy.getBoundingClientRect(), R = r.width * 0.4, d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = Math.min(1, d / R), a = Math.atan2(dy, dx);
-        Y.joy.x = Math.cos(a) * m; Y.joy.y = -Math.sin(a) * m; knob.style.transform = `translate(${Math.cos(a) * m * R}px, ${Math.sin(a) * m * R}px)`;
-        Y.stickRun = d > R * 1.45; joy.classList.toggle('run', Y.stickRun); };
+      // (a gentle push walks; pushed to its edge, or past it, the yatri runs while the thumb stays there, as in most
+      // phone games: there is no Run button to reach for)
+      const move = (e) => { const r = joy.getBoundingClientRect(), R = r.width * 0.4, d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = Math.min(1, d / R), go = Math.min(1, d / (R * 0.7)), a = Math.atan2(dy, dx);
+        Y.joy.x = Math.cos(a) * go; Y.joy.y = -Math.sin(a) * go; knob.style.transform = `translate(${Math.cos(a) * m * R}px, ${Math.sin(a) * m * R}px)`;
+        Y.stickRun = d > R * (Y.stickRun ? 0.8 : 0.96); joy.classList.toggle('run', Y.stickRun); };
       joy.addEventListener('pointerdown', (e) => { id = e.pointerId; try { joy.setPointerCapture(id); } catch { /* not every pointer can be captured */ } Y.auto = Y.held = null; move(e); });
       joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
       const end = () => { id = null; Y.joy.x = Y.joy.y = 0; Y.stickRun = false; joy.classList.remove('run'); knob.style.transform = ''; };
       joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end); joyEnd = end;
-      // and beside it, what Shift does on a keyboard: a toggle to run (it stays on until tapped again)
-      const runBtn = document.createElement('button'); runBtn.type = 'button'; runBtn.className = 'yatri-run';
-      runBtn.innerHTML = ICON.run; runBtn.setAttribute('aria-label', t('Run')); runBtn.title = t('Run'); runBtn.setAttribute('aria-pressed', 'false');
-      // (on the touch going down, not on `click`: the left thumb is on the stick, and a phone sends no click for a
-      // second finger's tap while the first is still down. The click a phone does send after a tap is let pass, by
-      // time and not by its `detail`, which some phone browsers leave at 0 for a tap as a keyboard does: read as a
-      // keyboard's, it turned the run straight back off. A click with no touch just before it is the keyboard's)
-      let touched = -1e9;
-      const toggleRun = () => { Y.runOn = !Y.runOn; runBtn.classList.toggle('on', Y.runOn); runBtn.setAttribute('aria-pressed', String(Y.runOn)); };
-      runBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); touched = performance.now(); toggleRun(); });
-      runBtn.addEventListener('click', (e) => { e.preventDefault(); if (performance.now() - touched > 900) toggleRun(); });
       // jump, or climb the ledge in front (the keyboard's Space): on the right, with the strike and the dodge
       const jumpBtn = document.createElement('button'); jumpBtn.type = 'button'; jumpBtn.className = 'yatri-run yatri-jump';
       jumpBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l6 7h-4v8h-4v-8H6z" fill="currentColor"/></svg>'; jumpBtn.setAttribute('aria-label', t('Jump or climb')); jumpBtn.title = t('Jump or climb');
       jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jump(); }); container.appendChild(jumpBtn);
-      container.appendChild(runBtn);
     }
     controls.addEventListener('start', () => { Y.dragging = true; });
     controls.addEventListener('end', () => { Y.dragging = false; });
@@ -736,7 +726,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const [tx, tz] = Y.auto.way?.length ? Y.auto.way[0] : [Y.auto.x, Y.auto.z];
       mv.set(tx - Y.pos.x, 0, tz - Y.pos.z); const d = mv.length(); amount = d > 0.6 || Y.auto.way?.length ? 1 : 0; if (!amount) Y.auto = null;
     }
-    const run = k.has('run') || Y.runOn || Y.stickRun || (Y.auto && Y.auto.far);
+    const run = k.has('run') || Y.stickRun || (Y.auto && Y.auto.far);
     // a long walk to a chosen station goes at a pilgrim's run; a long run of the keys too
     // (Y.speedMul, Y.light, Y.lift and Y.sit are set by the story game's siddhis and tapas, js/life/siddhi.js)
     // (the long walk is a run the legs can keep up with: yatri.js steps the feet to the ground covered)
@@ -931,6 +921,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   if (wild) tickers.add(wild.update);
 
   // what is too small or hidden behind the land is not drawn
+  // the lamps keep to one number, and shaders are built before they are needed: no freezes on the way (warm.js)
+  const lamps = real && Y ? steadyLights(scene) : null, warm = real ? createWarm({ renderer, scene, camera, target: () => (bloom.enabled ? composer.composer.readBuffer : null) }) : null; lamps?.gather();
   const cull = real ? createCull({ scene, camera, renderer, sight: real.sight, lite: gfxLite() }) : null;
 
   function resize() { const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return; renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); B0?.resize(w, h);
@@ -1039,7 +1031,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     shakeOff.set((Math.sin(q * 41) + Math.sin(q * 67.3)) * 0.3 * s, (Math.sin(q * 53.1) + Math.sin(q * 29.7)) * 0.2 * s, (Math.sin(q * 47.9) + Math.sin(q * 71.2)) * 0.3 * s);
     camera.position.add(shakeOff); return true;
   }
-  let opened = !settled, openBy = 0, bornRuns = false, soloAt = 0;
+  let opened = !settled, built = opened || !warm, builtBy = Infinity, openBy = 0, bornRuns = false, soloAt = 0;
   const loop = (now) => {
     const t0 = clock.getElapsedTime(), still = !first && opened && isStill(now, t0) && !trauma;
     // a birth has a small scene of its own: while it plays (or waits, ready, under the veil) the world is not drawn
@@ -1062,7 +1054,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     airFx?.update(t, camera);
     // rain and snow cast the grade a little cooler, as strongly as they fall; dry weather leaves it as it is
     if (composer.grade && weather) { const S = weather.state, c = TINT[S.kind], sk = c ? S.k : 0, u = composer.grade.uTint.value, k = 1 - Math.exp(-0.6 * Math.min(0.05, t - lastT)); if (c) { u.r += (1 + (c[0] - 1) * sk - u.r) * k; u.g += (1 + (c[1] - 1) * sk - u.g) * k; u.b += (1 + (c[2] - 1) * sk - u.b) * k; } else { u.r += (1 - u.r) * k; u.g += (1 - u.g) * k; u.b += (1 - u.b) * k; } }
-    lastT = t;
+    lastT = t; lamps?.update(Y.pos); if (opened) warm?.update(t);
     controls.update();
     for (const st of statues) {
       if (!st.ready) continue;
@@ -1087,14 +1079,19 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     // (the land's shadows are drawn once, with all that casts them)
     if (cull) { if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) cull.all(); else cull.update(); }
     waterFx?.update(t);
-    composer.render(); labels.render(scene, camera);
+    // (what is not shown has no need to know where it stands)
+    if (Y) for (const o of scene.children) o.matrixWorldAutoUpdate = o.visible;
+    // (behind the veil nothing is drawn until the shaders are built: a drawing waits for each in turn, where the driver
+    // could be building them side by side)
+    if (!opened && !built) built = t > builtBy || real.settling === false && warm.ready();
+    if (built) composer.render(); labels.render(scene, camera);
     if (shook) camera.position.sub(shakeOff);
     if (near) camera.position.add(pullOff);
-    if (first) { first = false; openBy = t + 20; if (opened) onReady?.(); }
+    if (first) { first = false; openBy = t + 24; builtBy = t + 18; if (opened) onReady?.(); }
     B0?.update(0);
     if (opened) { adapt(t, still); return; }
     // (the veil is still up: the world settles, then its quality is chosen; never longer than twenty seconds)
-    if ((!real?.settling && fit(t)) || t > openBy) { opened = true; probe = null; if (bornNow && Y && !reduce) readyBirth(); onReady?.(); }
+    if ((!real?.settling && built && fit(t)) || t > openBy) { opened = true; probe = null; if (bornNow && Y && !reduce) readyBirth(); onReady?.(); }
   };
 
   // ---- adaptive resolution: a world that cannot keep up renders fewer pixels, never below the screen's own size;
@@ -1102,6 +1099,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // Measured only once the world has settled (the veil lifted on the first frame; the photographed sky, the models
   // and the one shadow render done: realWorlds.js), as the median frame of two seconds, so a hitch does not count.
   const PR_MAX = renderer.getPixelRatio();
+  // (a phone may go a little under its own size: at its density that is hardly seen)
+  const PR_MIN = gfxPhone() && devicePixelRatio >= 1.5 ? 0.75 : 1;
   let probe = null, prevT = -1, ceil = Infinity, lite = false;
   const setPR = (pr) => { renderer.setPixelRatio(pr); composer.setPixelRatio(pr); PR.value = pr; resize(); };
   // Auto, and still too slow at the screen's own size: the shadows and the bloom go
@@ -1113,7 +1112,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const dropBloom = () => { bloom.enabled = false; container.classList.toggle('graded', !!Y); };
   const area = () => container.clientWidth * container.clientHeight;
   const keepFit = () => saveFit(world.id, area(), { pr: renderer.getPixelRatio(), lite, off: !!waterFx?.off, plain: !bloom.enabled, simple: !!real?.simple });
-  const applyFit = () => { const f = fitFor(world.id, area()); if (!f) return false; if (f.off && waterFx) waterFx.off = true; if (f.plain && bloom.enabled) dropBloom(); if (f.simple) real?.simpler?.(); if (f.lite) goLite(); if (f.pr < renderer.getPixelRatio()) setPR(Math.max(1, f.pr)); return true; };
+  const applyFit = () => { const f = fitFor(world.id, area()); if (!f) return false; if (f.off && waterFx) waterFx.off = true; if (f.plain && bloom.enabled) dropBloom(); if (f.simple) real?.simpler?.(); if (f.lite) goLite(); if (f.pr < renderer.getPixelRatio()) setPR(Math.max(PR_MIN, f.pr)); return true; };
   // the quality chosen behind the veil: a few frames are timed, and what is too slow given up, all at once if far too
   // slow; true once a measure changes nothing (or after seven seconds). A device already measured starts from its fit
   let known = false, fitEnd = 0, skip = 0, fitPrev = 0, fitFt = [];
@@ -1144,6 +1143,15 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     if (t - probe.from < 2) return;
     const s = probe.ft.sort((a, b) => a - b), fps = 1 / Math.max(1e-4, s[s.length >> 1]), pr = renderer.getPixelRatio();
     probe = { from: t + 1, ft: [] }; // measured again, a second after any change
+    // On a phone only the number of pixels is changed in play: giving up the shadows or the ground's detail has every
+    // shader built again, a freeze worse than what it cures. That is kept for the next visit, which begins with it done
+    if (gfxPhone() && gfxChoice() === 'auto') {
+      if (fps < 45 && pr > PR_MIN) { ceil = pr; setPR(Math.max(PR_MIN, pr - (fps < 30 ? 0.5 : 0.25))); keepFit(); }
+      else if (fps < 34 && !lite) { saveFit(world.id, area(), { pr, lite: true, off: true, plain: true, simple: true }); probe.from = t + 30; }
+      else if (fps > 57 && pr < PR_MAX && pr + 0.25 < ceil) { setPR(Math.min(PR_MAX, pr + 0.25)); keepFit(); }
+      else probe.from = t + 5;
+      return;
+    }
     // far too slow: all that can be given up without changing the look much, at once
     if (fps < 18 && gfxChoice() === 'auto' && !lite && (bloom.enabled || pr > 1)) { if (waterFx) waterFx.off = true; dropBloom(); real?.simpler?.(); if (pr > 1) { ceil = pr; setPR(1); } keepFit(); }
     // (Graphics: Auto: the water's mirror goes first, as it costs the same at any size: water.js)

@@ -63,7 +63,7 @@ export function dayNight({ scene, renderer, Y, own }, { speed = 1, still = false
 
   // the yatri's flame lights the ground around them, after dark
   const flame = new THREE.PointLight(new THREE.Color('#ffb35a'), 0, 26, 1.4);
-  flame.position.set(0, 0.6, 0); (Y.y.flame || Y.y).add(flame);
+  flame.position.set(0, 0.6, 0); flame.userData.keep = true; /* (warm.js) */ (Y.y.flame || Y.y).add(flame);
 
   let f = 0, last = null, day = 0;
   return {

@@ -185,7 +185,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
   addEventListener('keydown', onKey);
 
   // ---- each frame: the land drawn on, the fog lifted round the yatri, places found, the maps redrawn ----
-  let miniT = -1, fullT = -1, revealT = -1, ready = 0, t0 = -1;
+  const coarse = matchMedia('(pointer: coarse)').matches; let miniT = -1, fullT = -1, revealT = -1, ready = 0, t0 = -1;
   function update(time) {
     if (t0 < 0) t0 = time;
     if (row < TEX) { paintRows(time - ready > 0.5 ? 12 : 0); if (!ready) ready = time; }
@@ -200,7 +200,7 @@ export function createWorldMap({ container, world, real, bounds, spots, titles, 
       titles.forEach((title, i) => { const s = spots[i]; if (found.has(ids[i]) || Math.hypot(s.x - Y.pos.x, s.z - Y.pos.z) > REVEAL + (s.r || 0)) return; found.add(ids[i]); dirty = true; if (time - t0 > 2) onDiscover?.(i, title); }); // (not the place the walk starts at)
       if (dirty && time - saveT > 3) { saveT = time; save(); }
     }
-    if (time - miniT > 0.12 && !isOpen) { miniT = time; drawMini(time); }
+    if (time - miniT > (coarse ? 0.25 : 0.12) && !isOpen) { miniT = time; drawMini(time); }
     if (isOpen && time - fullT > 0.1) { fullT = time; drawFull(time); }
   }
   return {
