@@ -43,15 +43,16 @@ function figure(own, load, first, dress) {
 // kind: 'man' or 'woman'; cloth: [cloth, border]; choli: her blouse. Returns { root, act(name), update(dt, speed) }
 // act: 'idle', 'sit', 'plead' (a woman with joined palms), or 'lie' (a man lying on his back)
 const PAINT = { man: new THREE.Color('#8a5a3c'), woman: new THREE.Color('#9a6844') }; // (the skin's colour as it is painted in the files)
-export function person(own, kind, { cloth = ['#8a4a2a', '#e8dcc2'], choli = '#7a1626', skin = null, beard = false } = {}) {
+export function person(own, kind, { cloth = ['#8a4a2a', '#e8dcc2'], choli = '#7a1626', skin = null, beard = false, sage = false } = {}) {
   const man = kind === 'man', tilt = new THREE.Group(), root = new THREE.Group(), s = TALL / METRES; root.add(tilt); let want = 'idle', walk = 1.5, lower = null;
   const piece = (scene, n, on) => { const o = scene.getObjectByName(n); if (o) o.visible = on; return o; };
   const F = figure(own, man ? fetchFigure('hero') : fetchFile('savitri'), 'idle', (scene, f) => {
     if (man) {
-      for (const n of ['lower_veer', 'upper_kavach', 'upper_kurta', 'head_jata', 'head_mukut', 'head_pagri', 'acc_quiver', 'acc_mala', 'acc_gold']) piece(scene, n, false);
+      for (const n of ['lower_veer', 'upper_kavach', 'upper_kurta', 'head_mukut', 'head_pagri', 'acc_quiver', 'acc_gold']) piece(scene, n, false);
+      for (const n of ['head_jata', 'acc_mala']) piece(scene, n, sage); // (a rishi: his hair matted and knotted, beads round his neck)
       piece(scene, 'acc_beard', beard); lower = { dhoti: piece(scene, 'lower_dhoti', true), veer: piece(scene, 'lower_veer', false) }; scene.traverse((o) => { if (o.isMesh && o.material.name === 'skin_hip') o.visible = false; });
     }
-    for (const m of f.mats) { if (m.name === 'cloth') m.color.set(cloth[0]); else if (m.name === 'trim') m.color.set(cloth[1]); else if (m.name === 'choli') m.color.set(choli); else if (skin && /^skin/.test(m.name)) { m.color.set(skin); m.color.r /= PAINT[kind].r; m.color.g /= PAINT[kind].g; m.color.b /= PAINT[kind].b; } }
+    for (const m of f.mats) { if (sage && /^(beard|hair)$/.test(m.name)) m.color.set('#a9a298'); else if (m.name === 'cloth') m.color.set(cloth[0]); else if (m.name === 'trim') m.color.set(cloth[1]); else if (m.name === 'choli') m.color.set(choli); else if (skin && /^skin/.test(m.name)) { m.color.set(skin); m.color.r /= PAINT[kind].r; m.color.g /= PAINT[kind].g; m.color.b /= PAINT[kind].b; } }
     scene.updateMatrixWorld(true); const feet = [f.bones.foot_l, f.bones.foot_r], c = f.clips.find((a) => a.name === 'walk'); if (c && feet[0]) { const v = groundSpeed(scene, c, feet).v * s; if (v > 0.2) walk = v; }
   });
   F.root.scale.setScalar(s); tilt.add(F.root);

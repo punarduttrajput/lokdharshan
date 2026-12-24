@@ -35,7 +35,7 @@ export function bullockCart({ laden = true, oxen = false, gone = () => false, ar
   const put = arch || ((g, name, simple, o) => archIn(g, name, simple, { ...o, gone }));
   put(body, 'cart_kit', null, { part: 'cart_body' }); if (laden) put(body, 'cart_kit', null, { part: 'cart_load' });
   const wheels = [-1.02, 1.02].map((x) => { const w = new THREE.Group(); w.position.set(x, 0.85, 0); body.add(w); put(w, 'cart_kit', null, { part: 'cart_wheel' }); return w; });
-  const team = oxen ? [-0.82, 0.82].map((x) => { const b = beast('bull', 2.35, { tint: '#efe6d6', gone }); b.root.position.set(x * CART, 0, 3.2 * CART); root.add(b.root); return b; }) : [];
+  const team = oxen ? [-0.82, 0.82].map((x) => { const b = beast('bull', 2.6, { tint: '#efe6d6', gone }); b.root.position.set(x * CART, 0, 3.2 * CART); root.add(b.root); return b; }) : [];
   return {
     root, roll(d) { wheels.forEach((w) => { w.rotation.x += d / (0.85 * CART); }); },
     update(dt, moving) { team.forEach((b) => { b.play(moving ? 'Walk' : 'Idle'); b.update(dt); }); },

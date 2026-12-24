@@ -24,6 +24,7 @@ import { t } from '../i18n/index.js';
 import { ICON } from './icons.js';
 import { createWorldMap } from './worldMap.js';
 import { createCull } from './cull.js';
+import { embody, bodyMaterial } from './dressing.js';
 import { createWildlife } from './wildlife.js';
 import { createButterflies } from './butterflies.js';
 import { createVehicles } from './vehicles.js';
@@ -428,8 +429,10 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       if (!emb) {
         const tex = own(new THREE.TextureLoader().load(used)); tex.colorSpace = THREE.SRGBColorSpace;
         // (tone mapped like everything else: drawn through the composer it always was, drawn straight it must be too)
-        const plane = new THREE.Mesh(own(new THREE.PlaneGeometry(S.wU, S.hU)), own(new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, alphaTest: 0.02 })));
-        plane.position.z = 0.02; plane.renderOrder = 2; fig.add(plane); st.plane = plane;
+        // (given a body, so it has sides and a back as one walks round it: dressing.js)
+        const deep = 0.3, body = embody(img, S.wU, S.hU, { depth: deep, across: gfxLite() ? 44 : 72 });
+        st.body = ['back', 'front'].map((k) => { const m = new THREE.Mesh(own(body[k]), own(bodyMaterial(tex, k === 'back'))); m.renderOrder = 2; m.visible = false; fig.add(m); return m; });
+        pts.renderOrder = 3; { const a = geo.attributes.position; for (let i = 0; i < stay; i++) a.setZ(i, body.at(a.getX(i), a.getY(i)) + 0.02); a.needsUpdate = true; } // (the sparkles left on it lie on its surface)
       }
       Object.assign(st, { ready: true, points: pts, U, fig, emb, stay });
       if (st.wantStart) st.start = clock.getElapsedTime() + st.delay;
@@ -582,7 +585,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       const gl = await new GLTFLoader().loadAsync('models/animals/cow.glb');
       // (the world left while the cow loaded: let it go)
       if (disposed) { gl.scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }); }); return; }
-      dressCoat(gl.scene, 'cow'); gl.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(gl.scene, true), sc = 2.2 / Math.max(0.01, box.max.y - box.min.y);
+      dressCoat(gl.scene, 'cow'); gl.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(gl.scene, true), sc = 1.23;
       lost.forEach((q, i) => {
         const root = new THREE.Group(), m = clone(gl.scene); m.scale.setScalar(sc); m.position.y = -box.min.y * sc; m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); root.add(m); scene.add(root);
         const mixer = new THREE.AnimationMixer(m), acts = {}; for (const clip of gl.animations) acts[clip.name.split('|').pop()] = mixer.clipAction(clip);
@@ -614,7 +617,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
       }
       let n = 0;
       for (const c of herd) {
-        c.mixer.update(dt); let to = null, sp = 0;
+        c.mixer.update(dt * (c.pace || 1)); let to = null, sp = 0;
         if (c.state === 'lost') { if (Math.hypot(Y.pos.x - c.pos.x, Y.pos.y - Y.pos.y, Y.pos.z - c.pos.y) < 4) { c.state = 'follow'; if (c.shine) { c.root.remove(c.shine); c.shine = null; } sound?.play('found', 0.3, { rate: 0.6, dur: 3 }); finds.onFollow?.(c.q); } }
         else if (c.state === 'follow') {
           // (in a line behind the yatri; at the village, home)
@@ -626,7 +629,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
         if (c.state === 'home') { if (!c.way && c.pos.distanceTo(c.gate) < 2) c.way = 1; to = c.way ? c.pen : c.gate; }
         if (to) { const dx = to.x - c.pos.x, dz = to.y - c.pos.y, d = Math.hypot(dx, dz); if (d > 0.6) { sp = Math.min(d * 1.6, c.state === 'home' ? 2.6 : 11); let want = stepCow(c, dx, dz, sp * dt); if (want == null) { c.stuck += dt; want = Math.atan2(dx, dz); if (c.stuck > 3) { c.pos.x += (dx / d) * 1.2 * dt; c.pos.y += (dz / d) * 1.2 * dt; } else sp = 0; } c.heading += Math.atan2(Math.sin(want - c.heading), Math.cos(want - c.heading)) * Math.min(1, dt * 5); }
           else if (c.state === 'home' && c.way) c.heading += Math.atan2(Math.sin(c.rest - c.heading), Math.cos(c.rest - c.heading)) * Math.min(1, dt * 1.5); }
-        act(c, sp > 4.5 ? 'Run' : sp > 0.4 ? 'WalkSlow' : 'Idle');
+        act(c, sp > 3 ? 'Gallop' : sp > 0.4 ? 'Walk' : 'Idle'); c.pace = sp > 3 ? Math.min(2, Math.max(0.7, sp / 4.7)) : sp > 0.4 ? Math.max(0.5, sp / 1.09) : 1;
         { const gy = real.floorHeight(c.pos.x, c.pos.y); c.y = c.y == null || Math.abs(gy - c.y) > 3 ? gy : c.y + (gy - c.y) * (1 - Math.exp(-9 * dt)); c.root.position.set(c.pos.x, c.y, c.pos.y); } c.root.rotation.y = c.heading;
         if (c.shine) c.shine.material.opacity = 0.35 + 0.15 * Math.sin(t * 2 + n);
       }
@@ -906,7 +909,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   // worlds lit by jewels, lava or stars keep a bloom of their own
   if (real?.bloom) [bloom.strength, bloom.radius, bloom.threshold] = real.bloom;
   // (a fourth number: the brightest a point counts for, so the sun's own image in polished marble does not flood the view)
-  if (real?.bloom?.[3]) { const m = bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('texture2D( tDiffuse, vUv )', `min(texture2D( tDiffuse, vUv ), vec4(${real.bloom[3].toFixed(1)}))`); m.needsUpdate = true; }
+  if (real) { const m = bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('texture2D( tDiffuse, vUv )', `min(texture2D( tDiffuse, vUv ), vec4(${(real.bloom?.[3] || 12).toFixed(1)}))`); m.needsUpdate = true; }
   // with the bloom off (a daylit world, Graphics: Low, or given up as it runs) the frame is drawn straight (post.js)
   // (the film grade for a free walk: post.js. Without the composer, on a phone or Low, the stage gets a CSS grade)
   const composer = post(renderer, scene, camera, bloom, { grade: !!Y, warm: real?.warm ?? 1 });
@@ -1062,13 +1065,16 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     for (const st of statues) {
       if (!st.ready) continue;
       // turn the figure (and its statue) to face the visitor
-      st.holder.getWorldPosition(wp); st.fig.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z) - yawAbove(st.holder);
+      st.holder.getWorldPosition(wp); { const dx = camera.position.x - wp.x, dz = camera.position.z - wp.z, to = Math.atan2(dx, dz), far = dx * dx + dz * dz > 3600;
+        // (it looks to where the visitor came from, and turns its head and shoulders after them only so far: walk round it and its side and back are seen)
+        if (!st.body || far || st.front === undefined) st.front = to; const off = Math.atan2(Math.sin(to - st.front), Math.cos(to - st.front)), lim = Math.max(-0.55, Math.min(0.55, off)) * (Math.abs(off) > 2.2 ? (Math.PI - Math.abs(off)) / 0.94 : 1);
+        st.fig.rotation.y = st.front + lim - yawAbove(st.holder); }
       st.U.uScale.value = scaleNow;
       if (st.start < 0 || t < st.start) { st.U.uForm.value = 0; st.U.uReveal.value = 0; st.points.visible = false; continue; }
       st.points.visible = !st.done || st.stay > 0;
       const k = t - st.start, form = reduce ? 1 : Math.min(1, k / FORM), rev = st.emb ? 0 : reduce ? 1 : Math.min(1, Math.max(0, (k - FORM - HOLD) / REVEAL));
       st.U.uForm.value = form; st.U.uReveal.value = rev;
-      if (st.plane) st.plane.material.opacity = rev * rev * (3 - 2 * rev);
+      if (st.body) for (const m of st.body) { m.visible = rev > 0; m.material.opacity = rev * rev * (3 - 2 * rev); }
       // revealed: the rest have faded to nothing, and only the sparkles left on the statue are drawn
       if (rev >= 1 && !st.done) { st.done = true; st.points.geometry.setDrawRange(0, st.stay); }
     }

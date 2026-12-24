@@ -1,5 +1,5 @@
-// Coats for the creatures of Bhurloka. Their models are flat-coloured (Quaternius) or carry one small painted
-// texture (the elephant and tiger); this gives each a living surface, drawn in the shader so it costs no download:
+// Coats for the creatures of Bhurloka. Their models are coloured point by point (beasts.py) or flat (the deer and the
+// stag, by Quaternius); this gives each a living surface, drawn in the shader so it costs no download:
 // fur grain and soft mottling on every coat, a paler belly, and each kind's own markings. The chital's white
 // spots, the horse's dapples, the naga's scales, the elephant's creased skin. The pattern is laid in the model's
 // own rest-pose space, so it stays on the body as it walks, and the fine grain fades out where it would shimmer.
@@ -7,15 +7,15 @@ import * as THREE from 'three';
 
 // per kind: which materials are coat, what marking, how pale the belly, and a re-dye for a coat that suits India
 const KINDS = {
-  cow: { coat: /White|Black/, mark: 0, belly: 1.06, rough: 0.85 },
-  bull: { coat: /^Main/, mark: 0, belly: 1.15, rough: 0.85, dye: { Main: '#55534f', Main_Light: '#8a877f' } },
-  nandi: { coat: /^Main/, mark: 0, belly: 1.0, rough: 0.8 },
+  cow: { coat: /^hide$/, mark: 0, belly: 1.04, rough: 0.85 },
+  bull: { coat: /^hide$/, mark: 0, belly: 1.06, rough: 0.85 },
+  nandi: { coat: /^hide$/, mark: 0, belly: 1.0, rough: 0.8 },
   deer: { coat: /^Main/, mark: 1, belly: 1.25, rough: 0.9, dye: { Main: '#9a5a30', Main_Dark: '#6f3f22' } }, // the chital
   stag: { coat: /Material(\.003|\.010)?$/, mark: 0, belly: 1.12, rough: 0.92 }, // the sambar
-  horse: { coat: /^Main/, mark: 2, belly: 1.1, rough: 0.7 },
-  snake: { coat: /Green|Purple|Yellow|DarkRed/, mark: 3, belly: 1.15, rough: 0.45 },
-  elephant: { coat: /./, mark: 4, belly: 1.0, rough: 0.95 },
-  tiger: { coat: /./, mark: 0, belly: 1.0, rough: 0.85 },
+  horse: { coat: /^hide$/, mark: 2, belly: 1.04, rough: 0.62 },
+  snake: { coat: /^hide$/, mark: 3, belly: 1.0, rough: 0.55, fine: 2.8 },
+  elephant: { coat: /^hide$/, mark: 4, belly: 1.0, rough: 0.95, lift: 1.65 },
+  tiger: { coat: /^hide$/, mark: 0, belly: 1.0, rough: 0.85 },
 };
 
 const GLSL = /* glsl */`
@@ -56,7 +56,7 @@ const FRAG = /* glsl */`
   } else if (uCoatMark > 2.5 && uCoatMark < 3.5) { // the naga: scales, each a little lighter at its middle, and a darker rim
     float d = cW(p * 55.0); c *= 0.7 + 0.38 * smoothstep(0.62, 0.18, d);
   } else if (uCoatMark > 3.5) { // the elephant: creases in the skin
-    float r = abs(cN(p * vec3(30.0, 60.0, 30.0)) * 2.0 - 1.0); c *= 0.78 + 0.22 * smoothstep(0.0, 0.18, r);
+    float r = abs(cN(p * vec3(70.0, 130.0, 70.0)) * 2.0 - 1.0), q = abs(cN(p * vec3(150.0, 120.0, 150.0)) * 2.0 - 1.0); c *= (0.86 + 0.14 * smoothstep(0.0, 0.3, r)) * (0.9 + 0.1 * smoothstep(0.0, 0.3, q));
   }
   diffuseColor.rgb = c;
 }
@@ -82,9 +82,10 @@ export function dressCoat(root, kind) {
       if (done.has(mat)) return done.get(mat);
       const n = mat.clone(); n.name = mat.name;
       if (K.dye?.[mat.name]) n.color.set(K.dye[mat.name]);
+      if (K.lift) n.color.multiplyScalar(K.lift);
       if ('roughness' in n) n.roughness = K.rough;
       n.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, { uCoatS: { value: S }, uCoatMark: { value: K.mark }, uCoatBelly: { value: K.belly }, uCoatUp: { value: up }, uCoatH: { value: new THREE.Vector2(lo, hi) } });
+        Object.assign(sh.uniforms, { uCoatS: { value: S * (K.fine || 1) }, uCoatMark: { value: K.mark }, uCoatBelly: { value: K.belly }, uCoatUp: { value: up }, uCoatH: { value: new THREE.Vector2(lo, hi) } });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCoatP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoatP = position;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL).replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG);
       };

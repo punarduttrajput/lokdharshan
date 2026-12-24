@@ -10,6 +10,19 @@ export function createCull({ scene, camera, renderer, sight, lite = false }) {
   const e = new THREE.Vector3(), c = new THREE.Vector3(), box = new THREE.Box3(), size = new THREE.Vector2();
   const MESH = lite ? 2.6 : 1.8, SPRITE = lite ? 2.2 : 1.6; // pixels across the middle, halved: smaller than this is not drawn
   let queue = [], clock = 0, off = false;
+  // the living (people, animals, raiders): their bodies are bent by the graphics card, so three.js cannot tell where they
+  // are and draws them all, seen or not. Each is placed here by its own middle, every frame: out of the view, or so far off
+  // that it would be a few dots, it is not drawn
+  const living = new Map(), frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere(), BODY = lite ? 6 : 4;
+  const bodies = (K) => {
+    camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const [o, { gone, at }] of living) {
+      if (clock - at > 900) { living.delete(o); continue; }
+      const a = o.matrixWorld.elements, g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+      const r = Math.min(60, Math.max(2.4, g.boundingSphere.radius * reach(o) * 1.6)); ball.center.set(a[12], a[13] + 0.8, a[14]); ball.radius = r + 1.5;
+      show(o, !gone && frustum.intersectsSphere(ball) && (r * K) / Math.max(0.1, ball.center.distanceTo(e)) >= BODY);
+    }
+  };
 
   const show = (o, on) => { let m = masks.get(o); if (m === undefined) masks.set(o, m = o.layers.mask); o.layers.mask = on ? m : 0; };
   const reach = (o) => { const a = o.matrixWorld.elements; return Math.sqrt(Math.max(a[0] ** 2 + a[1] ** 2 + a[2] ** 2, a[4] ** 2 + a[5] ** 2 + a[6] ** 2, a[8] ** 2 + a[9] ** 2 + a[10] ** 2)); };
@@ -41,13 +54,14 @@ export function createCull({ scene, camera, renderer, sight, lite = false }) {
   function place(root, K) {
     if (root.name === 'ground' || root.isLight || root.isCamera) return;
     const gone = hidden(root);
-    root.traverse((o) => { if (!(o.isMesh || o.isSprite)) return; if (o.isSkinnedMesh) { if (gone || masks.has(o)) show(o, !gone); return; } if (!o.frustumCulled) return; show(o, !gone && pixels(o, K) >= (o.isSprite ? SPRITE : MESH)); });
+    root.traverse((o) => { if (!(o.isMesh || o.isSprite)) return; if (o.isSkinnedMesh) { living.set(o, { gone, at: clock }); return; } if (!o.frustumCulled) return; show(o, !gone && pixels(o, K) >= (o.isSprite ? SPRITE : MESH)); });
   }
   return {
     // each frame, once the camera has moved
     update() {
       if (off) { off = false; queue = []; } clock++;
       camera.getWorldPosition(e); const K = (renderer.getDrawingBufferSize(size).y / renderer.getPixelRatio()) * camera.projectionMatrix.elements[5] / 2;
+      bodies(K);
       if (!queue.length) queue = scene.children.slice();
       const end = performance.now() + 0.7; let n = Math.ceil(scene.children.length / 18);
       while (n-- > 0 && queue.length && performance.now() < end) { const o = queue.pop(); if (o.parent === scene) place(o, K); }

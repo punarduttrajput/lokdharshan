@@ -24,6 +24,7 @@ import { bullockCart } from './draught.js';
 import { createGrasses, plantGrasses } from './grasses.js';
 import { kshira, MILK } from './kshira.js';
 import { vaikuntha } from './vaikuntha.js';
+import { cutout, keepCover, banner, creeper, goldenMountain } from './dressing.js';
 
 const C = (h) => new THREE.Color(h);
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -128,7 +129,7 @@ const HEAVEN = {
   jana: { el: 12, az: -1.3, turb: 4, ray: 3.2, exp: 0.66, fog: '#cdb8dc', cloud: '#f3e6ff', tree: '#c9a2ef', trees: 50 },
   mahar: { el: 7, az: 1.35, turb: 2, ray: 1.4, exp: 0.56, fog: '#c2e2e8', cloud: '#eefbff', tree: '#8fd6de', trees: 50 },
   svar: { el: 48, az: -0.9, turb: 2.2, ray: 1, exp: 0.5, fog: '#d6e6f5', cloud: '#ffffff', tree: '#f4a9c4', trees: 300 },
-  bhuvar: { el: 38, az: 1, turb: 3, ray: 1.7, exp: 0.52, fog: '#c9dcf1', cloud: '#f4f8ff', tree: null, trees: 0 },
+  bhuvar: { el: 38, az: 1, turb: 3, ray: 1.7, exp: 0.5, fog: '#9fb9de', cloud: '#e3e9f8', tree: '#b3a0e2', trees: 46, sunI: 1.5, hemiI: 0.42, deep: '#5f78b4', tint: [0.3, 0.5, 1.0] },
   dhruvaloka: { el: -8, az: 0.4, turb: 1, ray: 0.4, exp: 0.95, fog: '#101a3a', cloud: '#8fa6d8', tree: '#9fb8ff', trees: 24, night: true },
   vaikuntha: { el: 43, az: 0.35, turb: 1.2, ray: 0.6, exp: 0.4, lit: 2.75, fog: '#dbe8ff', cloud: '#ffffff', tree: '#86b6ff', trees: 120 },
 };
@@ -182,7 +183,7 @@ export function createReal(ctx) {
     };
     return m;
   };
-  const windMat = (opts, amount = 0.045, from = 2.4) => {
+  const windMat = (opts, amount = 0.045, from = 2.4, cover = null) => {
     const m = new THREE.MeshStandardMaterial(opts);
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = time;
@@ -195,9 +196,10 @@ export function createReal(ctx) {
         float sway = max(0., position.y - ${from.toFixed(2)}) * ${amount.toFixed(3)};
         transformed.x += sin(uTime * 1.3 + ip.x * .27 + ip.z * .19) * sway;
         transformed.z += cos(uTime * 1.07 + ip.z * .31) * sway * .6;`);
+      if (cover) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', keepCover(...cover));
     };
     // (the same code with other numbers is another program: without a key of its own every sway shared the first one's)
-    m.customProgramCacheKey = () => 'wind' + amount.toFixed(3) + from.toFixed(2);
+    m.customProgramCacheKey = () => 'wind' + amount.toFixed(3) + from.toFixed(2) + (cover || '');
     return own(m);
   };
   const glowTex = own(new THREE.CanvasTexture((() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -221,7 +223,7 @@ export function createReal(ctx) {
   // gold: { dir, gold } warms the photograph toward the sun and along the horizon (Bhurloka's golden hour)
   // (the warmth fades as the day and night dim the sun: update() below)
   const goldU = { value: 0 }; let gold0 = 0;
-  function photoSky(name, fog, gold = null) {
+  function photoSky(name, fog, gold = null, tint = [1, 1, 1]) {
     loading++; gold0 = gold?.gold || 0; goldU.value = gold0;
     Promise.all([
       new THREE.TextureLoader().loadAsync(`img/sky/${name}.webp`),
@@ -235,11 +237,11 @@ export function createReal(ctx) {
       // seen from the camera, as if infinitely far: the direction alone picks the texel. The image holds the
       // sky's light divided by 4 (to fit 8 bits); the world's tone mapping, applied last, treats it like everything else
       const dome = new THREE.Mesh(own(new THREE.SphereGeometry(1850, 48, 24)), own(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-        uniforms: { map: { value: tex }, uSun: { value: (gold?.dir || new THREE.Vector3(0, 1, 0)).clone() }, uGold: goldU },
+        uniforms: { map: { value: tex }, uSun: { value: (gold?.dir || new THREE.Vector3(0, 1, 0)).clone() }, uGold: goldU, uTint: { value: new THREE.Vector3(...tint) } },
         // (pinned to the far plane: from the island's edge the dome's far side lies beyond the camera's reach)
         vertexShader: 'varying vec3 vD; void main(){ vD = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',
-        fragmentShader: `uniform sampler2D map; uniform vec3 uSun; uniform float uGold; varying vec3 vD; ${SKY_TEXEL}
-          void main(){ vec3 d = normalize(vD); gl_FragColor = skyTexel(map, d); gl_FragColor.rgb *= 4.;
+        fragmentShader: `uniform sampler2D map; uniform vec3 uTint; uniform vec3 uSun; uniform float uGold; varying vec3 vD; ${SKY_TEXEL}
+          void main(){ vec3 d = normalize(vD); gl_FragColor = skyTexel(map, d); gl_FragColor.rgb *= 4. * mix(uTint, vec3(1.), .3 * smoothstep(.35, 0., d.y));
             // the golden hour: warm low down and toward the sun, cooler high overhead; a glow round the sun itself
             float sd = max(dot(d, uSun), 0.), lo = 1. - smoothstep(-.05, .5, d.y);
             gl_FragColor.rgb *= mix(vec3(1.), mix(vec3(.94, .98, 1.06), vec3(1.24, 1.0, .72), lo * .7 + pow(sd, 3.) * .5), uGold);
@@ -325,7 +327,8 @@ export function createReal(ctx) {
   }
   // ---- photographed ground (CC0 textures from Poly Haven, in img/terrain): grass, forest earth, sand, rock ----
   // Each is laid in world space at its own scale and blended by the weights the ground's colour gave; the rock
-  // is projected from three sides so cliffs do not stretch. Two scales of each break up visible repeats, and
+  // is projected from three sides so cliffs do not stretch. Each is laid in patches of itself, shifted, so its
+  // repeats are not seen, and
   // far away the painted colours take over again.
   // `match` (the other worlds): the photographs take the painted colour's brightness too, so a black basalt
   // field or a dim cavern floor stays dark close up instead of turning into sunlit earth
@@ -357,7 +360,8 @@ export function createReal(ctx) {
         varying vec4 vSplat; varying vec3 vWP, vWN;
         float pkH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float pkN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(pkH(i), pkH(i + vec2(1, 0)), f.x), mix(pkH(i + vec2(0, 1)), pkH(i + vec2(1, 1)), f.x), f.y); }
-        // two scales of a surface, the larger turned, so its repeats do not line up. Read with the gradients worked
+        // a surface in patches, each the same picture shifted elsewhere, melting into the next: no repeat to be seen,
+        // and as sharp as the picture is (two(): both reads are at its true size). Read with the gradients worked
         // out beforehand, so each surface can be read only where it lies (a read inside a branch cannot find its own)
         vec4 tg(sampler2D t, vec2 p, vec2 dx, vec2 dy){
         #if __VERSION__ >= 300
@@ -370,9 +374,13 @@ export function createReal(ctx) {
         #ifdef SPLAT_LITE
           return tg(t, p, dx, dy);
         #else
-          mat2 r = mat2(.8, -.6, .6, .8); return mix(tg(t, p, dx, dy), tg(t, r * p * .29 + .37, r * dx * .29, r * dy * .29), .38);
+          float k = pkN(p * .27) * 7., i = floor(k), f = k - i;
+          vec2 a = fract(sin(vec2(i, i + 40.) * 12.9898) * 43758.5453), b = fract(sin(vec2(i + 1., i + 41.) * 12.9898) * 43758.5453);
+          return mix(tg(t, p + a, dx, dy), tg(t, p + b, dx, dy), smoothstep(.3, .7, f));
         #endif
         }
+        vec3 sides(vec3 n){ vec3 b = max(pow(abs(n), vec3(4.)) - .04, 0.); return b / (b.x + b.y + b.z); }
+        float pk3(vec3 b, vec3 p){ float s = 0.; if (b.x > 0.) s += b.x * pkN(p.zy + 3.1); if (b.y > 0.) s += b.y * pkN(p.xz); if (b.z > 0.) s += b.z * pkN(p.xy + 7.7); return s; }
         float near(){ return (1. - smoothstep(60., 210., distance(vWP, cameraPosition))) * uTexOn; }
         // the nearest two of a field of scattered points (cells): where they are equally near runs a crack
         vec2 vor(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 8., d2 = 8.;
@@ -408,9 +416,9 @@ export function createReal(ctx) {
           // mountain is not one flat white (the vertices alone are metres apart; they decide where snow lies)
           float snowW = (1. - wsum) * smoothstep(.42, .78, dot(vColor, vec3(.3, .59, .11)));
           if (snowW > .01) {
-            float nz = pkN(vWP.xz * .11 + vWP.y * .05);
+            vec3 sb = sides(normalize(vWN)); float nz = pk3(sb, vWP * .11);
             #ifndef SPLAT_LITE
-            nz = nz * .6 + pkN(vWP.xz * .43 - vWP.y * .2 + 7.) * .4;
+            nz = nz * .55 + pk3(sb, vWP * .43 + 7.) * .3 + pk3(sb, vWP * 1.6 + 3.) * .15;
             #endif
             float keep = smoothstep(.14, .32, normalize(vWN).y + (nz - .5) * .3);
             vec3 rockP = mix(vec3(.085, .078, .07), vec3(.2, .185, .16), nz) * (.8 + .4 * smoothstep(-.5, .5, sin(vWP.y * .42 + nz * 5.)));
@@ -421,27 +429,49 @@ export function createReal(ctx) {
           // blocks of stone and level ledges where its beds were laid down, cut in shadow and given relief below (crackH:
           // how deep, in metres; its slope across the screen bends the light as a carved surface would)
           float crackH = 0.;
+          // the mountains' own shape, finer than the points of the land can hold: ribs of rock running down the slope with
+          // gullies between them, seen as far as they are wider than a pixel or two; shaded, and given relief
           #if defined(SPLAT_PEAKS) && !defined(SPLAT_LITE)
+          { vec3 rn = normalize(vWN); float hill = smoothstep(.16, .5, 1. - abs(rn.y)) * smoothstep(5., 16., vWP.y);
+            if (hill > .01) {
+              vec3 rb = sides(rn), rp = vec3(1., .5, 1.) * vWP; float px = length(fwidth(vWP)), r1 = 0., r2 = 0., far1 = 1. - smoothstep(2.5, 7., px), far2 = 1. - smoothstep(.8, 2.4, px);
+              if (far1 > 0.) { r1 = 1. - abs(2. * pk3(rb, rp * .085 + pkN(vWP.xz * .03) * 1.6) - 1.); r1 *= r1; }
+              if (far2 > 0.) { r2 = 1. - abs(2. * pk3(rb, rp * .27 + 11.) - 1.); }
+              crackH += hill * (r1 * 3.4 * far1 + r2 * .9 * far2);
+              float dk = 1. + hill * ((r1 - .45) * .55 * far1 + (r2 - .5) * .28 * far2); pc *= dk; tex *= dk;
+            }
+          }
           { vec3 wn0 = normalize(vWN); float face = smoothstep(.42, .75, 1. - abs(wn0.y)) * (1. - smoothstep(35., 80., distance(vWP, cameraPosition))) * smoothstep(.35, .8, vSplat.w); // (bare rock only, not a face under snow)
             if (face > .01) {
-              vec2 hz = normalize(wn0.xz + vec2(1e-4)), q = vec2(dot(vWP.xz, vec2(-hz.y, hz.x)), vWP.y * 1.5);
+              vec2 q = vec2(abs(wn0.x) > abs(wn0.z) ? vWP.z : vWP.x, vWP.y * 1.5);
+              face *= step(length(fwidth(q)), 3. * length(fwidth(vWP)) + .02); // (where the side it is laid from changes, none)
               // (blocks taller than wide, as stone splits along its joints; a few finer cracks inside them)
               vec2 v1 = vor(q * vec2(.3, .11)), v2 = vor(q * vec2(.9, .45) + 5.3);
               // (each line at least a pixel and a half wide, and the finer ones gone before they would shimmer)
-              float e1 = v1.y - v1.x, e2 = v2.y - v2.x, w1 = max(.07, fwidth(e1) * 1.5), w2 = max(.05, fwidth(e2) * 1.5);
-              float cr = (1. - smoothstep(0., w1, e1)) * min(1., .07 / w1 * 1.5), fine = (1. - smoothstep(0., w2, e2)) * .22 * (1. - smoothstep(.05, .12, w2)) * step(.55, pkH(floor(q * vec2(.9, .45) + 5.3)));
+              float e1 = v1.y - v1.x, e2 = v2.y - v2.x, w1 = max(.045, fwidth(e1) * 1.5), w2 = max(.05, fwidth(e2) * 1.5);
+              float cr = (1. - smoothstep(0., w1, e1)) * min(1., .045 / w1 * 1.5) * (.35 + .65 * smoothstep(.35, .65, pkN(q * .4 + 3.))), fine = (1. - smoothstep(0., w2, e2)) * .22 * (1. - smoothstep(.05, .12, w2)) * step(.55, pkH(floor(q * vec2(.9, .45) + 5.3)));
               float ly = vWP.y * .3 + pkN(q * .15) * .9, lw = max(.12, fwidth(ly) * 1.5);
-              float led = smoothstep(1. - lw, 1., fract(ly)) * min(1., .12 / lw);
+              float led = smoothstep(1. - lw, 1. - lw * .35, fract(ly)) * (1. - smoothstep(1. - lw * .3, 1., fract(ly))) * min(1., .12 / lw);
               float cut = max(max(cr, fine), led * .8) * face;
-              crackH = -cut * .35 - (1. - v1.x) * .12 * face; // (each block a little proud of the cracks round it)
-              pc *= 1. - cut * .55; tex *= 1. - cut * .55;
+              crackH += -cut * .35 - (1. - v1.x) * .12 * face; // (each block a little proud of the cracks round it)
+              pc *= 1. - cut * .42; tex *= 1. - cut * .42;
             }
           }
           #endif
           vec3 hue = pc / max(.002, dot(pc, vec3(.3, .59, .11)));
           tex = mix(tex, hue * dot(tex, vec3(.3, .59, .11)) * 1.08, .55);
           tex *= mix(1., dot(pc, vec3(.3, .59, .11)) / .16, uMatch);
+          vec3 bare = tex / max(wsum, .25);
           tex += pc * (1. - wsum);
+          #ifdef SPLAT_PEAKS
+          { float st = smoothstep(.12, .4, 1. - abs(normalize(vWN).y)) * smoothstep(9., 20., vWP.y), lum = dot(vColor, vec3(.3, .59, .11)) * (1. - .3 * wsum);
+            float mid = st * smoothstep(.16, .3, lum);
+            if (mid > .01) { vec3 sb = sides(normalize(vWN)); float nz = pk3(sb, vWP * .13) * .5 + pk3(sb, vWP * .5 + 7.) * .32 + pk3(sb, vWP * 1.7 + 3.) * .18;
+              float s = smoothstep(.40, .50, lum + (nz - .5) * .8 + (normalize(vWN).y - .5) * .35);
+              vec3 rk = mix(vec3(.085, .078, .07), vec3(.2, .185, .16), nz) * (.8 + .4 * smoothstep(-.5, .5, sin(vWP.y * .42 + nz * 5.)));
+              rk = mix(rk, bare, NR * smoothstep(.15, .5, wsum)) * (.85 + clamp(crackH, -1., 3.) * .07);
+              tex = mix(tex, mix(rk, vec3(.72, .77, .85) * (.86 + .22 * nz), s), mid); pc = mix(pc, tex, mid); } }
+          #endif
           diffuseColor.rgb *= mix(pc, tex, NR);`)
         .replace('#include <color_fragment>', '');
       // the lite path reads no relief: the surfaces' normal maps are neither fetched nor read
@@ -452,14 +482,15 @@ export function createReal(ctx) {
         // the surface relief: the same blend of the surfaces' normal maps (the painted grain far off)
         .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
           vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+          { vec3 gb = sides(normalize(vWN)); if (gb.y < .8) mapN = mapN * gb.y + (texture2D( normalMap, vWP.zy * .2 ).xyz * 2. - 1.) * gb.x + (texture2D( normalMap, vWP.xy * .2 ).xyz * 2. - 1.) * gb.z; }
           if (NR > 0.) mapN = normalize(mix(mapN, tnS * 2. - wn + vec3(0., 0., 1. - min(1., wn)), NR * .9));`)
         .replace('#include <normal_fragment_maps_carved>', `
           #ifdef SPLAT_PEAKS
           { // the carved relief: the normal bent by crackH's slope across the screen (bump mapping)
-            vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float hx = dFdx(crackH), hy = dFdy(crackH);
+            vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float hx = dFdx(crackH), hy = dFdy(crackH); { float gl = length(vec2(hx, hy)) / max(length(sx) + length(sy), 1e-4); float gk = min(1., .9 / max(gl, 1e-4)); hx *= gk; hy *= gk; }
             vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection;
             vec3 bent = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2));
-            normal = (abs(det) > 1e-8) ? bent : normal; }
+            normal = (abs(det) > 1e-8) ? normalize(mix(normal, bent, smoothstep(.06, .3, abs(dot(normalize(vViewPosition), normal))))) : normal; } // (not on a face seen edge on, where a pixel spans metres)
           #endif`);
     };
     m.customProgramCacheKey = () => (low ? 'splat-lite' : 'splat') + (peaks ? '-peaks' : '');
@@ -487,7 +518,7 @@ export function createReal(ctx) {
   const scatter = (n, tries, ok, spread = SPREAD) => { const out = []; for (let k = 0; k < tries && out.length < n; k++) { const x = O.x + (R() - 0.5) * spread, z = O.y + (R() - 0.5) * spread, h = field(x, z); if (!inCave(x, z) && ok(x, z, h)) out.push([x, h, z]); } return out; };
   // lay a surface over what is there (w: grass, earth, sand, rock; -1 lays none, leaving the painted colour)
   const layW = (w, i, a) => { for (let k = 0; k < 4; k++) w[k] *= 1 - a; if (i >= 0) w[i] += a; };
-  const LEAVES = /Leaves|Flowers|Grass/;
+  const LEAVES = /Leaves|Flowers|Grass/, OURS = /^Leaves_(NormalTree|Pine|Bush)$/;
   const steep = (x, z) => Math.hypot(field(x + 2, z) - field(x - 2, z), field(x, z + 2) - field(x, z - 2)) / 4;
   const dummy = new THREE.Object3D();
   const instanced = (geo, mat, pts, size, cast = true, colorFn) => {
@@ -537,8 +568,22 @@ export function createReal(ctx) {
   // bed's models. Places are chosen now (so the world is the same each visit); the models arrive a moment later.
   // What is behind the camera, or too far off to be seen, is not drawn. Materials of the same
   // name (bark, leaves, grass, rock) are shared between models; leaves are cut out, not blended, and sway.
-  // A bed with `far: { geo, mat, scale }` (the trees) is drawn in full only near the camera, and as that
-  // simple stand-in further off: a full wood is millions of vertices.
+  // A bed with `far` (the trees) is drawn in full only near the camera, and further off as a picture of itself on two
+  // crossed cards and one lying level (models/tex/trees_far.webp): a full wood is millions of vertices.
+  const FARPICS = { tree1: [0, 7.21, 0.62], tree2: [1, 10.06, 0.62], tree3: [2, 8.99, 0.62], tree4: [3, 8.83, 0.6], pine1: [4, 12.26, 0.3], pine2: [5, 7.02, 0.3], tree_banana: [6, 5.08, 0.62], tree_banana2: [6, 5.08, 0.62], tree_bamboo: [7, 10.3, 0.72], tree_bamboo2: [7, 10.3, 0.72] };
+  const farGeo = {}; let farTex = null; // (each: its place in the picture, how many metres the picture is across, where the level card lies)
+  const farCard = (n) => { const [i, S, up] = FARPICS[n], key = i; return farGeo[key] ??= (() => {
+    const card = (v0, make) => { const q = new THREE.PlaneGeometry(S, S), u = q.attributes.uv; for (let k = 0; k < 4; k++) u.setXY(k, (i + 0.004 + u.getX(k) * 0.992) / 8, v0 + (0.004 + u.getY(k) * 0.992) / 2); make(q); return q; };
+    const g = own(mergeGeometries([card(0.5, (q) => q.translate(0, S / 2 - 0.05, 0)), card(0.5, (q) => { q.rotateY(Math.PI / 2); q.translate(0, S / 2 - 0.05, 0); }), card(0, (q) => { q.rotateX(-Math.PI / 2); q.translate(0, S * up, 0); })]));
+    const nn = g.attributes.normal; for (let k = 0; k < nn.count; k++) nn.setXYZ(k, 0, 1, 0); return g; })(); };
+  // (a leaf's picture seen small loses its edges to the clear round it, and the crown would thin away: its cover is kept up)
+  const COVER = (w, h) => `{ vec2 px = dFdx(vMapUv) * vec2(${w}., ${h}.), py = dFdy(vMapUv) * vec2(${w}., ${h}.); diffuseColor.a *= 1. + max(0., .5 * log2(max(dot(px, px), dot(py, py)))) * .13; }\n#include <alphatest_fragment>`;
+  const GREY = '#include <map_fragment>\n          diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))) * 2.2;', ONEFACE = '#include <normal_fragment_begin>\n          normal *= faceDirection;';
+  const farMats = {}, farMatOf = (grey) => farMats[grey] ??= (() => {
+    farTex ??= own(new THREE.TextureLoader().load('models/tex/trees_far.webp', (x) => { x.anisotropy = 2; })); farTex.colorSpace = THREE.SRGBColorSpace;
+    const m = own(new THREE.MeshStandardMaterial({ map: farTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }));
+    m.onBeforeCompile = (sh) => { dull(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', COVER(2048, 512)).replace('#include <normal_fragment_begin>', ONEFACE); if (grey) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', GREY); };
+    m.customProgramCacheKey = () => 'farpic' + (grey ? 'grey' : ''); return m; })();
   const WIND = { Bark_Banana: [0.04, 1.4], Leaves_Banana: [0.04, 1.4], Bark_Bamboo: [0.05, 1.6], Leaves_Bamboo: [0.05, 1.6], Bark_NormalTree: [0.045, 2.4], Leaves_NormalTree: [0.045, 2.4], Leaves_Pine: [0.03, 2.4], Bark_TwistedTree: [0.02, 4], Leaves_TwistedTree: [0.02, 4], Leaves: [0.1, 0.2], Flowers: [0.1, 0.2], Grass: [0.14, 0.1] };
   const NEAR = low ? 110 : 170, CLOSE = low ? 30 : 45;
   let gone = false; const lods = [], lod = (all) => lods.forEach((f) => f(all)); own({ dispose: () => { gone = true; } });
@@ -580,12 +625,12 @@ export function createReal(ctx) {
     const put = {}; names.forEach((n) => { put[n] = []; });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), white = C('#ffffff');
     const at = (p, s) => m4.compose(v.set(p.x, p.y, p.z), q.setFromEuler(e.set(0, p.ry, 0)), sc.setScalar(s)).clone();
-    beds.forEach((b) => { b.entries = []; b.pts.forEach(([x, y, z]) => {
-      const name = b.names[Math.floor(rnd() * b.names.length)], p = { name, x, y, z, s: b.size(), ry: rnd() * 6.283, c: b.tint ? b.tint() : null, cast: b.cast };
+    beds.forEach((b) => { b.entries = []; b.pts.forEach(([x, y, z, turn]) => {
+      const name = b.names[Math.floor(rnd() * b.names.length)], p = { name, x, y, z, s: b.size(), ry: rnd() * 6.283, c: b.tint ? b.tint() : null, cast: b.cast }; if (turn != null) p.ry = turn;
       if (b.unseen) return;
       if ((inYard(x, z) && !yard) || inCave(x, z) || inGlade(x, z)) return; // (the village's own ground is kept clear; dropped only after its draws, so nothing else moves)
       if (b.seat) p.y = seatY(x, z, y, b.seat * p.s);
-      p.m = at(p, p.s); if (b.far) p.fm = at(p, p.s * b.far.scale);
+      p.m = at(p, p.s);
       // how far off it is drawn at all: a tree always, a stone by its size, the undergrowth for a hundred steps or so
       p.reach = /tree|pine|twisted/.test(name) ? 1e9 : (/rock/.test(name) ? 90 + 190 * p.s : /bush|plant_big/.test(name) ? 150 : 95) * (low ? 0.75 : 1);
       put[name].push(p); b.entries.push(p);
@@ -621,13 +666,14 @@ export function createReal(ctx) {
           }
           // the texture's light and shade only; the instance colour, applied next, is the colour
           if (gr) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n          diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))) * 2.2;');
+          if (OURS.test(m.name)) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', ONEFACE).replace('#include <alphatest_fragment>', COVER(2048, 1024));
           // a tree's bark and leaves thin away, dithered, as the camera comes within a few steps of them: the walk's
           // close camera (over the shoulder) looks through a trunk or a canopy rather than into it
           if (/^(Bark_|Leaves_)/.test(m.name)) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
           { float dc = length(vViewPosition); if (dc < 5.5) { float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); if (n > (dc - 2.2) / 3.3) discard; } }`);
         };
         // the same code with other numbers is another program
-        m.customProgramCacheKey = () => 'dull' + (/^(Bark_|Leaves_)/.test(m.name) ? 'thin' : '') + (w ? 'sway' + w.join() : '') + (gr ? 'grey' : '') + (ms ? 'moss' : '');
+        m.customProgramCacheKey = () => 'dull' + (/^(Bark_|Leaves_)/.test(m.name) ? 'thin' : '') + (w ? 'sway' + w.join() : '') + (OURS.test(m.name) ? 'cover' : '') + (gr ? 'grey' : '') + (ms ? 'moss' : '');
         [m.map, m.normalMap].forEach((t) => t && own(t)); own(m);
         return (mats[key] = m);
       };
@@ -651,9 +697,9 @@ export function createReal(ctx) {
         const inst = (geo, mat) => { const im = own(new THREE.InstancedMesh(geo, mat, Math.max(1, put[n].length))); im.count = 0; im.frustumCulled = im.visible = false; im.castShadow = cast; im.receiveShadow = true; if (tinted) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(put[n].length * 3).fill(1), 3); scene.add(im); return im; };
         kinds[n] = parts.map(({ geo, mat }) => { const leaf = LEAVES.test(mat.name), few = /Banana/.test(mat.name) ? null : /Bark_Bamboo/.test(mat.name) ? thin(geo, 1) : leaf ? thin(geo) : /^Bark_|Rocks/.test(mat.name) ? cluster(geo, /Rocks/.test(mat.name) ? 0.3 : 0.25) : null; if (few) own(few); const from = leaf ? CLOSE * 1.4 : CLOSE; return { im: inst(geo, mat), mid: few ? inst(few, mat) : null, d2: from * from }; });
       }
-      const farOf = new Map(beds.filter((b) => b.far).map((b) => { const mk = (geo) => { const im = own(new THREE.InstancedMesh(geo, b.far.mat, b.entries.length)); im.frustumCulled = im.visible = false; im.castShadow = false; im.receiveShadow = true; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.entries.length * 3).fill(1), 3); scene.add(im); return im; };
-        return [b, [mk(b.far.geo), mk(own(cluster(b.far.geo, 1.1)))]]; }));
-      const every = [...Object.values(kinds).flat().flatMap((p) => (p.mid ? [p.im, p.mid] : [p.im])), ...[...farOf.values()].flat()];
+      const farOf = {}; for (const b of beds) if (b.far) for (const p of b.entries) if (FARPICS[p.name]) (farOf[p.name] ??= []).push(p);
+      for (const n in farOf) { const N = farOf[n].length, im = own(new THREE.InstancedMesh(farCard(n), farMatOf(!!grey), N)); im.count = 0; im.frustumCulled = im.visible = false; im.castShadow = false; im.receiveShadow = false; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3).fill(1), 3); scene.add(im); farOf[n] = im; }
+      const every = [...Object.values(kinds).flat().flatMap((p) => (p.mid ? [p.im, p.mid] : [p.im])), ...Object.values(farOf)];
       // one more of these, here (k: drawn smaller, as it comes to the edge of what is drawn)
       const set = (im, m, c, k = 1) => { const i = im.count++, A = im.instanceMatrix.array, o = i * 16; m.toArray(A, o); if (k < 1) for (let j = 0; j < 11; j++) A[o + j] *= k; if (im.instanceColor) { if (c) c.toArray(im.instanceColor.array, i * 3); else im.instanceColor.array.fill(1, i * 3, i * 3 + 3); } };
       const last = new THREE.Vector3(1e9, 0, 0), dir = new THREE.Vector3(); let full = false, yaw = 9, wide0 = false;
@@ -663,14 +709,14 @@ export function createReal(ctx) {
         if (!all && !full && wide === wide0 && (wide || turned < 0.14) && Math.hypot(cam.x - last.x, cam.z - last.z) < 6) return;
         last.copy(cam); full = all; yaw = h; wide0 = wide;
         // (looking steeply up or down, the view reaches all round: nothing is left out by its direction)
-        const half = Math.atan(Math.tan(camera.fov * 0.00873) * camera.aspect) + 0.3, cone = all || wide || half > 1.5 ? -2 : Math.cos(half), hx = Math.sin(h), hz = Math.cos(h), N2 = NEAR * NEAR, F2 = 270 * 270;
+        const half = Math.atan(Math.tan(camera.fov * 0.00873) * camera.aspect) + 0.3, cone = all || wide || half > 1.5 ? -2 : Math.cos(half), hx = Math.sin(h), hz = Math.cos(h), N2 = NEAR * NEAR;
         for (const im of every) im.count = 0;
         for (const b of beds) for (const p of b.entries) {
           const dx = p.x - cam.x, dz = p.z - cam.z, d2 = dx * dx + dz * dz;
           let k = 1;
           if (!all) {
             if (d2 > 900 && dx * hx + dz * hz < cone * Math.sqrt(d2)) continue;
-            if (b.far && d2 > N2) { set(farOf.get(b)[d2 > F2 ? 1 : 0], p.fm, p.c); continue; }
+            if (b.far && d2 > N2 && farOf[p.name]) { set(farOf[p.name], p.m, p.c); continue; }
             if (p.reach < 1e8) { const d = Math.sqrt(d2); if (d > p.reach) continue; k = Math.min(1, (p.reach - d) / (p.reach * 0.3) + 0.12); }
           }
           for (const q of kinds[p.name]) set(!all && q.mid && d2 > q.d2 ? q.mid : q.im, p.m, p.c, k);
@@ -709,17 +755,17 @@ export function createReal(ctx) {
     { const nn = card.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); }
     const dummy = new THREE.Object3D();
     KINDS.forEach(([petal, eye], ki) => {
-      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 88; const c = cv.getContext('2d'), q = rng(31 + ki);
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 352; const c = cv.getContext('2d'), q = rng(31 + ki); c.scale(4, 4); c.lineCap = 'round';
       for (let k = 0; k < 9; k++) {
         const x = 10 + q() * 108, top = 10 + q() * 44, bend = (q() - 0.5) * 14;
-        c.strokeStyle = `hsl(${90 + q() * 25}, 40%, ${26 + q() * 14}%)`; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, 88); c.quadraticCurveTo(x + bend * 0.3, (88 + top) / 2, x + bend, top); c.stroke();
-        c.fillStyle = '#3d6a28'; c.beginPath(); c.ellipse(x + bend * 0.2 + 4, 72, 5, 2, -0.5, 0, 6.283); c.fill();
+        c.strokeStyle = `hsl(${88 + q() * 22}, 42%, ${36 + q() * 14}%)`; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, 88); c.quadraticCurveTo(x + bend * 0.3, (88 + top) / 2, x + bend, top); c.stroke();
+        for (const [dx, dy, a] of [[4, 72, -0.5], [-4, 64, 3.6], [3, 80, -0.9]]) { c.fillStyle = `hsl(${92 + dx * 2}, 42%, ${36 + dy * 0.08}%)`; c.beginPath(); c.ellipse(x + bend * 0.2 + dx, dy, 5.5, 1.7, a, 0, 6.283); c.fill(); }
         const r = 4 + q() * 3, hx = x + bend, hy = top;
-        c.fillStyle = petal; for (let p = 0; p < 6; p++) { const a = p * 1.047 + q() * 0.3; c.beginPath(); c.ellipse(hx + Math.cos(a) * r * 0.7, hy + Math.sin(a) * r * 0.45, r * 0.55, r * 0.3, a, 0, 6.283); c.fill(); }
+        for (let p = 0; p < 6; p++) { const a = p * 1.047 + q() * 0.3, px = hx + Math.cos(a) * r * 0.7, py = hy + Math.sin(a) * r * 0.5, gr = c.createRadialGradient(hx, hy, 0, hx, hy, r * 1.3); gr.addColorStop(0, eye); gr.addColorStop(0.45, petal); gr.addColorStop(1, petal); c.fillStyle = gr; c.beginPath(); c.ellipse(px, py, r * 0.58, r * 0.31, Math.atan2(py - hy, px - hx), 0, 6.283); c.fill(); c.strokeStyle = 'rgba(90,50,70,.22)'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(hx, hy); c.lineTo(px, py); c.stroke(); }
         c.fillStyle = eye; c.beginPath(); c.arc(hx, hy, r * 0.32, 0, 6.283); c.fill();
       }
-      const tex = own(new THREE.CanvasTexture(cv)); tex.colorSpace = THREE.SRGBColorSpace;
-      const mat = windMat({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }, 0.2, 0.05);
+      const tex = own(cutout(cv));
+      const mat = windMat({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9 }, 0.2, 0.05, [512, 352]);
       const pts = []; for (let k = 0; k < n * 30 && pts.length < n; k++) { const x = O.x + (rnd() - 0.5) * SPREAD, z = O.y + (rnd() - 0.5) * SPREAD, h = field(x, z); if (!inCave(x, z) && ok(x, z, h, ki)) pts.push([x, h, z]); }
       if (!pts.length) return;
       const im = own(new THREE.InstancedMesh(card, mat, pts.length));
@@ -727,14 +773,58 @@ export function createReal(ctx) {
       im.castShadow = false; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
     });
   }
-  // glowing crystals: clusters of long faceted points
-  function crystals(n, ok, color) {
-    const parts = []; for (let k = 0; k < 5; k++) { const c = new THREE.OctahedronGeometry(0.5, 0); c.scale(0.5, 2.2 + k * 0.4, 0.5); c.rotateZ((k - 2) * 0.32); c.rotateX((k % 2 ? 1 : -1) * 0.25); c.translate((k - 2) * 0.35, 0.9 + k * 0.1, (k % 3 - 1) * 0.3); parts.push(c.toNonIndexed()); }
-    const geo = own(mergeGeometries(parts)); geo.computeVertexNormals();
-    const mat = own(new THREE.MeshStandardMaterial({ color: C(color), emissive: C(color), emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.1, flatShading: true }));
-    instanced(geo, mat, scatter(n, n * 14, ok), () => { const s = 0.6 + Math.pow(R(), 2) * 2.4; return [s, s, s]; }, false, () => C('#ffffff').lerp(C(color), R() * 0.6));
+  // glowing crystals: six-sided points growing out of one root, each its own length and lean; clear at the tips, dark at the
+  // foot, a little light of their own within. In the caverns they are the jewels of the serpents' worlds: ruby, emerald,
+  // sapphire, topaz, and the world's own colour (SB 5.24.9-12)
+  const crystalGeo = (n, seed, spread = 1) => { const q = rng(seed), parts = []; for (let k = 0; k < n; k++) {
+    const r = 0.16 + q() * 0.2, h = (k ? 0.8 + q() * 1.5 : 2.9), g = new THREE.CylinderGeometry(r * 0.86, r, h, 6, 3).toNonIndexed(), tip = new THREE.ConeGeometry(r * 0.86, r * (1.6 + q()), 6, 1).toNonIndexed(); tip.computeBoundingBox(); tip.translate(0, h - tip.boundingBox.min.y, 0); g.translate(0, h / 2, 0);
+    const c = mergeGeometries([g, tip]); c.translate(0, -0.35, 0); const lean = k ? 0.25 + q() * 0.65 : 0.06, a = k * 2.4 + q(); c.rotateZ(-lean); c.rotateY(a); c.translate(Math.cos(a) * 0.26 * spread, 0, -Math.sin(a) * 0.26 * spread); parts.push(c); }
+    const m = mergeGeometries(parts); parts.forEach((p) => p.dispose()); m.deleteAttribute('uv'); m.computeVertexNormals();
+    const p = m.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const f = 0.82 + q() * 0.36; for (let j = i; j < i + 3; j++) c.fill((0.3 + 0.75 * smooth(-0.1, 2.6, p.getY(j))) * f, j * 3, j * 3 + 3); } m.setAttribute('color', new THREE.BufferAttribute(c, 3)); return m; };
+  const crystalMat = (color, own1 = 0.35) => { const m = own(new THREE.MeshStandardMaterial({ color: C('#ffffff'), vertexColors: true, roughness: 0.14, metalness: 0.05, flatShading: true })); m.onBeforeCompile = (sh) => { sh.uniforms.uOwn = { value: own1 }; sh.fragmentShader = 'uniform float uOwn;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float fr = pow(clamp(1. - abs(dot(normalize(vViewPosition), normal)), 0., 1.), 2.); totalEmissiveRadiance += diffuseColor.rgb * (uOwn * (.35 + 1.1 * fr)) + vec3(fr * .10); }`); }; m.customProgramCacheKey = () => 'crystal'; return m; };
+  const JEWELS = ['#e0364a', '#2fbf6a', '#3f7de8', '#f0a83a', '#a45ae6'];
+  function crystals(n, ok, color, jewels = false) {
+    instanced(own(crystalGeo(8, 41)), crystalMat(color), scatter(n, n * 14, ok), () => { const s = 0.4 + Math.pow(R(), 2) * 1.7; return [s, s, s]; }, false, () => { const k = R(); return jewels && k < 0.6 ? C(JEWELS[Math.floor(k / 0.12)]).lerp(C(color), 0.15) : C('#ffffff').lerp(C(color), 0.5 + 0.5 * k); });
   }
-  const cloudLumps = (n, ok, color, size) => instanced(own(lump(1, 77, 0.6, 0.6, 2)), own(new THREE.MeshStandardMaterial({ color: C(color), roughness: 1, emissive: C(color), emissiveIntensity: 0.22 })),
+  // the way through a cavern: flagstones between kerbs of gold, small lamps on either hand, and jewels strewn beside it
+  function paved(curve, glow) {
+    const t = own(new THREE.TextureLoader().load('img/stone/flagstone.webp')), n = own(new THREE.TextureLoader().load('img/stone/flagstone_n.webp')); t.colorSpace = THREE.SRGBColorSpace; for (const q of [t, n]) { q.wrapS = q.wrapT = THREE.RepeatWrapping; q.anisotropy = 8; }
+    causeway(curve, own(new THREE.MeshStandardMaterial({ color: C('#d8c6b4').lerp(C(glow), 0.12), map: t, normalMap: n, roughness: 0.75 })), 4.2, 0.07);
+    causeway({ getPointAt: (k) => curve.getPointAt(k), getTangentAt: (k) => curve.getTangentAt(k), getLength: () => curve.getLength() }, own(new THREE.MeshStandardMaterial({ color: C('#d9a441'), metalness: 0.35, roughness: 0.4, emissive: C('#7a4a10'), emissiveIntensity: 0.35, normalMap: n })), 4.7, 0.045);
+    const q = rng(515), L = curve.getLength(), places = [], strewn = [];
+    for (let d = 7, k = 0; d < L - 4; d += 11, k++) { const p = curve.getPointAt(d / L), e = curve.getTangentAt(d / L), l = Math.hypot(e.x, e.z) || 1, s = k % 2 ? 1 : -1, x = p.x - (e.z / l) * s * 3.1, z = p.z + (e.x / l) * s * 3.1; if (stationD(x, z) > 6) places.push({ x, y: shape(x, z) - 0.03, z }); }
+    const g = new THREE.Group(); scene.add(g); arch(g, 'vaikuntha_kit', null, { part: 'lamp', places: places.map((p) => ({ ...p, sx: 0.72, sy: 0.72, sz: 0.72 })) });
+    const flames = places.map((p, k) => { const h = halo(k % 3 ? '#ffd08a' : glow, 1.7, 0.8); h.position.set(p.x, p.y + 2.05, p.z); g.add(h); return h; }); anims.push((tt) => flames.forEach((h, k) => h.scale.setScalar(1.7 * (1 + 0.06 * Math.sin(tt * 6 + k * 1.9)))));
+    for (let k = 0; k < (low ? 160 : 420); k++) { const p = curve.getPointAt(q()), a = q() * 6.283, r = 2.7 + Math.pow(q(), 1.6) * 13, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, h = shape(x, z); if (h > waterLevel + 0.3 && pathD(x, z) > 2.6) strewn.push([x, h, z]); }
+    const im = own(new THREE.InstancedMesh(own(new THREE.IcosahedronGeometry(1, 0)), crystalMatPlain(), strewn.length)); strewn.forEach(([x, y, z], i) => { const s = 0.05 + Math.pow(q(), 3) * 0.16; dummy.position.set(x, y + s * 0.5, z); dummy.rotation.set(q() * 6, q() * 6, 0); dummy.scale.set(s, s * 0.8, s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, C(JEWELS[Math.floor(q() * 5)])); }); im.computeBoundingSphere(); scene.add(im);
+  }
+  const crystalMatPlain = () => { const m = crystalMat('#ffffff', 0.45); m.vertexColors = false; m.customProgramCacheKey = () => 'jewel'; return m; };
+  // the gate, the crystal and the tree of the higher and the lower worlds, in place of the plain ones (lokaWorld.js)
+  function wonder(s, g, where) {
+    const wall = (x, z, hw, hd, top) => { const c = Math.cos(g.rotation.y), n = Math.sin(g.rotation.y); platforms.push({ x: g.position.x + x * c + z * n, z: g.position.z - x * n + z * c, c, s: n, hw, hd, top: g.position.y + top }); };
+    if (s.kind === 'gate') {
+      const up = where === 'heaven'; arch(g, up ? 'vaikuntha_kit' : 'torana', null, up ? { part: 'gate', tint: C(s.color).lerp(C('#ffffff'), 0.75) } : { age: 'temple' });
+      for (const x of up ? [-6.4, 6.4] : [-5.9, 5.9]) { wall(x, 0, 1, 1, 9); const f = halo(s.color, 3, 0.7); f.position.set(x * 0.8, 3.4, 1.3); g.add(f); }
+      const p = halo(s.color, 10, 0.3); p.position.y = 5; g.add(p); return { look: 6.5, dist: 27, height: 2 };
+    }
+    if (s.kind !== 'landmark') return null;
+    if (s.variant % 3 === 0) {
+      for (const [r, h, y] of [[4.6, 0.5, 0.25], [3.8, 0.5, 0.75]]) { const o = mesh(new THREE.CylinderGeometry(r - 0.15, r, h, 8), stone); o.position.y = y; g.add(o); }
+      arch(g, 'story_kit', null, { part: 'lotus_seat', places: [{ y: 1.05, sx: 3.1, sy: 2.2, sz: 3.1 }] });
+      const c = new THREE.Mesh(own(crystalGeo(11, 97, 1.6)), crystalMat(s.color, 0.55)); c.material.color.copy(C(s.color)).lerp(C('#ffffff'), 0.15); c.scale.set(2.3, 2.3, 2.3); c.position.y = 2.2; g.add(c);
+      const h = halo(s.color, 11, 0.4); h.position.y = 6; g.add(h); anims.push((t) => { h.material.opacity = 0.36 + 0.08 * Math.sin(t * 1.3); }); wall(0, 0, 4, 4, 8);
+      return { look: 5, dist: 19, height: 2, r: 5 };
+    }
+    // (a wish-granting tree, its flowers alight)
+    arch(g, 'vaikuntha_garden', null, { part: 'kalpa', tint: C(s.color).lerp(C('#ffffff'), 0.6), places: [{ sx: 1.35, sy: 1.35, sz: 1.35 }] }); wall(0, 0, 0.9, 0.9, 6);
+    const q = rng(s.pos[1] * 7 + 3), pos = [], n = 90; for (let k = 0; k < n; k++) { const u = q() * 2 - 1, a = q() * 6.283, r = 5 * Math.cbrt(q()), w = Math.sqrt(1 - u * u); pos.push(Math.cos(a) * w * r, 9.5 + u * r * 0.6, Math.sin(a) * w * r); }
+    const pg = own(new THREE.BufferGeometry()); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const pts = new THREE.Points(pg, own(new THREE.PointsMaterial({ size: 0.55, map: glowTex, color: C(s.color).lerp(C('#fff0c0'), 0.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); g.add(pts); anims.push((t) => { pts.rotation.y = t * 0.03; pts.position.y = Math.sin(t * 0.5) * 0.15; });
+    return { look: 6, dist: 19, height: 2, r: 3 };
+  }
+  // (soft at the edge, as cloud is: the fainter the more it is seen side on)
+  const cloudMat = (color) => { const m = own(new THREE.MeshStandardMaterial({ color: C(color), roughness: 1, emissive: C(color), emissiveIntensity: 0.22, transparent: true, depthWrite: false })); m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '{ float nv = abs(dot(normalize(vViewPosition), normalize(vNormal))); diffuseColor.a *= smoothstep(.04, .62, nv) * .96; }\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'cloud'; return m; };
+  const cloudLumps = (n, ok, color, size) => instanced(own(lump(1, 77, 0.6, 0.6, 3)), cloudMat(color),
     scatter(n, n * 16, ok, 1100), () => { const s = size(); return [s * (1 + R() * 0.6), s * (0.6 + R() * 0.4), s * (1 + R() * 0.6)]; }, true);
 
   // ---- architecture shared by all kinds ----
@@ -986,25 +1076,9 @@ export function createReal(ctx) {
         { const cl = climbAt(x, z); if (cl.d < 8 && cl.dk > KAIL.flat - 4) { const pd = smooth(5, 2.6, cl.d) * 0.85; c.lerp(TROD, pd * (0.75 + 0.25 * m)); lay(w, 1, pd * smooth(30, 8, y)); } }
         if (VIL) { const yd = smooth(27, 15, Math.hypot(x - VIL[0], z - VIL[1]) + (m - 0.5) * 10) * 0.92; if (yd > 0) { c.lerp(DIRT, yd); lay(w, 1, yd); } } }, {}, 1400, low ? 260 : 380, terrainTextures());
       waterFx.mesh = sheet(WL, sea, 22, 4000); waterFx.mat = sea; waterFx.tile = 1 / 4000;
-      // ivy's picture, drawn once: strands hanging from the top edge, of every length, thick with small dark leaves of
-      // three and five lobes, a few pale flowers (transparent between)
+      // the creepers' leaves: the hanging sprays of the trees' own atlas (tools/models/blender/forest.py)
       let ivyM = null;
-      const ivyMat = () => ivyM ??= (() => {
-        const W = 256, H = 384, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), q = rng(777);
-        const leaf = (x, y, s, a) => { c.save(); c.translate(x, y); c.rotate(a); for (const [lx, ly, lr] of [[0, -s * 0.5, s * 0.55], [-s * 0.45, -s * 0.1, s * 0.45], [s * 0.45, -s * 0.1, s * 0.45]]) { c.beginPath(); c.arc(lx, ly, lr, 0, 6.283); c.fill(); } c.restore(); };
-        for (let k = 0; k < 26; k++) {
-          const x0 = 6 + q() * (W - 12), L = H * (0.35 + q() * 0.62), ph = q() * 6.283;
-          c.strokeStyle = '#2d3a18'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, 0);
-          for (let y = 0; y <= L; y += 6) c.lineTo(x0 + Math.sin(y * 0.03 + ph) * 8, y); c.stroke();
-          for (let y = 4; y <= L; y += 7 + q() * 6) {
-            const x = x0 + Math.sin(y * 0.03 + ph) * 8 + (q() - 0.5) * 10, s = 7 + q() * 5 * (1 - y / H * 0.5);
-            c.fillStyle = ['#1f4a1a', '#2a5c20', '#356b26', '#24521c', '#3f7a2c'][Math.floor(q() * 5)]; leaf(x, y, s, (q() - 0.5) * 1.2);
-            if (q() < 0.04) { c.fillStyle = '#f4f0dc'; c.beginPath(); c.arc(x + 4, y + 3, 3, 0, 6.283); c.fill(); }
-          }
-        }
-        const tex = own(new THREE.CanvasTexture(cv)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-        return own(new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }));
-      })();
+      const ivyMat = () => ivyM ??= (() => { const t = own(new THREE.TextureLoader().load('models/tex/leaves_india.webp')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return windMat({ map: t, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }, 0, 0, [2048, 1024]); })();
       // what stands on a bridge (tools/models/blender/bridge_wood.py): each span carries the railing posts at its own end and
       // its middle, so the far end gets one more pair; lanterns hang out over the water from the posts at both ends and at
       // every other span between (their flames breathing); planks lead down to the bank; and creepers hang from the deck's
@@ -1021,8 +1095,8 @@ export function createReal(ctx) {
         const im = ivyMat();
         for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
           if (r() < 0.62) continue;
-          const w = 1.4 + r() * 1.8, h = 1.6 + r() * 0.8, iv = new THREE.Mesh(own(new THREE.PlaneGeometry(w, h)), im);
-          iv.position.set(s * 2.47, coping - h / 2 + 0.05, -len / 2 + (k + 0.2 + r() * 0.6) * step); iv.rotation.y = s * Math.PI / 2; near.add(iv);
+          const w = 1.4 + r() * 1.8, h = 1.6 + r() * 0.8, iv = new THREE.Mesh(own(creeper(r, w, h)), im); iv.castShadow = !low;
+          iv.position.set(s * 2.47, coping, -len / 2 + (k + 0.2 + r() * 0.6) * step); iv.rotation.y = s * Math.PI / 2; near.add(iv);
         }
       };
       // bridges wherever the path crosses a river
@@ -1061,15 +1135,14 @@ export function createReal(ctx) {
       const lushTint = () => C('#ffffff').lerp(C(R() < 0.5 ? '#9fd27a' : '#6fae5a'), 0.25 + R() * 0.35);
       const s0 = curve.getPointAt(0), nearStart = (x, z, r) => Math.hypot(x - s0.x, z - s0.z) < r;
       const rockOk = (x, z, h) => h > WL - 0.3 && land(x, z) && offWay(x, z) && pathD(x, z) > 4 && stationD(x, z) > 13 && steep(x, z) < ROCK_STEEP;
-      const farMat = windMat({ vertexColors: true, roughness: 0.85 });
       modelBeds([
         { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 350 : 840, 14000, (x, z, h) => h > WL + 0.8 && h < 22 && steep(x, z) < 0.5 && wild(x, z, h)), size: () => 0.85 + R() * 0.5, cast: true, tint: leafTint,
-          far: { geo: tree(3.6, BROAD, 1, ['#2f4f1e', '#66913a'], '#5a4330'), mat: farMat, scale: 1.05 } },
+          far: true },
         { names: ['pine1', 'pine2'], pts: scatter(low ? 160 : 380, 14000, (x, z, h) => h > 14 && h < 42 && steep(x, z) < 0.65 && wild(x, z, h)), size: () => 0.9 + R() * 0.5, cast: true, tint: leafTint,
-          far: { geo: tree(2.6, TALL, 9, ['#1f3a22', '#40683a'], '#4a3626'), mat: farMat, scale: 0.8 } },
-        { names: ['twisted'], pts: scatter(10, 6000, (x, z, h) => h > WL + 1 && h < 14 && steep(x, z) < 0.3 && pathD(x, z) > 14 && pathD(x, z) < 40 && stationD(x, z) > 30 && riverD(x, z) > 14), size: () => 0.55 + R() * 0.2, cast: true },
-        { names: ['rock1', 'rock2'], pts: scatter(low ? 210 : 460, 8000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.25 + Math.pow(R(), 2.4) * 1.7, cast: true, seat: 1.3 },
-        { names: ['bush'],pts: scatter(low ? 130 : 280, 10000, byPath(5, 30)), size: () => 0.8 + R() * 0.6 },
+          far: true },
+        { names: ['tree_banyan'], pts: scatter(10, 6000, (x, z, h) => h > WL + 1 && h < 14 && steep(x, z) < 0.3 && pathD(x, z) > 14 && pathD(x, z) < 40 && stationD(x, z) > 30 && riverD(x, z) > 14), size: () => 0.75 + R() * 0.25, cast: true },
+        { names: ['rock1', 'rock2', 'rock3', 'rock4'], pts: scatter(low ? 210 : 460, 8000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.25 + Math.pow(R(), 2.4) * 1.7, cast: true, seat: 1.3 },
+        { names: ['bush', 'bush2'],pts: scatter(low ? 130 : 280, 10000, byPath(5, 30)), size: () => 0.8 + R() * 0.6 },
         { names: ['flowers', 'plant_big'], pts: scatter(low ? 140 : 340, 13000, byPath(3, 18)), size: () => 0.42 + R() * 0.3 },
         { names: ['fern'], pts: scatter(low ? 50 : 120, 8000, (x, z, h) => riverD(x, z) > 8 && riverD(x, z) < 35 && h > WL + 0.5 && steep(x, z) < 0.45 && pathD(x, z) > 3.5 && stationD(x, z) > 10 && land(x, z)), size: () => 0.28 + R() * 0.12 },
         { names: ['grass_wispy', 'grass_tall'], pts: scatter(low ? 340 : 960, 13000, byPath(2.6, 40)), size: () => 0.6 + R() * 0.4, unseen: true }, // (the grass is grasses.js's now; its draws are still made, so nothing after it moves)
@@ -1130,9 +1203,9 @@ export function createReal(ctx) {
         ((pathD(x, z) < 45 && fbm(x * 0.025 + k * 7, z * 0.025, 3) > 0.56) || (riverD(x, z) < 26 && h < WL + 3 && fbm(x * 0.04, z * 0.04 + k * 5, 2) > 0.42)), mr);
       const bank = (lo, hi, path) => (x, z, h) => h > WL + lo && h < WL + hi && riverD(x, z) < 26 && land(x, z) && pathD(x, z) > path && stationD(x, z) > 10;
       modelBeds([
-        { names: ['bush'], pts: Array.from({ length: low ? 50 : 130 }, () => { for (let k = 0; k < 60; k++) { const x = O.x + (mr() - 0.5) * SPREAD, z = O.y + (mr() - 0.5) * SPREAD, h = field(x, z); if (bank(0.3, 1.6, 4)(x, z, h)) return [x, h, z]; } return null; }).filter(Boolean),
+        { names: ['bush', 'bush2'], pts: Array.from({ length: low ? 50 : 130 }, () => { for (let k = 0; k < 60; k++) { const x = O.x + (mr() - 0.5) * SPREAD, z = O.y + (mr() - 0.5) * SPREAD, h = field(x, z); if (bank(0.3, 1.6, 4)(x, z, h)) return [x, h, z]; } return null; }).filter(Boolean),
           size: () => 0.7 + mr() * 0.7, tint: () => C('#ffffff').lerp(C(mr() < 0.5 ? '#8fc46a' : '#6c9a4a'), 0.2 + mr() * 0.3) },
-        { names: ['rock1', 'rock2'], pts: Array.from({ length: low ? 40 : 90 }, () => { for (let k = 0; k < 60; k++) { const x = O.x + (mr() - 0.5) * SPREAD, z = O.y + (mr() - 0.5) * SPREAD, h = field(x, z); if (bank(-0.7, 0.9, 5)(x, z, h) && steep(x, z) < ROCK_STEEP) return [x, h - 0.2, z]; } return null; }).filter(Boolean),
+        { names: ['rock1', 'rock2', 'rock3', 'rock4'], pts: Array.from({ length: low ? 40 : 90 }, () => { for (let k = 0; k < 60; k++) { const x = O.x + (mr() - 0.5) * SPREAD, z = O.y + (mr() - 0.5) * SPREAD, h = field(x, z); if (bank(-0.7, 0.9, 5)(x, z, h) && steep(x, z) < ROCK_STEEP) return [x, h - 0.2, z]; } return null; }).filter(Boolean),
           size: () => 0.4 + Math.pow(mr(), 2) * 1.4, cast: true, seat: 1.3 },
       ], () => {}, { rnd: mr, moss: true });
       // bananas in groves on the low wet ground by the rivers and the way, bamboo in thickets along the banks and the feet
@@ -1149,9 +1222,9 @@ export function createReal(ctx) {
         const green = () => C('#ffffff').lerp(C(kr() < 0.5 ? '#e2edb0' : '#b4d694'), kr() * 0.45);
         modelBeds([
           { names: ['tree_banana', 'tree_banana2'], pts: [...groves(low ? 9 : 18, low ? 3 : 4, 6, 34, wet, 0, 0, 260), ...groves(low ? 2 : 4, 3, 5, 16, first, s0.x, s0.z, 80)], size: () => 0.95 + kr() * 0.4, cast: true, tint: green,
-            far: { geo: tree(2.5, [[1, 0, 3.3, 0], [0.8, 1.1, 3, 0.3], [0.8, -1, 2.9, -0.4], [0.7, 0.2, 2.8, 1.1], [0.7, -0.1, 3, -1.1]], 5, ['#2f5a1c', '#6a9c3a'], '#8a9450'), mat: farMat, scale: 1 } },
+            far: true },
           { names: ['tree_bamboo', 'tree_bamboo', 'tree_bamboo2'], pts: [...groves(low ? 8 : 16, low ? 3 : 5, 9, 40, hill, 0, 0, 280), ...groves(low ? 2 : 4, 3, 6, 18, first, s0.x, s0.z, 90)], size: () => 0.85 + kr() * 0.4, cast: true, tint: green,
-            far: { geo: tree(3.4, [[1.2, 0, 4.4, 0], [1.6, 0.5, 6, 0.2], [1.6, -0.5, 7, -0.2], [1.2, 0.7, 8, -0.5], [1.1, -0.6, 8.4, 0.5]], 11, ['#35591f', '#7da045'], '#7d8a45'), mat: farMat, scale: 0.95 } },
+            far: true },
         ], () => {}, { rnd: kr });
       }
       // the grasses, each where it belongs (grasses.js)
@@ -1171,8 +1244,46 @@ export function createReal(ctx) {
         const a = 1.2 + k * 2, sx = q.x + Math.sin(a) * 9, sz = q.z + Math.cos(a) * 9; finds.push({ id: `shankha:${k}`, set: 'shankha', x: sx, y: field(sx, sz), z: sz });
       });
       const ring = (r0, n, ph) => ISLES.flatMap((q, i) => Array.from({ length: n }, (_, k) => { const a = ph + i + (k / n) * 6.283, x = q.x + Math.sin(a) * r0, z = q.z + Math.cos(a) * r0; return [x, field(x, z), z]; }));
-      modelBeds([{ names: ['tree2', 'tree4'], pts: ring(8.5, 3, 0.2), size: () => 0.8, cast: true, tint: lushTint }, { names: ['bush', 'plant_big', 'fern'], pts: ring(7, 6, 0.6), size: () => 0.8, tint: lushTint }, { names: ['rock1', 'rock2'], pts: ring(15, 4, 0.9), size: () => 0.9, cast: true, seat: 1.3 }, { names: ['tree_banana'], pts: ring(11, 2, 1.2), size: () => 1, cast: true, tint: lushTint }], () => {}, { rnd: rng(515), moss: true });
+      modelBeds([{ names: ['tree2', 'tree4'], pts: ring(8.5, 3, 0.2), size: () => 0.8, cast: true, tint: lushTint }, { names: ['bush', 'plant_big', 'fern'], pts: ring(7, 6, 0.6), size: () => 0.8, tint: lushTint }, { names: ['rock1', 'rock2', 'rock3', 'rock4'], pts: ring(15, 4, 0.9), size: () => 0.9, cast: true, seat: 1.3 }, { names: ['tree_banana'], pts: ring(11, 2, 1.2), size: () => 1, cast: true, tint: lushTint }], () => {}, { rnd: rng(515), moss: true });
       [[-40, 88, -160], [196, 118, 158], [-236, 104, 52], [246, 132, -176], [64, 78, 372]].forEach(([x, y, z], k) => finds.push({ id: `parijata:${k}`, set: 'parijata', sky: true, x, y, z }));
+      // what lies on the ground where people live and walk: pebbles, dry leaves blown from the trees, and the ruts of carts
+      // along the way through the village and up from the shore. Its own random sequence: nothing else in the world moves
+      const litter = () => {
+        const lr = rng(9091), beds = [];
+        const heart = [VIL && { x: VIL[0], z: VIL[1], r: 34, n: 1 }, { x: LAND[0], z: LAND[1], r: 30, n: 0.8 }].filter(Boolean);
+        const pebbles = [0, 1, 2].map((k) => { const g = own(lump(1, 300 + k, 0.55, 0.4, 0)); return g; }), stoneM = own(new THREE.MeshStandardMaterial({ roughness: 0.95 }));
+        // (dry leaves: four of them drawn once, each quad takes one)
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c = cv.getContext('2d');
+        ['#8a5a26', '#a87a34', '#6e4a28', '#94823a'].forEach((col, k) => { c.save(); c.translate(64 + k * 128, 64); c.rotate(-0.5 + k * 0.3); const L = 52, w = [17, 22, 15, 26][k];
+          c.fillStyle = col; c.beginPath(); c.moveTo(-L, 0); c.bezierCurveTo(-L * 0.4, -w * 1.3, L * 0.5, -w, L, 0); c.bezierCurveTo(L * 0.5, w, -L * 0.4, w * 1.3, -L, 0); c.fill();
+          c.strokeStyle = 'rgba(40,22,8,.55)'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-L - 6, 0); c.lineTo(L * 0.9, 0); c.stroke(); c.lineWidth = 1; for (let j = -3; j <= 3; j++) for (const s of [-1, 1]) { c.beginPath(); c.moveTo(j * 13, 0); c.lineTo(j * 13 + 11, s * w * 0.7); c.stroke(); }
+          for (let j = 0; j < 9; j++) { c.fillStyle = 'rgba(' + (j % 2 ? '60,32,10' : '220,170,90') + ',.22)'; c.beginPath(); c.arc((lr() - 0.5) * 80, (lr() - 0.5) * w, 2 + lr() * 5, 0, 6.283); c.fill(); } c.restore(); });
+        const leafM = own(new THREE.MeshStandardMaterial({ map: own(cutout(cv)), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 }));
+        const leafG = [0, 1, 2, 3].map((k) => { const g = own(new THREE.PlaneGeometry(1, 1, 3, 1)); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { p.setZ(i, (p.getX(i) ** 2) * 0.7 + p.getY(i) * 0.12 * (k - 1.5)); uv.setX(i, (k + uv.getX(i)) / 4); } g.rotateX(-Math.PI / 2); g.computeVertexNormals(); return g; });
+        const d = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), tq = new THREE.Quaternion();
+        const spread = (geo, mat, pts, size, sink, tint) => { if (!pts.length) return; const im = own(new THREE.InstancedMesh(geo, mat, pts.length)); pts.forEach(([x, z], i) => { const s = size(); d.position.set(x, field(x, z) + s * sink, z); d.rotation.set(0, lr() * 6.283, 0); nrm.set(field(x - 0.5, z) - field(x + 0.5, z), 1, field(x, z - 0.5) - field(x, z + 0.5)).normalize(); d.quaternion.premultiply(tq.setFromUnitVectors(up, nrm)); d.scale.set(s, s * (0.8 + lr() * 0.4), s * (0.7 + lr() * 0.5)); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, tint()); });
+          im.castShadow = false; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); return im; };
+        for (const H of heart) {
+          const N = Math.round((low ? 700 : 3000) * H.n), spot = (n, bias) => { const out = []; for (let k = 0; k < n * 4 && out.length < n; k++) { const a = lr() * 6.283, r = H.r * Math.pow(lr(), bias), x = H.x + Math.cos(a) * r, z = H.z + Math.sin(a) * r, h = field(x, z); if (h > WL + 0.12 && !paved(x, z) && !platforms.some((p) => Math.abs((x - p.x) * p.c - (z - p.z) * p.s) < p.hw + 0.05 && Math.abs((x - p.x) * p.s + (z - p.z) * p.c) < p.hd + 0.05)) out.push([x, z]); } return out; };
+          const set = pebbles.map((g) => spread(g, stoneM, spot(N / 3, 0.6), () => 0.02 + Math.pow(lr(), 5) * 0.12, 0.15, () => C(['#6d6456', '#7d715f', '#57514a', '#877b68'][Math.floor(lr() * 4)])));
+          leafG.forEach((g) => set.push(spread(g, leafM, spot(N / (H.n < 1 ? 14 : 5), 0.6), () => 0.1 + lr() * 0.12, 0.06, () => C('#ffffff').lerp(C('#a08a60'), lr() * 0.6))));
+          beds.push({ x: H.x, z: H.z, r: H.r + 45, set: set.filter(Boolean) });
+        }
+        lods.push((all = false) => { const p = camera.position; for (const b of beds) { const near = all !== true && Math.hypot(p.x - b.x, p.z - b.z) < b.r && p.y < 60; for (const m of b.set) m.visible = near; } });
+        // the ruts: two worn wheel tracks a cart's width apart, the ground between them still rough
+        if (!VIL) return;
+        const rc = document.createElement('canvas'); rc.width = 128; rc.height = 512; const q = rc.getContext('2d');
+        for (let y = 0; y < 512; y += 2) for (const [x0, w0] of [[32, 13], [96, 13]]) { const wob = Math.sin(y * 0.02454) * 2 + Math.sin(y * 0.04909 + x0) * 0.8, w = w0 + 2 + Math.sin(y * 0.03682 + x0) * 2, g = q.createLinearGradient(x0 + wob - w, 0, x0 + wob + w, 0); g.addColorStop(0, 'rgba(150,122,88,0)'); g.addColorStop(0.16, 'rgba(150,124,90,.3)'); g.addColorStop(0.32, 'rgba(84,64,44,.5)'); g.addColorStop(0.5, 'rgba(104,82,58,.55)'); g.addColorStop(0.7, 'rgba(116,92,64,.5)'); g.addColorStop(0.86, 'rgba(152,126,92,.28)'); g.addColorStop(1, 'rgba(150,122,88,0)'); q.fillStyle = g; q.fillRect(x0 + wob - w, y, w * 2, 2); }
+        for (let k = 0; k < 900; k++) { q.fillStyle = k % 3 ? 'rgba(60,42,26,.3)' : 'rgba(200,172,130,.3)'; q.fillRect(Math.floor([32, 96][k % 2] + (lr() - 0.5) * 24), Math.floor(lr() * 510), 1 + lr() * 2.4, 1 + lr() * 2); }
+        for (let k = 0; k < 26; k++) { const y = (k * 512) / 26, x = 64 + (k % 2 ? 7 : -7) + (lr() - 0.5) * 5; q.fillStyle = 'rgba(64,46,30,.42)'; for (const s of [-1, 1]) { q.beginPath(); q.ellipse(x + s * 2.4, y + 9, 2, 5, s * 0.12, 0, 6.283); q.fill(); } } // (the bullocks' hooves, cloven)
+        const rt = own(new THREE.CanvasTexture(rc)); rt.colorSpace = THREE.SRGBColorSpace; rt.wrapT = THREE.RepeatWrapping; rt.anisotropy = 8;
+        const way = curve.getSpacedPoints(3200), gap = way[0].distanceTo(way[1]), V = [], U = [], A = [], I = []; let n = 0, last = -9;
+        way.forEach((p, i) => { const dv = Math.hypot(p.x - VIL[0], p.z - VIL[1]); if (dv > 85 || i % 2 || i < 1 || i > 3198) return; const y = field(p.x, p.z), a = way[i - 1], b = way[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, ox = -(b.z - a.z) / l, oz = (b.x - a.x) / l, fade = smooth(85, 65, dv) * smooth(7, 12, dv) * smooth(WL + 0.2, WL + 0.8, y);
+          for (let j = 0; j <= 4; j++) { const o = (j / 4 - 0.5) * 2.5, x = p.x + ox * o, z = p.z + oz * o; V.push(x, field(x, z) + 0.035, z); U.push(j / 4, (i * gap) / 7); A.push(1, 1, 1, fade * (paved(x, z) ? 0 : 1)); }
+          if (i - last === 2) for (let j = 0; j < 4; j++) { const t = n * 5 + j; I.push(t - 5, t, t - 4, t - 4, t, t + 1); } last = i; n++; });
+        const geo = own(new THREE.BufferGeometry()); geo.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(A, 4)); geo.setIndex(I); geo.computeVertexNormals();
+        const ruts = new THREE.Mesh(geo, own(new THREE.MeshStandardMaterial({ map: rt, vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))); ruts.receiveShadow = true; scene.add(ruts);
+      };
       // the way up a hill: a trodden band laid over whatever snow the season brings, fading out at its edges (to: where it
       // is at a share k of itself; out: which way is outward there)
       const trodden = (g, to, out, N) => {
@@ -1193,7 +1304,11 @@ export function createReal(ctx) {
         anims.push((t) => { for (const [h, ph] of glows) h.scale.setScalar(1.7 * (1 + 0.07 * Math.sin(t * 7 + ph) + 0.03 * Math.sin(t * 17 + ph))); });
         trodden(g, RISHI.to, (k) => RISHI.a0 + RISHI.turn * k, 220);
         const end = RISHI.a0 + RISHI.turn, rim = (a, d) => { const x = RISHI.x + Math.cos(end + a) * d, z = RISHI.z + Math.sin(end + a) * d; return [x, field(x, z), z]; };
-        modelBeds([{ names: ['tree2', 'tree4'], pts: [1.6, 2.7, 3.9, 4.8].map((a, k) => rim(a, 13.6 + (k % 2))), size: () => 0.85, cast: true, tint: leafTint }, { names: ['bush', 'fern'], pts: [1.2, 2.1, 3.2, 4.3, 5.2].map((a) => rim(a, 15.4)), size: () => 0.75 }, { names: ['rock1', 'rock2'], pts: [2.4, 3.5].map((a) => rim(a, 11)), size: () => 0.5, cast: true, seat: 1.3 }], () => {}, { moss: true, rnd: rng(818) });
+        modelBeds([{ names: ['tree2', 'tree4'], pts: [1.6, 2.7, 3.9, 4.8].map((a, k) => rim(a, 13.6 + (k % 2))), size: () => 0.85, cast: true, tint: leafTint }, { names: ['bush', 'fern'], pts: [1.2, 2.1, 3.2, 4.3, 5.2].map((a) => rim(a, 15.4)), size: () => 0.75 }, { names: ['rock1', 'rock2', 'rock3', 'rock4'], pts: [2.4, 3.5].map((a) => rim(a, 11)), size: () => 0.5, cast: true, seat: 1.3 }], () => {}, { moss: true, rnd: rng(818) });
+        // his altar and the posts of its shed (js/life/sites.js draws them) are walked round; his hut of leaves and thatch at the edge
+        const ty = field(RISHI.x, RISHI.z), wall = (x, z, hw, hd, h, ry = 0) => platforms.push({ x, z, c: Math.cos(ry), s: Math.sin(ry), hw, hd, top: ty + h });
+        wall(RISHI.x, RISHI.z, 1.75, 1.75, 1.5); wall(RISHI.x, RISHI.z + 3, 0.6, 0.45, 1.5); for (let k = 0; k < 6; k++) wall(RISHI.x + Math.cos(k * Math.PI / 3) * 3.55, RISHI.z + Math.sin(k * Math.PI / 3) * 3.55, 0.2, 0.2, 3);
+        const [hx, hy, hz] = rim(0.85, 12.4), hry = Math.atan2(RISHI.x - hx, RISHI.z - hz); arch(g, 'story_kit', null, { part: 'kapila_hut', places: [{ x: hx, y: hy - 0.05, z: hz, ry: hry }] }); wall(hx, hz, 2.1, 1.9, 3, hry);
       }
       // the way up Kailasa: the gate at its foot, lamps along its outer edge, tridents at three turns of it
       {
@@ -1212,9 +1327,7 @@ export function createReal(ctx) {
       moorings.push({ kind: 'rath', x: LAND[0] - 9, z: LAND[1] - 4, h: Math.PI });
       // Meru: golden, broader at the summit than at the foot (SB 5.16.7), Brahmapuri shining on top among the
       // eight cities of the dikpalas
-      const prof = []; for (let k = 0; k <= 14; k++) prof.push(new THREE.Vector2(32 + (k / 14) * 52 + (k % 2) * 3.5, 4 + k * 21)); prof.push(new THREE.Vector2(0, 310));
-      const meru = new THREE.Mesh(own(new THREE.LatheGeometry(prof, 72)), own(new THREE.MeshStandardMaterial({ color: C('#e8b45a'), metalness: 0.85, roughness: 0.32, emissive: C('#6a3c08'), emissiveIntensity: 0.25 })));
-      meru.castShadow = meru.receiveShadow = true; scene.add(meru);
+      const meru = goldenMountain(own, { lite: low }); scene.add(meru);
       const crown = halo('#ffeec0', 150); crown.position.set(0, 318, 0); scene.add(crown);
       for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283, s = halo('#ffd27a', 26); s.position.set(Math.cos(a) * 70, 306, Math.sin(a) * 70); scene.add(s); }
       // Alaka, Kubera's city of the yakshas near Kailasa (SB 4.6.23): its lamps along the slopes beyond the mountain,
@@ -1223,6 +1336,7 @@ export function createReal(ctx) {
         const x = KAIL.x + 42 + ar() * 26, z = KAIL.z + 26 + ar() * 24, s0 = 1.8 + ar() * 1.8, s = halo(ar() < 0.3 ? '#fff0c0' : '#ffb060', s0, 0.9);
         s.position.set(x, field(x, z) + 1.2 + ar() * 2.5, z); scene.add(s); return { s, s0, ph: ar() * 6.283, f: 0.7 + ar() * 1.6 }; });
       anims.push((t) => { for (const q of alaka) q.s.scale.setScalar(q.s0 * (0.85 + 0.15 * Math.sin(t * q.f + q.ph))); });
+      litter();
       staticShadows();
     };
 
@@ -1358,7 +1472,7 @@ export function createReal(ctx) {
       put('well', [{}]); solidRound(g, 2.7, 0.25); solidRound(g, 1.5, 1.27); put('matkas', [{ x: -2.1, y: 0.25, z: 1.3 }, { ...HOUSES[1].to(2.9, 3.6), y: 0.5 }, { ...HOUSES[4].to(2.9, 3.6), y: 0.5 }]);
       const ch = at(13.2, 0.52); put('chaupal', [{ ...ch, ry: 0.52 + Math.PI }]); solidRound(g, 3.05, 0.55, ch.x, ch.z); solidRound(g, 0.65, 4, ch.x, ch.z);
       const bw = { x: g.position.x + ch.x * Math.cos(g.rotation.y) + ch.z * Math.sin(g.rotation.y), z: g.position.z - ch.x * Math.sin(g.rotation.y) + ch.z * Math.cos(g.rotation.y) };
-      modelBeds([{ names: ['tree4'], pts: [[bw.x, g.position.y + 0.5, bw.z]], size: () => 1.75, cast: true, tint: () => C('#b4d69a') }], () => {
+      modelBeds([{ names: ['tree_banyan'], pts: [[bw.x, g.position.y + 0.3, bw.z]], size: () => 1.25, cast: true }], () => {
         const banyan = new THREE.Mesh(tree(5, [[3.6, 0, 6.4, 0], [3.1, 3, 5.8, 1], [3, -3, 5.9, -0.8], [2.8, 0.6, 6, 3], [2.8, -0.4, 6.1, -3], [2.6, 0.5, 8.6, 0.4]], 31), own(windMat({ vertexColors: true, roughness: 0.82 }, 0.02)));
         banyan.position.set(ch.x, 0.4, ch.z); banyan.scale.setScalar(1.3); banyan.castShadow = banyan.receiveShadow = true; g.add(banyan);
       }, { rnd: rng(77), yard: true });
@@ -1413,7 +1527,7 @@ export function createReal(ctx) {
         stand('parvati', 1.15, 1.05, 0, 4.2, 0.4);
         stand('ganesha', -5.4, 0.8, 8.4, 2.8, 0.9, true); stand('kartikeya', 5.4, 0.8, 8.4, 3, 1.2, true);
         // and Nandi, the keeper of his door, on a low platform on the shrine's axis, facing him (nandi.js)
-        box(g, 3.2, 0.5, 4.6, stone, 0, 0.25, 14.2); const nh = new THREE.Group(); nh.position.set(0, 0.5, 14.2); g.add(nh);
+        const nb = box(g, 3.2, 0.5, 4.6, stone, 0, 0.25, 14.2); stoneMaterial(stone, 'temple').then((m) => { if (!gone) nb.material = m; }); const nh = new THREE.Group(); nh.position.set(0, 0.5, 14.2); g.add(nh);
         addNandi(nh, { own, anims, alive: () => !gone });
       } else kit.statue(s, holder, { H: 4.6 });
       if (s.devata === 'shiva' && s.foot) { const r = g.rotation.y; moorings.push({ kind: 'viman', x: g.position.x + 16.5 * Math.cos(r) + 5 * Math.sin(r), z: g.position.z - 16.5 * Math.sin(r) + 5 * Math.cos(r), h: r }); } // (Pushpaka, on the level top beside the shrine)
@@ -1554,7 +1668,7 @@ export function createReal(ctx) {
           const [lx, lz] = L(1.25, 1.45); const lamp = halo('#ffb54d', 1.1, 0.85); lamp.position.set(lx, 1.55, lz); g.add(lamp);
           const [fx, fz] = L(-1.7, -1.6); const pole = cyl(g, 0.05, 0.06, 4.6, wood, fx, 3.6, fz, 6);
           const fg = new THREE.Group(); fg.position.set(fx, 5.4, fz); fg.rotation.y = ry; g.add(fg);
-          const flag = new THREE.Mesh(own(new THREE.PlaneGeometry(1.3, 0.75).translate(0.65, 0, 0)), own(new THREE.MeshStandardMaterial({ color: C(COL[id]), roughness: 0.9, side: THREE.DoubleSide })));
+          const flag = banner(own, 1.4, 0.75, COL[id], { time, phase: k * 1.3 });
           fg.add(flag); flags.push({ fg, lamp, k }); void pole;
         });
         anims.push((t) => { for (const f of flags) { f.fg.rotation.z = Math.sin(t * 2.3 + f.k) * 0.06; f.fg.children[0].rotation.y = Math.sin(t * 1.7 + f.k * 1.3) * 0.35; f.lamp.material.opacity = 0.7 + Math.sin(t * 9 + f.k * 2) * 0.15; } });
@@ -1601,7 +1715,7 @@ export function createReal(ctx) {
         const fire = (x, y, z, size = 1) => { const fl = [0, 1, 2].map((k) => { const f = halo(k ? '#ffb04a' : '#ff5a14', (2.4 - k * 0.5) * size, 0.9); f.position.set(x, y + (0.5 + k * 0.45) * size, z); g.add(f); return f; });
           anims.push((t) => fl.forEach((f, k) => { f.scale.setScalar((2.4 - k * 0.5) * size * (1 + 0.12 * Math.sin(t * (9 + k * 3) + k))); })); };
         const leafMat = windMat({ vertexColors: true, roughness: 0.82 });
-        const leafy = (x, z, sc, seed, leaf) => { const t = mesh(tree(3.6, BROAD, seed, leaf), leafMat); t.position.set(x, yAt(x, z) - 0.1, z); t.scale.setScalar(sc); t.rotation.y = seed; g.add(t); solidG(g, x, z, 0, 0.45 * sc, 0.45 * sc, 6 * sc); };
+        const grove = [], leafy = (x, z, sc, seed, leaf) => { grove.push([x, z, sc, seed, leaf]); solidG(g, x, z, 0, 0.45 * sc, 0.45 * sc, 6 * sc); };
         // a rock: given `top` (the height the yatri stands on, in the station's frame), a boulder whose flat top is
         // there; without, a lumpier one only to be looked at
         // (or the lumpy one, given `part`, its highest point at `top`)
@@ -1636,6 +1750,7 @@ export function createReal(ctx) {
           // Madhuvana: a clearing in the honey-forest by the Yamuna, a ring of trees round a flat rock where the boy Dhruva
           // stands on one foot; Narada, who sent him there, on a stone at its edge; and above, the light of Vishnu coming
           for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283 + 0.3, rr = 13 + (k % 3) * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - Math.PI / 2) < 0.5) continue; leafy(Math.cos(a) * rr, Math.sin(a) * rr - 2, 1 + (k % 3) * 0.18, k + 3, ['#1f4a1c', '#6a9a3a']); }
+          { let k = 0; modelBeds([{ names: ['tree1', 'tree3', 'tree4', 'tree2'], pts: grove.map(([x, z]) => { const [wx, wz] = toW(x, z); return [wx, gy + yAt(x, z) - 0.05, wz]; }), size: () => grove[k++][2], cast: true, far: true }], () => grove.forEach(([x, z, sc, seed, leaf]) => { const t = mesh(tree(3.6, BROAD, seed, leaf), leafMat); t.position.set(x, yAt(x, z) - 0.1, z); t.scale.setScalar(sc); t.rotation.y = seed; g.add(t); }), { rnd: rng(262), yard: true }); }
           rock(0, -2, 2.6, 1.3, 2.2, 0.4, 0.95); solidG(g, 0, -2, 0, 2.1, 1.8, 0.95); fig('dhruva', 0, 0.95, -2, 4.2, 0, '#ffe08a');
           ped(5.5, 2.5, 0.9, 0.7); fig('narada', 5.5, 0.7, 2.5, 3.4, 0.6, '#c9e0ff');
           const light = halo('#fff0b0', 9, 0.5); light.position.set(0, 10, -2); g.add(light);
@@ -1648,15 +1763,13 @@ export function createReal(ctx) {
           const [px, pz] = toL(KALIYA.x, KALIYA.z), dx = px, dz = pz, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
           const tx = ux * (dl - KALIYA.r - 17), tz = uz * (dl - KALIYA.r - 17), ty = yAt(tx, tz); // (on the dry bank, its branch over the shallows)
           const kad = new THREE.Group(); kad.position.set(tx, ty, tz); g.add(kad);
-          const bark = own(new THREE.MeshStandardMaterial({ color: C('#5a4632'), roughness: 0.95 }));
-          cyl(kad, 0.55, 0.85, 7, bark, 0, 3.5, 0, 10);
-          // the climbing branch: thick, level, reaching out over the water, at 4.4
-          // (a broad fork of two boughs, wide enough to stand on, lying level out over the pool)
-          for (const o of [-0.45, 0.45]) { const br = cyl(kad, 0.3, 0.4, 6, bark, ux * 2.6 + uz * o, 4.4, uz * 2.6 - ux * o, 8); br.rotation.order = 'YXZ'; br.rotation.set(Math.PI / 2, Math.atan2(ux, uz), 0); }
-          const crown = mesh(tree(0.1, [[3.2, 0, 7.6, 0], [2.6, 2.2, 7, 0.6], [2.6, -2, 7.1, -0.5], [2.3, 0.4, 6.9, 2.2], [2.3, -0.4, 7, -2.1], [2.1, 0.3, 9.1, 0.2]], 17, ['#1f4a1c', '#4f7f2c']), leafMat); kad.add(crown);
-          // its round golden flower-heads
-          const balls = mergeGeometries(Array.from({ length: 34 }, (_, k) => { const a = k * 2.4, rr = 2 + (k % 5) * 0.6, b = new THREE.SphereGeometry(0.22, 8, 6); b.translate(Math.cos(a) * rr, 6.4 + (k % 7) * 0.45, Math.sin(a) * rr); return b; }));
-          kad.add(mesh(balls, own(new THREE.MeshStandardMaterial({ color: C('#f0a52a'), roughness: 0.6, emissive: C('#6a3a05'), emissiveIntensity: 0.3 }))));
+          // the kadamba (tree_kadamba): its two climbing boughs, wide enough to stand on, lie level out over the pool, their
+          // top at 4.75; round golden flower-heads in its leaves. Without the model: simple shapes in its place
+          { const [wx, wz] = toW(tx, tz); modelBeds([{ names: ['tree_kadamba'], pts: [[wx, gy + ty, wz, Math.atan2(ux, uz) + g.rotation.y]], size: () => 1, cast: true }], () => {
+            const bark = own(new THREE.MeshStandardMaterial({ color: C('#5a4632'), roughness: 0.95 })); cyl(kad, 0.55, 0.85, 7, bark, 0, 3.5, 0, 10);
+            for (const o of [-0.45, 0.45]) { const br = cyl(kad, 0.3, 0.4, 6, bark, ux * 2.6 + uz * o, 4.4, uz * 2.6 - ux * o, 8); br.rotation.order = 'YXZ'; br.rotation.set(Math.PI / 2, Math.atan2(ux, uz), 0); }
+            kad.add(mesh(tree(0.1, [[3.2, 0, 7.6, 0], [2.6, 2.2, 7, 0.6], [2.6, -2, 7.1, -0.5], [2.3, 0.4, 6.9, 2.2], [2.3, -0.4, 7, -2.1], [2.1, 0.3, 9.1, 0.2]], 17, ['#1f4a1c', '#4f7f2c']), leafMat));
+          }, { rnd: rng(263), yard: true }); }
           solidG(g, tx, tz, 0, 0.7, 0.7, 7); // (the trunk)
           // the way up: a boulder at the trunk's foot (top 2.2), then the branch (4.4), a hand's reach over the pool
           // (beside the branch, so a climb from its top reaches it: no more than 2.4 m below it, and its own top within reach
@@ -1703,7 +1816,7 @@ export function createReal(ctx) {
           const fruit = mesh(new THREE.SphereGeometry(0.55, 20, 14), own(new THREE.MeshStandardMaterial({ color: C('#ffb23a'), emissive: C('#ff8a1a'), emissiveIntensity: 0.6, roughness: 0.4 }))); fruit.scale.y = 1.2; fruit.position.y = 4.1; g.add(fruit);
           const fg = halo('#ffd27a', 3.2, 0.7); fg.position.y = 4.1; g.add(fg); anims.push((t) => { fruit.rotation.y = t * 0.6; fg.material.opacity = 0.55 + 0.2 * Math.sin(t * 2); });
           fig('ganesha', -4, 1.4, 1.5, 3.6, 0, '#ffcf8a'); fig('kartikeya', 4, 1.4, 1.5, 3.8, 0.5, '#9fd0ff');
-          cyl(g, 0.1, 0.12, 7, gold, 6.5, 4.4, -3, 8); const flag = new THREE.Mesh(own(new THREE.PlaneGeometry(2.2, 1.1).translate(1.1, 0, 0)), own(new THREE.MeshStandardMaterial({ color: C('#1c6f8f'), roughness: 0.9, side: THREE.DoubleSide }))); flag.position.set(6.5, 7.3, -3); g.add(flag);
+          cyl(g, 0.1, 0.12, 7, gold, 6.5, 4.4, -3, 8); const flag = banner(own, 2.4, 1.2, '#1c6f8f', { time, emblem: 'feather' }); flag.position.set(6.5, 7.3, -3); g.add(flag);
           anims.push((t) => { flag.rotation.y = Math.sin(t * 1.7) * 0.35; });
           return { look: 3, dist: 22, height: 3, r: 0, open: 15 };
         }
@@ -2038,13 +2151,18 @@ export function createReal(ctx) {
         // the basin: a drum of stone with a moulded lip
         B.add(stone, P(new THREE.CylinderGeometry(10.2, 10.4, Y0 + drop, 64), 0, (Y0 - drop) / 2, 0)); solidRound(g, 10.2, Y0 + 0.6);
         // the rings, as one mesh of islands (vertex coloured) and one of oceans (moving)
-        const isl = [], oce = [], ring = (r0, r1, col, y, list) => { const q = new THREE.RingGeometry(r0, r1, 96, 1); q.rotateX(-Math.PI / 2); q.translate(0, y, 0);
-          const cc = new Float32Array(q.attributes.position.count * 3), c = C(col); for (let i = 0; i < cc.length; i += 3) { const v = 0.9 + Math.random() * 0.2; cc[i] = c.r * v; cc[i + 1] = c.g * v; cc[i + 2] = c.b * v; }
-          q.setAttribute('color', new THREE.BufferAttribute(cc, 3)); list.push(q); };
-        let r = 1.25; const jam = new THREE.CircleGeometry(r, 48); jam.rotateX(-Math.PI / 2); jam.translate(0, Y0 + 0.07, 0); jam.setAttribute('color', new THREE.BufferAttribute(new Float32Array(jam.attributes.position.count * 3).map((_, i) => [C(ISLES[0]).r, C(ISLES[0]).g, C(ISLES[0]).b][i % 3]), 3)); isl.push(jam);
+        // (each island a ring of land with its shores, hills and bare heights; the oceans run a little under them)
+        const isl = [], oce = [], SHORE = C('#cdb685'), BARE = C('#8a7353'), ring = (r0, r1, col, y, list) => { const land = list === isl, q = new THREE.RingGeometry(r0 - (land ? 0.05 : 0.09), r1 + (land ? 0.05 : 0.09), land ? 220 : 96, land ? 8 : 1); q.rotateX(-Math.PI / 2); q.translate(0, y, 0);
+          const p = q.attributes.position, cc = new Float32Array(p.count * 3), c = C(col), v = new THREE.Color();
+          for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), rr = Math.hypot(x, z), t = Math.min(1, Math.max(0, (rr - r0 + 0.05) / (r1 - r0 + 0.1)));
+            if (!land) v.copy(c); else { const n = fbm(x * 2.6 + r0 * 5, z * 2.6, 3), e = Math.pow(Math.sin(Math.PI * t), 0.75), up = e * (0.09 + Math.max(0, n - 0.42) * 0.95 * Math.min(1, (r1 - r0) * 1.6)) - (1 - e) * 0.05 + (n - 0.5) * 0.05; p.setY(i, y - 0.03 + up); v.copy(SHORE).lerp(c, smooth(0.045, 0.085, up)).lerp(BARE, smooth(0.17, 0.27, up)).multiplyScalar(0.82 + 0.36 * fbm(x * 9, z * 9, 2)); }
+            cc[i * 3] = v.r; cc[i * 3 + 1] = v.g; cc[i * 3 + 2] = v.b; }
+          q.setAttribute('color', new THREE.BufferAttribute(cc, 3)); if (land) q.computeVertexNormals(); list.push(q); };
+        const landY = (x, z) => { let best = Y0 + 0.07, d = 1e9; for (const q of isl) { const p = q.attributes.position; for (let i = 0; i < p.count; i += 3) { const e = (p.getX(i) - x) ** 2 + (p.getZ(i) - z) ** 2; if (e < d) { d = e; best = p.getY(i); } } } return best; };
+        let r = 1.25; ring(0.05, r, ISLES[0], Y0 + 0.07, isl);
         const trees = [];
         for (let k = 0; k < 13; k++) { const w = 0.4 * Math.pow(1.07, k), ocean = k % 2 === 0, j = k >> 1;
-          if (ocean) ring(r, r + w, OCEANS[j], Y0 + 0.03, oce); else { ring(r, r + w, ISLES[j + 1], Y0 + 0.07, isl); for (let n = 0; n < 4 + j * 3; n++) { const a = Math.random() * 6.283, rr = r + w * (0.25 + Math.random() * 0.5); trees.push([Math.sin(a) * rr, Math.cos(a) * rr]); } }
+          if (ocean) ring(r, r + w, OCEANS[j], Y0 + 0.03, oce); else { ring(r, r + w, ISLES[j + 1], Y0 + 0.07, isl); for (let n = 0; n < 14 + j * 9; n++) { const a = Math.random() * 6.283, rr = r + w * (0.3 + Math.random() * 0.4); trees.push([Math.sin(a) * rr, Math.cos(a) * rr]); } }
           r += w; }
         ring(r, r + 0.4, '#d7b257', Y0 + 0.09, isl); r += 0.4; // (the golden land)
         const islands = new THREE.Mesh(own(mergeGeometries(isl.map((q) => q.index ? q.toNonIndexed() : q))), own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }))); islands.receiveShadow = true; g.add(islands);
@@ -2055,16 +2173,20 @@ export function createReal(ctx) {
               gl_FragColor = vec4(vC * (.9 + .1 * w) + g * .07, 1.);${SHADER_OUT}}` })));
         g.add(oceans);
         // tiny trees on the islands (one draw)
-        const tg = new THREE.ConeGeometry(0.09, 0.28, 6); tg.translate(0, 0.14, 0);
-        const tm = new THREE.InstancedMesh(own(tg), own(new THREE.MeshStandardMaterial({ color: C('#2f6a2c'), roughness: 0.9 })), trees.length), dm = new THREE.Object3D();
-        trees.forEach(([x, z], i) => { dm.position.set(x, Y0 + 0.07, z); dm.scale.setScalar(0.8 + Math.random() * 0.5); dm.updateMatrix(); tm.setMatrixAt(i, dm.matrix); }); g.add(tm);
+        const paint = (q, col) => { q = q.index ? q.toNonIndexed() : q; q.deleteAttribute('uv'); q.computeVertexNormals(); const c = C(col), a = new Float32Array(q.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { const v = 0.75 + 0.4 * q.attributes.position.getY(i / 3) / 0.3; a[i] = c.r * v; a[i + 1] = c.g * v; a[i + 2] = c.b * v; } q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
+        const tg = mergeGeometries([paint(new THREE.CylinderGeometry(0.012, 0.018, 0.12, 5).translate(0, 0.06, 0), '#5a4028'), paint(lump(0.075, 5, 0.85, 0.5, 1).translate(0, 0.16, 0), '#ffffff'), paint(lump(0.055, 8, 0.85, 0.5, 1).translate(0.05, 0.13, 0.02), '#ffffff'), paint(lump(0.05, 9, 0.9, 0.5, 1).translate(-0.03, 0.22, -0.02), '#ffffff')]);
+        const tm = new THREE.InstancedMesh(own(tg), own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })), trees.length), dm = new THREE.Object3D(), tc = ['#4c8a3a', '#3d7431', '#6a9440', '#2f6438'];
+        trees.forEach(([x, z], i) => { dm.position.set(x, landY(x, z) - 0.01, z); dm.rotation.y = i; dm.scale.setScalar(0.6 + Math.random() * 0.6); dm.updateMatrix(); tm.setMatrixAt(i, dm.matrix); tm.setColorAt(i, C(tc[i % 4])); }); g.add(tm);
         // Lokaloka: the mountain wall at the rim, light inside it and dark beyond (SB 5.20.34–37)
         B.add(gold, P(new THREE.CylinderGeometry(r + 0.35, r + 0.45, 0.5, 96, 1, true), 0, Y0 + 0.25, 0));
-        const peaks = new THREE.CylinderGeometry(r + 0.4, r + 0.4, 0.6, 96, 1, true); const pp = peaks.attributes.position;
-        for (let i = 0; i < pp.count; i++) if (pp.getY(i) > 0) { const a = Math.atan2(pp.getX(i), pp.getZ(i)); pp.setY(i, 0.3 + 0.25 * Math.abs(Math.sin(a * 24))); } peaks.computeVertexNormals();
+        const peaks = new THREE.CylinderGeometry(r + 0.28, r + 0.55, 0.6, 180, 5, true); const pp = peaks.attributes.position;
+        for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i), k = (pp.getY(i) + 0.3) / 0.6, n = fbm(x * 2.2 + 9, z * 2.2, 4), h = 0.16 + 0.95 * Math.pow(n, 1.6), l = Math.hypot(x, z), o = (fbm(x * 5, z * 5 + k * 7, 2) - 0.5) * 0.2; pp.setXYZ(i, x * (1 + o / l), -0.3 + k * h * 1.25, z * (1 + o / l)); } peaks.computeVertexNormals();
         B.add(stone, P(peaks, 0, Y0 + 0.55, 0)); B.add(stone, P(new THREE.TorusGeometry(10.15, 0.14, 6, 96).rotateX(Math.PI / 2), 0, Y0 + 0.06, 0));
         // Meru on Jambudvipa, and a lamp burning above it
-        B.add(gold, P(new THREE.CylinderGeometry(0.42, 0.16, 1.2, 20), 0, Y0 + 0.66, 0)); kalasha(g, Y0 + 1.4, 0.18);
+        { const m = goldenMountain(own, { lite: true, tiers: 6 }); m.scale.setScalar(0.0115); m.position.y = Y0 + 0.05; g.add(m); }
+        // the basin's side, carved: a round of niches
+        { const t = own(new THREE.TextureLoader().load('img/stone/carving.webp')), n = own(new THREE.TextureLoader().load('img/stone/carving_n.webp')); t.colorSpace = THREE.SRGBColorSpace; for (const q of [t, n]) { q.wrapS = q.wrapT = THREE.RepeatWrapping; q.repeat.set(62, 1); }
+          const f = new THREE.Mesh(own(new THREE.CylinderGeometry(10.28, 10.44, Y0, 96, 1, true)), own(new THREE.MeshStandardMaterial({ color: C('#c4a478'), map: t, normalMap: n, roughness: 0.9 }))); f.position.y = Y0 / 2; g.add(f); }
         const sun = halo('#ffe8a8', 2.2, 0.5); sun.position.y = Y0 + 2.6; g.add(sun);
         // the names, on a plaque at the way in
         const pl = plaque('सप्त द्वीप', 'The seven dvipas', 'Jambu to Pushkara', 2.6); pl.position.set(0, Y0 + 0.75, 10.42); g.add(pl);
@@ -2184,7 +2306,7 @@ export function createReal(ctx) {
           const [rx, rz] = L(-2.35, 0); S.add(ird, P(new THREE.BoxGeometry(1.9, 0.25, 2.6), rx, F + 3.2, rz, rf)); S.add(gold, P(new THREE.BoxGeometry(1.3, 0.35, 1.9), rx, F + 3.5, rz, rf)); kalasha(cg, F + 3.95, 0.3, rx, rz);
           fig(id, px, F + 0.5, pz, 2.6, 0.3 + k * 0.15, col);
           const [fx, fz] = L(Hw - 0.45, Hw - 0.45); B.add(pole, P(new THREE.CylinderGeometry(0.04, 0.05, 3.2, 6), fx, F + 1.6, fz));
-          const fl2 = new THREE.Mesh(own(new THREE.PlaneGeometry(0.9, 0.5).translate(0.45, 0, 0)), own(new THREE.MeshStandardMaterial({ color: C(col), side: THREE.DoubleSide, roughness: 0.8 }))); fl2.position.set(fx, F + 2.9, fz); cg.add(fl2); flags.push(fl2);
+          const fl2 = banner(own, 1, 0.54, col, { time, phase: k * 1.7 }); fl2.position.set(fx, F + 2.9, fz); cg.add(fl2); flags.push(fl2);
         });
         anims.push((t) => { fall.U.uTime.value = t; sky.material.opacity = 0.4 + Math.sin(t * 0.9) * 0.06; splash.scale.setScalar(3.2 * (1 + 0.1 * Math.sin(t * 7)));
           flags.forEach((f, k) => { f.rotation.y = k + Math.sin(t * 2 + k) * 0.5; }); spl.forEach((q, k) => q.scale.setScalar(2.2 * (1 + 0.12 * Math.sin(t * 6 + k)))); flames.forEach((f, k) => f.scale.setScalar(1.4 * (1 + 0.12 * Math.sin(t * 9 + k * 2)))); });
@@ -2205,7 +2327,7 @@ export function createReal(ctx) {
     renderer.toneMappingExposure = H.exp;
     const sunDir = sky({ el: H.el, az: H.az, turb: H.turb, ray: H.ray });
     scene.fog = new THREE.FogExp2(C(H.fog), H.night ? 0.002 : 0.0009);
-    photoSky(world.id);
+    photoSky(world.id, undefined, null, H.tint);
     if (H.night) {
       // Dhruvaloka: the stars over a moonlit cloud sea, the pole star bright in the north
       lights({ sunDir: new THREE.Vector3(0.4, 0.55, -0.5).normalize(), sun: '#b9c8ff', sunI: 0.9, sky: '#3a4a88', gnd: '#0a1020', hemiI: 0.7 });
@@ -2215,7 +2337,7 @@ export function createReal(ctx) {
       scene.add(stars);
       const pole = halo('#ffffff', 60, 1); pole.position.set(centre.x, 700, centre.y - 1300); scene.add(pole);
       bloom = [0.8, 0.5, 0.72];
-    } else heavenSun = lights({ sunDir: H.lit == null ? sunDir : new THREE.Vector3(Math.sin(H.lit) * 0.7, 0.72, -Math.cos(H.lit) * 0.7), sun: '#fff0d8', sunI: 2.6, sky: '#cfe0ff', gnd: H.cloud, hemiI: 0.75 });
+    } else heavenSun = lights({ sunDir: H.lit == null ? sunDir : new THREE.Vector3(Math.sin(H.lit) * 0.7, 0.72, -Math.cos(H.lit) * 0.7), sun: '#fff0d8', sunI: H.sunI || 2.6, sky: '#cfe0ff', gnd: H.cloud, hemiI: H.hemiI || 0.75 });
     // the way runs at walking level over a sea of cloud far below: a marble causeway, a terrace of cloud at
     // every station, and flat-topped cloud islands where the gardens grow; towering cloud banks far off
     shape = (x, z) => { const d = dCentre(x, z);
@@ -2229,9 +2351,12 @@ export function createReal(ctx) {
     stone = own(new THREE.MeshStandardMaterial({ color: C('#ffffff'), map: marbleMap, roughness: 0.32, metalness: 0.05 }));
     build = (curve) => {
       // cloud tops catch the sun; the hollows between billows fall into a cool, sky-coloured shade
-      const CL = C(H.cloud), SHADE = C(H.cloud).lerp(C(H.fog), 0.5).lerp(C('#8aa0c8'), 0.25).multiplyScalar(0.72);
-      ground(shape, (c, x, y) => c.copy(SHADE).lerp(CL, smooth(-9, 0.2, y) * 0.9 + smooth(8, 60, y) * 0.1),
-        { emissive: C(H.cloud), emissiveIntensity: H.night ? 0.04 : 0.08, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 1 });
+      const CL = C(H.cloud), SHADE = C(H.cloud).lerp(C(H.fog), 0.5).lerp(C('#8aa0c8'), 0.25).multiplyScalar(0.72); if (H.deep) SHADE.lerp(C(H.deep), 0.7);
+      // (billows: where one cloud lies against the next it is in its shade)
+      ground(shape, (c, x, y, z) => { c.copy(SHADE).lerp(CL, smooth(-9, 0.2, y) * 0.9 + smooth(8, 60, y) * 0.1); if (H.deep) c.lerp(SHADE, 0.75 * smooth(0.5, 0.2, Math.abs(fbm(x * 0.045, z * 0.045, 4) * 2 - 1))); },
+        { emissive: C(H.cloud), emissiveIntensity: H.night ? 0.04 : 0.08, normalScale: new THREE.Vector2(0.35, 0.35).multiplyScalar(H.deep ? 0.25 : 1), roughness: 1 });
+      // (wisps of the cloud drifting over the low places)
+      if (H.deep) { const q = rng(612), wisps = Array.from({ length: low ? 10 : 24 }, () => { const a = q() * 6.283, r = 18 + q() * 95, x = centre.x + Math.cos(a) * r, z = centre.y + Math.sin(a) * r * 1.3, m = halo('#f2f5ff', 1, 0.16 + q() * 0.12); m.material.blending = THREE.NormalBlending; const w = 22 + q() * 26; m.scale.set(w, w * 0.3, 1); m.position.set(x, Math.max(-5, shape(x, z)) + 1.2 + q() * 2, z); scene.add(m); return { m, x, v: 0.3 + q() * 0.7, ph: q() * 90 }; }); anims.push((t) => { for (const c of wisps) c.m.position.x = c.x + ((t * c.v + c.ph) % 90) - 45; }); }
       // warm marble paving edged in gold, so the way reads clearly against the cloud
       const pathMat = own(new THREE.MeshStandardMaterial({ map: (() => { const m = own(veins(256, 47, 34, '#efe4cc', '#d6b886')); m.repeat.set(1, 1); return m; })(), roughness: 0.28, metalness: 0.05 }));
       causeway(curve, pathMat, 4.4, 0.16);
@@ -2249,11 +2374,11 @@ export function createReal(ctx) {
       ];
       if (nTrees) beds.unshift({ names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(nTrees, nTrees * 10, garden), size: () => 0.8 + R() * 0.5, cast: true,
         tint: () => C(H.tree).lerp(C(R() < 0.5 ? '#fff4d8' : '#ffe0f0'), R() * 0.35),
-        far: { geo: tree(3.6, BROAD, 1, [C(H.tree).multiplyScalar(0.55).getStyle(), H.tree], '#6a5030'), mat: windMat({ vertexColors: true, roughness: 0.85 }), scale: 1.05 } });
+        far: true });
       modelBeds(beds, () => { if (nTrees) forest(nTrees, garden, [C(H.tree).multiplyScalar(0.55).getStyle(), H.tree], '#6a5030', ['#fff4d8', '#ffe0f0']); }, { grey: LEAVES });
       staticShadows();
     };
-    station = (s, g) => (s.kind === 'landmark' && s.variant % 3 === 1 ? temple(g, stone) : null);
+    station = (s, g) => (s.kind === 'landmark' && s.variant % 3 === 1 ? temple(g, stone) : wonder(s, g, 'heaven'));
     // Vaikuntha is a land of its own (vaikuntha.js), under this same sky
     if (world.id === 'vaikuntha') ({ shape, walkable, build, station, update, waterLevel, waterFx, air, bloom } = vaikuntha({ world, scene, own, R, low, fbm, smooth, lerp, arch, halo, anims, platforms, liquid, ground, sheet, scatter, modelBeds, grass, forest, causeway, cloudLumps, pathD, stationD, inBounds, dCentre, span, gold, flow, lump, tree, windMat, BROAD, LEAVES, staticShadows, marble: marbleMap, shadeUnder, heights: () => grid, stoneTex, glowTex, time, surfaces: () => terrainTextures(true), light: heavenSun, sunDir }));
   }
@@ -2261,59 +2386,68 @@ export function createReal(ctx) {
   // =========================================================================================================
   else if (kind === 'cavern') {
     const glow = T.accent, deep = C(T.sky[0]).getStyle();
-    renderer.toneMappingExposure = 0.85;
+    renderer.toneMappingExposure = 1;
     // a vault of rock overhead, studded with jewels; the cavern's light comes from them (SB 5.24.9)
     dome(deep, C(T.fog).multiplyScalar(1.3).getStyle(), glow, 0.1);
     scene.fog = new THREE.FogExp2(C(T.fog), 0.0032);
-    lights({ sunDir: new THREE.Vector3(0.3, 1, 0.2).normalize(), sun: '#ffffff', sunI: 0.75, sky: glow, gnd: '#0c0810', hemiI: 0.6, shadows: false });
+    lights({ sunDir: new THREE.Vector3(0.3, 1, 0.2).normalize(), sun: '#fff1dc', sunI: 0.95, sky: C(glow).lerp(C('#ffffff'), 0.4).getStyle(), gnd: '#2a2028', hemiI: 0.85, shadows: false });
+    // (what the gold and the crystals mirror: the vault's glow above, dark rock below, a few bright jewels)
+    { const e = new THREE.Scene(), add = (geo, col, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: col })); m.position.set(x, y, z); e.add(m); };
+      add(new THREE.SphereGeometry(50, 24, 12, 0, 6.2832, 0, 1.45), C(glow).multiplyScalar(0.32)); add(new THREE.SphereGeometry(50, 24, 12, 0, 6.2832, 1.45, 1.7), C('#1c1518'));
+      ['#ffe2b0', glow, '#ffd0a0', '#c0d8ff', '#ffe2b0', glow].forEach((k, i) => add(new THREE.SphereGeometry(5, 8, 6), C(k).multiplyScalar(7), Math.cos(i * 1.05) * 36, 12 + (i % 3) * 8, Math.sin(i * 1.05) * 36));
+      const pm = new THREE.PMREMGenerator(renderer), rt = own(pm.fromScene(e, 0.03)); scene.environment = rt.texture; pm.dispose(); e.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
     const gold = world.id === 'vitala';
     const riverX = (z) => -62 - Math.sin(z * 0.019 + 1.3) * 14 - Math.sin(z * 0.05) * 5;
     const WL = -1, RW = 7, RB = 18;
     waterLevel = WL;
     shape = (x, z) => { const d = dCentre(x, z);
       let h = (fbm(x * 0.03, z * 0.03) - 0.5) * 3 * smooth(12, 50, Math.abs(x)) + (fbm(x * 0.1, z * 0.1) - 0.5) * 0.7;
+      h *= smooth(5, 13, pathD(x, z)); // (level where the paved way runs)
       h += ridged(x, z, 0.007, 4) * 150 * smooth(span + 10, span + 180, d);
       const dr = Math.abs(x - riverX(z)), bed = -3.6 + dr * 0.1;
       return lerp(Math.min(h, bed), h, smooth(RW, RB + 6, dr)); };
     walkable = (x, z, h) => h > WL + 0.35 && h < 7 && inBounds(x, z);
-    stone = stoneOf('#4a4050', 0.7, { emissive: C(glow), emissiveIntensity: 0.06 });
+    stone = stoneOf('#7a6f80', 0.6, { emissive: C(glow), emissiveIntensity: 0.05 });
     const water = gold ? liquid({ color: C('#ffc24a'), emissive: C('#ff9a1a'), emissiveIntensity: 0.9, metalness: 0.9, roughness: 0.25 }, 0.5)
       : liquid({ color: C('#0d1420'), roughness: 0.06, metalness: 0.3 });
-    build = () => {
-      const ROCK = C('#3a3340'), ROCK2 = C('#56505a'), FLOOR = C('#4a4248'), VEIN = C(glow);
+    build = (curve) => {
+      const ROCK = C('#4a4250'), ROCK2 = C('#6e6672'), FLOOR = C('#6a5a50'), VEIN = C(glow), MOSS = C('#4f6b3a').lerp(C(glow), 0.25);
       // photographed earth on the cavern floor, rock up the walls, sand along the underground water
       ground(shape, (c, x, y, z, slope, w) => { const m = fbm(x * 0.03, z * 0.03, 4);
         layW(w, 1, 1);
         const rk = Math.min(1, smooth(0.15, 0.4, slope) + smooth(10, 40, y) * 0.5); c.copy(FLOOR).lerp(ROCK2, m).lerp(ROCK, rk); layW(w, 3, Math.max(rk, m * 0.35));
         const bank = smooth(RB + 4, RW, Math.abs(x - riverX(z))) * smooth(2, 0, y); layW(w, 2, bank * 0.8);
-        const vn = Math.pow(1 - Math.abs(fbm(x * 0.05 + 9, z * 0.05) * 2 - 1), 26) * 0.9; c.lerp(VEIN, vn); layW(w, -1, vn); },
+        // (the gardens' green: moss and short grass over the floor, thickest beside the way)
+        const mo = smooth(0.42, 0.6, fbm(x * 0.045 + 21, z * 0.045 - 8, 4)) * (1 - rk) * (1 - bank) * smooth(60, 20, pathD(x, z)); c.lerp(MOSS, mo * 0.85); layW(w, 0, mo);
+        const vn = Math.pow(1 - Math.abs(fbm(x * 0.05 + 9, z * 0.05) * 2 - 1), 26) * 0.9 * (1 - 0.92 * rk); c.lerp(VEIN, vn); layW(w, -1, vn); },
         { roughness: 0.9, emissive: C(glow), emissiveIntensity: 0.04 }, 1400, low ? 220 : 320, terrainTextures(true));
       sheet(WL, water);
+      paved(curve, glow);
       // jewels in the vault: points of light high overhead
       const pos = [], col = [], cc = new THREE.Color();
       for (let i = 0; i < 2400; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * 900; pos.push(centre.x + Math.cos(a) * r, 150 + R() * 60 + (r / 900) * -40, centre.y + Math.sin(a) * r); cc.set(R() < 0.6 ? glow : ['#ff5a7a', '#5ae0ff', '#9aff6a', '#ffd25a'][Math.floor(R() * 4)]); col.push(cc.r, cc.g, cc.b); }
       const jg = own(new THREE.BufferGeometry()); jg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); jg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       scene.add(new THREE.Points(jg, own(new THREE.PointsMaterial({ size: 3.2, sizeAttenuation: false, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))));
-      crystals(low ? 100 : 220, (x, z, h) => pathD(x, z) > 9 && stationD(x, z) > 16 && h > WL + 0.2 && h < 40, glow);
+      crystals(low ? 100 : 220, (x, z, h) => pathD(x, z) > 9 && stationD(x, z) > 16 && h > WL + 0.2 && h < 40, glow, true);
       // stalagmites: tall ragged spires
-      const spire = own(tint(plain(new THREE.ConeGeometry(1, 6, 7, 4)), (c, x, y) => c.copy(ROCK).lerp(ROCK2, smooth(-3, 3, y))));
-      { const p = spire.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (vnoise(p.getX(i) * 2, p.getY(i) * 2) - 0.5) * 0.5; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } spire.computeVertexNormals(); spire.translate(0, 3, 0); }
+      const spire = own((() => { const P = [], K = [], I = [], N = 13, M = 16, cc = new THREE.Color(); for (let j = 0; j <= M; j++) { const t = j / M, r0 = 1.05 * Math.pow(1 - t, 1.25) + 0.05 * (1 - t) + 0.16 * Math.pow(1 - t, 0.4) * Math.sin(t * 26 + Math.sin(t * 9)) * (1 - t) + 0.45 * Math.pow(1 - t, 7); for (let i = 0; i <= N; i++) { const a = ((i % N) / N) * 6.283, x = Math.cos(a), z = Math.sin(a), k = r0 * (0.78 + 0.5 * fbm(x * 1.7 + 5, z * 1.7 + t * 5, 3)); P.push(x * k + Math.sin(t * 3) * 0.12, t * 6.2 - 0.3, z * k); cc.copy(ROCK).lerp(ROCK2, fbm(x * 2 + t * 6, z * 2, 3)).lerp(C('#a89a8c'), 0.5 * smooth(0.4, 1, t)); K.push(cc.r, cc.g, cc.b); if (j < M && i < N) { const q = j * (N + 1) + i; I.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); } } }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); return g; })());
       instanced(spire, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })), scatter(low ? 90 : 200, 4000, (x, z, h) => pathD(x, z) > 8 && stationD(x, z) > 16 && h > WL), () => { const s = 0.6 + R() * 2.2; return [s * (0.7 + R() * 0.6), s * (1 + R() * 1.4), s * (0.7 + R() * 0.6)]; }, false);
       // modelled rocks, and the gardens of the bila-svargas (SB 5.24.9): trees, ferns and flowers lit in the
       // cavern's own jewel colour, thickest along the way
       const rockOk = (x, z, h) => h > WL - 0.3 && pathD(x, z) > 4 && stationD(x, z) > 12 && steep(x, z) < ROCK_STEEP;
-      const jewel = () => C(glow).lerp(C('#ffffff'), 0.25 + R() * 0.4);
+      const jewel = () => { const k = R(); return C(k < 0.45 ? '#8fc06a' : k < 0.75 ? '#c9a0e0' : '#e8b070').lerp(C(glow), 0.25).lerp(C('#ffffff'), k * 0.25); };
       const nearWay = (lo, hi) => (x, z, h) => pathD(x, z) > lo && pathD(x, z) < hi && stationD(x, z) > 10 && h > WL + 0.5 && steep(x, z) < 0.4 && inBounds(x, z);
       modelBeds([
         { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 40 : 90, 5000, (x, z, h) => h > WL + 0.8 && h < 12 && steep(x, z) < 0.4 && pathD(x, z) > 9 && pathD(x, z) < 70 && stationD(x, z) > 22), size: () => 0.7 + R() * 0.4, cast: false, tint: jewel,
-          far: { geo: tree(3.6, BROAD, 1, [C(glow).multiplyScalar(0.4).getStyle(), glow], '#3a2e30'), mat: windMat({ vertexColors: true, roughness: 0.85, emissive: C(glow), emissiveIntensity: 0.15 }), scale: 1.05 } },
-        { names: ['rock1', 'rock2'], pts: scatter(low ? 120 : 260, 5000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, seat: 1.3, tint: () => C('#8a7f94').lerp(C(glow), R() * 0.15) },
+          far: true },
+        { names: ['rock1', 'rock2', 'rock3', 'rock4'], pts: scatter(low ? 120 : 260, 5000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, seat: 1.3, tint: () => C('#b0a4b4').lerp(C(glow), R() * 0.15) },
         { names: ['fern', 'plant_big'], pts: scatter(low ? 60 : 140, 6000, nearWay(3, 22)), size: () => 0.3 + R() * 0.2, tint: jewel },
         { names: ['flowers'], pts: scatter(low ? 50 : 120, 6000, nearWay(2.6, 14)), size: () => 0.4 + R() * 0.3, tint: jewel },
       ], () => boulders(low ? 100 : 220, rockOk, '#3a3340', '#6a6070'), { grey: LEAVES });
     };
-    bloom = [0.6, 0.45, 0.82];
-    station = (s, g) => (s.kind === 'landmark' && s.variant % 3 === 1 ? temple(g, stone) : null);
+    bloom = [0.6, 0.45, 0.82, 3];
+    station = (s, g) => (s.kind === 'landmark' && s.variant % 3 === 1 ? temple(g, stone) : wonder(s, g, 'cavern'));
     update = (t) => flow.value.set(t * 0.004, t * (gold ? 0.01 : 0.006));
   }
 
@@ -2351,7 +2485,7 @@ export function createReal(ctx) {
       const char = () => C('#2a1e1a').lerp(C('#4a2a1e'), R());
       modelBeds([
         { names: ['twisted', 'tree1', 'tree3'], pts: scatter(low ? 50 : 110, 3000, deadOk), size: () => 0.6 + R() * 0.45, cast: false, tint: char },
-        { names: ['rock1', 'rock2'], pts: scatter(low ? 100 : 220, 4000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, seat: 1.3, tint: () => C('#3a2c28').lerp(C('#5a3a2e'), R()) },
+        { names: ['rock1', 'rock2', 'rock3', 'rock4'], pts: scatter(low ? 100 : 220, 4000, rockOk).map(([x, y, z]) => [x, y - 0.25, z]), size: () => 0.3 + Math.pow(R(), 2.4) * 2, cast: false, seat: 1.3, tint: () => C('#3a2c28').lerp(C('#5a3a2e'), R()) },
       ], () => {
         const dead = own(tint(plain(mergeGeometries(parts.map((p) => p.toNonIndexed()))), (c) => c.set('#1c1411')));
         instanced(dead, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), scatter(low ? 60 : 140, 3000, deadOk), () => { const s = 0.8 + R() * 0.8; return [s, s, s]; }, false);
@@ -2391,7 +2525,7 @@ export function createReal(ctx) {
       // rocks along the shores, and a little green on the islets: bushes and grass where the sand is high and dry
       const isle = (x, z, h) => h > 0.9 && pathD(x, z) > 4 && stationD(x, z) > 12 && steep(x, z) < 0.45 && inBounds(x, z);
       modelBeds([
-        { names: ['rock1', 'rock2'], pts: scatter(low ? 70 : 160, 6000, (x, z, h) => h > -1.2 && h < 1.6 && pathD(x, z) > 5 && stationD(x, z) > 13 && inBounds(x, z)).map(([x, y, z]) => [x, y - 0.3, z]), size: () => 0.3 + Math.pow(R(), 2.2) * 1.8, cast: true, seat: 1.3, tint: () => C('#d8d0c4').lerp(C('#9a948a'), R()) },
+        { names: ['rock1', 'rock2', 'rock3', 'rock4'], pts: scatter(low ? 70 : 160, 6000, (x, z, h) => h > -1.2 && h < 1.6 && pathD(x, z) > 5 && stationD(x, z) > 13 && inBounds(x, z)).map(([x, y, z]) => [x, y - 0.3, z]), size: () => 0.3 + Math.pow(R(), 2.2) * 1.8, cast: true, seat: 1.3, tint: () => C('#d8d0c4').lerp(C('#9a948a'), R()) },
         { names: ['bush', 'plant_big'], pts: scatter(low ? 40 : 90, 6000, isle), size: () => 0.6 + R() * 0.5 },
         { names: ['grass_wispy', 'grass_tall'], pts: scatter(low ? 120 : 300, 8000, isle), size: () => 0.55 + R() * 0.35 },
       ], () => {});

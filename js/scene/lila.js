@@ -115,6 +115,7 @@ function plant(S, beds) {
         const key = m.name + (m.vertexColors ? '+vc' : '');
         if (mats[key]) { if (mats[key] !== m) m.dispose(); return mats[key]; }
         if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.side = THREE.DoubleSide; } m.roughness = 0.88; m.metalness = 0;
+        if (/^Leaves_(NormalTree|Pine|Bush)$/.test(m.name)) { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;'); }; m.customProgramCacheKey = () => 'oneface'; } // (their normals are the crown's, whichever side is seen)
         S.cleanup(() => [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.emissiveMap, m.alphaMap].forEach((t) => t?.dispose()));
         return (mats[key] = m);
       };

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { rockGeometry } from '../scene/realWorlds.js';
 import { archIn } from '../scene/arch.js';
 import { bullockCart } from '../scene/draught.js';
+import { person } from './folk.js';
 
 const CAVE = { x: -214, z: -92 }; // near where the cliffs of the west rise from the plain
 
@@ -21,13 +22,17 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
   const stone = real.stone || mat('#a89070'), wood = mat('#6b4a2a');
   const nearestOnTrail = (x, z) => { let bi = 0, bd = 1e9; for (let i = 0; i < trail.length; i++) { const d = Math.hypot(x - trail[i][0], z - trail[i][1]); if (d < bd) { bd = d; bi = i; } } return bi; };
 
-  // ---- the rishi's fire: a square altar of stone, the fire in it, a mat for the rishi ----
+  // ---- the rishi's fire: a stepped altar of brick under a shed of thatch (tools/models/blender/yajna_kit.py), the things of
+  // the rite about it, and the rishi on his seat of kusha before it ----
   const fire = new THREE.Group(); fire.position.set(YAJNA.x, ground(YAJNA.x, YAJNA.z), YAJNA.z); g0.add(fire);
-  const vedi = box(3.4, 0.7, 3.4, stone); vedi.position.y = 0.35; fire.add(vedi);
-  const pit = box(2.2, 0.1, 2.2, mat('#2a1a10')); pit.position.y = 0.72; fire.add(pit);
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = box(0.22, 1.6, 0.22, wood); p.position.set(x * 2.6, 0.8, z * 2.6); fire.add(p); }
-  const mat0 = box(1.6, 0.06, 1.2, mat('#8a6a3a')); mat0.position.set(0, 0.03, 3.6); fire.add(mat0);
-  const flames = [glow('#ff9a2a', 3.2), glow('#ffd27a', 1.8), glow('#ff6a1a', 2.4, 0.7)]; flames.forEach((f, k) => { f.position.y = 1.4 + k * 0.3; fire.add(f); });
+  const plain = new THREE.Group(); fire.add(plain); // (simple shapes, till the model comes)
+  const vedi = box(3.4, 0.7, 3.4, stone); vedi.position.y = 0.35; plain.add(vedi);
+  const pit = box(2.2, 0.1, 2.2, mat('#2a1a10')); pit.position.y = 0.72; plain.add(pit);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = box(0.22, 1.6, 0.22, wood); p.position.set(x * 2.6, 0.8, z * 2.6); plain.add(p); }
+  const mat0 = box(1.6, 0.06, 1.2, mat('#8a6a3a')); mat0.position.set(0, 0.03, 3); plain.add(mat0);
+  archIn(fire, 'yajna_kit', plain, { part: 'vedi' }); for (const part of ['things', 'shala']) archIn(fire, 'yajna_kit', null, { part });
+  const rishi = person(own, 'man', { cloth: ['#c0702c', '#7a3416'], skin: '#8a5636', beard: true, sage: true }); rishi.root.position.set(0, 0.08, 3); rishi.root.rotation.y = Math.PI; rishi.act('sit'); fire.add(rishi.root);
+  const flames = [glow('#ff9a2a', 3.2), glow('#ffd27a', 1.8), glow('#ff6a1a', 2.4, 0.7)]; flames.forEach((f, k) => { f.position.y = 1.1 + k * 0.25; fire.add(f); });
   const fireLight = new THREE.PointLight(C('#ff9a3a'), 40, 30, 1.6); fireLight.position.y = 2.2; fire.add(fireLight);
   let fireLevel = 1; // 1 burning, 0 broken (smoke only)
 
@@ -110,7 +115,7 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
   }
 
   const at = (id) => {
-    if (id === 'yajna') return { x: YAJNA.x, z: YAJNA.z + 6, r: 12 };
+    if (id === 'yajna') return { x: YAJNA.x, z: YAJNA.z + 5.4, r: 12 };
     if (id === 'lake') return lake && { x: lake.shore.x, z: lake.shore.z, r: 14 };
     if (id === 'cart') return C_.on && { ...cartAt(C_.s), r: 18 };
     if (id === 'cave') return real.cave || (cave && { x: cave.x, z: cave.z, r: 9 });
@@ -121,6 +126,7 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
     // the fire: flames flicker; broken, only a smoulder
     flames.forEach((f, k) => { f.material.opacity = fireLevel * (0.65 + Math.sin(t * (9 + k * 3) + k) * 0.25) + (1 - fireLevel) * 0.08; f.scale.setScalar((2 + k * 0.6) * (0.4 + fireLevel * 0.6) * (1 + Math.sin(t * 7 + k * 2) * 0.08)); });
     fireLight.intensity = 10 + fireLevel * (30 + Math.sin(t * 11) * 6);
+    if (Math.hypot(Y.pos.x - YAJNA.x, Y.pos.z - YAJNA.z) < 90) { rishi.act(fireLevel < 0.5 ? 'idle' : 'sit'); rishi.update(dt); } // (he rises only when his fire is fouled)
     if (fireLevel < 1 && !G.on) fireLevel = Math.min(1, fireLevel + dt * 0.02); // the rishi lights it again, in time
     // the raiders creep toward the fire while they are not hunting the yatri; one that reaches it breaks it
     if (G.on && G.raiders.length) {
@@ -169,11 +175,11 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
     gajendra() {
       const el = A.list.find((a) => a.kind === 'elephant'); if (!lake || !el) return false;
       const x = LK.x + Math.sin(lake.shore.a - 0.3) * (LK.r + 4), z = LK.z + Math.cos(lake.shore.a - 0.3) * (LK.r + 4);
-      el.home.set(x, z); el.pos.set(x, z); el.heading = lake.shore.a + Math.PI; gaj = el; ripple.position.set(x, real.waterLevel + 0.05, z); return true;
+      el.home.set(x, z); el.pos.set(x, z); el.heading = lake.shore.a + Math.PI; gaj = el; el.held = true; ripple.position.set(x, real.waterLevel + 0.05, z); return true;
     },
     freeGajendra() {
       if (!gaj) return; chakra.position.set(gaj.pos.x, real.waterLevel + 6, gaj.pos.y); chakraT = 0; ripple.material.opacity = 0;
-      const x = lake.shore.x + Math.sin(lake.shore.a + 1.2) * 8, z = lake.shore.z + Math.cos(lake.shore.a + 1.2) * 8; gaj.home.set(x, z); gaj.pos.set(x, z); gaj = null;
+      const x = lake.shore.x + Math.sin(lake.shore.a + 1.2) * 8, z = lake.shore.z + Math.cos(lake.shore.a + 1.2) * 8; gaj.home.set(x, z); gaj.pos.set(x, z); gaj.held = false; gaj.state = 'rest'; gaj.t = 0; gaj.wait = 8; gaj = null;
     },
     get yaksha() { return yaksha; },
     dispose() { left = true; wagon?.dispose(); scene.remove(g0); },

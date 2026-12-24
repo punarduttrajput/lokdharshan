@@ -6,10 +6,14 @@ import * as THREE from 'three';
 import { gfxLite } from './gfx.js';
 
 const CACHE = {};
+// the roofs of thatch, each with its tufts of straw laid on (tools/models/blender/thatch.py: a part <kit>__<part> each)
+const STRAWED = /^(house|village|story|yajna)_kit$/;
+const strawed = (gl, name) => loadArch('thatch_kit').then((tk) => { tk.scene.children.forEach((o) => { const [kit, part] = o.name.split('__'), at = kit === name && gl.scene.getObjectByName(part); if (at && !at.userData.straw) { at.userData.straw = true; const s = o.clone(true); s.position.set(0, 0, 0); at.add(s); } }); return gl; }).catch(() => gl);
 export function loadArch(name) {
   return (CACHE[name] ??= import('three/addons/loaders/GLTFLoader.js')
     .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(`models/arch/${name}.glb`))
-    .then((gl) => { if (/^(kshira|vaikuntha|naga)_/.test(name)) gl.scene.traverse((o) => { if (o.isMesh) finish(o.material); }); return gl; })
+    .then((gl) => (STRAWED.test(name) && !gfxLite() ? strawed(gl, name) : gl))
+    .then((gl) => { if (/^(kshira|vaikuntha|naga|house|village)_/.test(name)) gl.scene.traverse((o) => { if (o.isMesh) finish(o.material); }); return gl; })
     .catch((err) => { delete CACHE[name]; throw err; }));
 }
 
@@ -24,9 +28,17 @@ const FINISH = {
   scales: `vec2 u = vFinUv; if (u.x > .0001) { float w = fwidth(vFinUv.y), far = 1. - smoothstep(.25, .9, w); u.x += .5 * mod(floor(u.y), 2.); vec2 c = fract(u) - vec2(.5, .0); float d = length(c * vec2(1., .82)), rim = smoothstep(.42, .56, d) * far;
     diffuseColor.rgb *= mix(vec3(1.02, 1.02, 1.05), vec3(.50, .64, .86), rim * .7); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95, .74, .36), (1. - smoothstep(.0, .16, length(c - vec2(0., .2)))) * .45 * far); }`,
   leaf: `vec3 q = vFinW; float n = fN(q.xz * 1.6 + q.y) * .5 + fN(q.xy * 3.7 + q.z) * .5; diffuseColor.rgb *= .55 + .95 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .62, .16), smoothstep(.62, .8, n) * .5);`,
+  // burnt clay tiles laid in courses, each lapping the one below: its lip catches the light, the next lies in its shade;
+  // no two fired alike, some darkened by the rains, lichen on the oldest
+  tile: `vec3 q = vFinW, n = normalize(vFinN); if (n.y > .12) { float v = q.y / .155, far = 1. - smoothstep(.25, .8, fwidth(v)), k = floor(v), s = fract(v), one = fH(vec2(k, floor((q.x + q.z) * 2.6 + k * .5) + floor((q.x - q.z) * 2.6))), big = fN(q.xz * .7 + 3.), fine = fN(q.xz * 9. + q.y * 7.);
+      diffuseColor.rgb *= (1. - .5 * smoothstep(.74, 1., s) * far) * (1. + .22 * (1. - smoothstep(.0, .16, s)) * far) * (.74 + .3 * one * far + .22 * big + .16 * fine);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .075, .05), smoothstep(.55, .85, fN(q.xz * 1.9 + k * .31)) * .45);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .185, .11), smoothstep(.62, .9, fN(q.xz * 5. + 40.) * .6 + big * .4) * .5); }
+    else diffuseColor.rgb *= .72 + .4 * fN(q.xz * 6. + q.y * 5.);`,
+  wood: `vec3 q = vFinW; float a = fN(vec2((q.x + q.z) * 17., q.y * 1.3)), b = fN(q.xz * 1.7 + q.y * 2.3); diffuseColor.rgb *= .62 + .38 * a + .32 * b;`,
 };
 function finish(m) {
-  const k = /^(marble|ivory)/.test(m.name) ? 'marble' : m.name === 'pearl' ? 'scales' : m.name === 'emerald_leaf' ? 'leaf' : null; if (!k || m.userData.finish) return;
+  const k = /^(marble|ivory)/.test(m.name) ? 'marble' : m.name === 'pearl' ? 'scales' : m.name === 'emerald_leaf' ? 'leaf' : /^(clay_tile|terracotta)/.test(m.name) ? 'tile' : /^wood/.test(m.name) ? 'wood' : null; if (!k || m.userData.finish) return;
   m.userData.finish = k; if (k === 'marble') m.roughness = 0.24;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'varying vec3 vFinW, vFinN; varying vec2 vFinUv;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
@@ -62,11 +74,16 @@ const AGE = {
   ghat: { base: -0.6, grime: 1.6, moss: 0.75, streak: 0.35, lichen: 0.45, top: 6, water: 0 },
   // a boulder (its own unit height, scaled to each rock): damp only at its foot, moss and lichen on top
   rock: { base: -0.6, grime: 0.55, moss: 0.7, streak: 0.45, lichen: 0.55, top: 1.2 },
+  // a roof of straw, greyed by the rains; a wall plastered with clay, splashed at its foot
+  thatch: { base: -9, grime: 1, moss: 0.3, streak: 0.35, lichen: 0, top: 60 },
+  mud: { base: 0.3, grime: 0.7, moss: 0.12, streak: 0.4, lichen: 0, top: 60 },
 };
-const AGE_OF = { temple: 'temple', shrine: 'temple', torana: 'gate', temple_ruin: 'ruin', ruins_kit: 'ruin', bridge_span: 'bridge', cave_facade: 'cave', falls_cliff: 'cliff', story_kit: 'temple', story_rocks: 'rock', brahmapuri_kit: 'temple', brahma_sabha: 'temple', house_kit: 'temple', village_kit: 'temple', ghat_kit: 'gate' };
+const AGE_OF = { temple: 'temple', shrine: 'temple', torana: 'gate', temple_ruin: 'ruin', ruins_kit: 'ruin', bridge_span: 'bridge', cave_facade: 'cave', falls_cliff: 'cliff', story_kit: 'temple', story_rocks: 'rock', brahmapuri_kit: 'temple', brahma_sabha: 'temple', house_kit: 'temple', village_kit: 'temple', ghat_kit: 'gate', yajna_kit: 'temple' };
+// what is thatch or plastered clay in such a model is laid with its own surface
+const CRAFT = [[/^thatch$/, 'thatch'], [/^clay_(mud|lime|red)$/, 'mud']];
 // what is not stone in a model of stone (a hut's thatch and door frame, a fire pit's ash, a cave's black depth):
 // left its own colour, never aged or textured
-const NOT_STONE = /^(wood|thatch|ash|shadow|terracotta|foliage|bloom|lantern|clay|husk|leaf|cloth|lotus|iron)/;
+const NOT_STONE = /^(wood|thatch_|ash|shadow|terracotta|foliage|bloom|lantern|clay_(tile|brick)|husk|leaf|cloth|lotus|iron)/;
 const f = (n) => n.toFixed(3);
 
 // ---- the stone itself: photographed surfaces (Poly Haven, CC0; img/stone/), laid on from the world's position
@@ -80,11 +97,13 @@ const STONE = {
   flagstone: { size: 2, mean: [0.1992, 0.1946, 0.1732], warm: 0.75 },
   ruinwall: { size: 2, mean: [0.0635, 0.046, 0.0331], warm: 0.4 },
   cliff: { size: 4, mean: [0.2135, 0.0899, 0.0343], warm: 0.12 },
+  thatch: { size: 1.9, mean: [0.2433, 0.1764, 0.0845], warm: 0.35 },
+  mud: { size: 2.4, mean: [0.3735, 0.223, 0.1201], warm: 0.2 },
 };
 // what the picture is divided by: its mean, with `warm` of its hue left in (the brightness always divided out)
 for (const s of Object.values(STONE)) { const l = s.mean[0] * 0.2126 + s.mean[1] * 0.7152 + s.mean[2] * 0.0722; s.div = s.mean.map((c) => c + (l - c) * s.warm); }
 // for each kind: [the walls, the tops]
-const SURF = { ghat: ['sandstone', 'flagstone'], temple: ['sandstone', 'flagstone'], gate: ['sandstone', 'sandstone'], ruin: ['ruinwall', 'flagstone'], bridge: ['sandstone', 'flagstone'], cave: ['cliff', 'cliff'], cliff: ['cliff', 'cliff'], rock: ['cliff', 'cliff'] };
+const SURF = { ghat: ['sandstone', 'flagstone'], temple: ['sandstone', 'flagstone'], gate: ['sandstone', 'sandstone'], ruin: ['ruinwall', 'flagstone'], bridge: ['sandstone', 'flagstone'], cave: ['cliff', 'cliff'], cliff: ['cliff', 'cliff'], rock: ['cliff', 'cliff'], thatch: ['thatch', 'thatch'], mud: ['mud', 'mud'] };
 const TEX = {};
 let stoneP = null;
 // every picture, loaded once; resolves to false if any failed (the stone is then the model's colour, aged)
@@ -116,7 +135,7 @@ const STONE_FN = `
 function stoneColour(kind, lite) {
   const [w, t] = SURF[kind], W = STONE[w], T = STONE[t];
   return `
-    vec3 sN = normalize(vAgeN), sW = pow(abs(sN), vec3(6.)); sW = max(sW / (sW.x + sW.y + sW.z) - .03, 0.); sW /= sW.x + sW.y + sW.z;
+    vec3 sN = normalize(vAgeN), sW = pow(abs(sN${kind === 'thatch' ? ' * vec3(1., .3, 1.)' : ''}), vec3(6.)); sW = max(sW / (sW.x + sW.y + sW.z) - .03, 0.); sW /= sW.x + sW.y + sW.z;
     ${lite ? 'sW = abs(sN.y) > .7 ? vec3(0., 1., 0.) : abs(sN.x) > abs(sN.z) ? vec3(1., 0., 0.) : vec3(0., 0., 1.);' : ''}
     vec2 sUx = vAgeW.zy / uWallS, sUy = vAgeW.xz / uTopS, sUz = vAgeW.xy / uWallS;
     vec2 sX1 = dFdx(sUx), sY1 = dFdy(sUx), sX2 = dFdx(sUy), sY2 = dFdy(sUy), sX3 = dFdx(sUz), sY3 = dFdy(sUz);
@@ -190,10 +209,11 @@ function ageShader(p, lite) {
 }
 const AGED = new Map();
 function aged(mat, kind, tint) {
+  kind = CRAFT.find(([re]) => re.test(mat.name || ''))?.[1] || kind;
   const p = AGE[kind]; if (!p || mat.metalness > 0.5 || NOT_STONE.test(mat.name || '')) return tint ? tintOf(mat, tint) : mat;
   const lite = gfxLite(), stone = stoneOk && SURF[kind], key = `${mat.uuid}|${kind}|${tint ? tint.getHexString() : ''}|${lite}|${!!stone}`;
   if (AGED.has(key)) return AGED.get(key);
-  const m = mat.clone(); if (tint) m.color.multiply(tint);
+  const m = mat.clone(); if (tint) m.color.multiply(tint); if (kind === 'thatch') m.color.setRGB(0.42, 0.315, 0.175); // (straw's own colour, as its picture and its tufts have it)
   // (the model's own maps, if Sculta ever gives any, give way to the stone's)
   if (stone) { m.map = null; m.normalMap = null; }
   m.onBeforeCompile = (sh) => {

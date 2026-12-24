@@ -125,7 +125,7 @@ export function createVehicles({ scene, own, real, Y, container, glow, sound }) 
       const s = Math.sin(v.heading) * 2, c = Math.cos(v.heading) * 2, up = real.floorHeight(v.pos.x + s, v.pos.z + c) - real.floorHeight(v.pos.x - s, v.pos.z - c);
       v.pitch += (Math.max(-0.4, Math.min(0.4, -Math.atan2(up, 4))) - v.pitch) * (dt ? ease(6, dt) : 1); r.rotation.x = v.pitch; r.rotation.z = -spin * 0.02;
       v.wheels.forEach((w) => { w.rotation.x += (v.speed * dt) / (0.95 * v.K.scale); });
-      v.team.forEach((b) => { b.play(v.speed > 9 ? 'Gallop' : v.speed > 0.6 ? 'Walk' : 'Idle'); b.update(dt * (v.speed > 9 ? 0.7 + v.speed * 0.022 : v.speed > 0.6 ? 0.6 + v.speed * 0.14 : 1)); });
+      v.team.forEach((b) => { b.play(v.speed > 4 ? 'Gallop' : v.speed > 0.6 ? 'Walk' : 'Idle'); b.update(dt * (v.speed > 4 ? Math.min(2, Math.max(0.75, v.speed / 6.3)) : v.speed > 0.6 ? Math.min(2.2, Math.max(0.5, v.speed / 1.63)) : 1)); });
     } else {
       const off = Math.min(1, (v.high || 0) / 3); r.position.y += Math.sin(time * 1.3) * 0.16 * off;
       r.rotation.x = v.speed * 0.0032 * off; r.rotation.z = -spin * 0.1 * off; v.shine.material.opacity = 0.2 + 0.3 * off + 0.06 * Math.sin(time * 3);

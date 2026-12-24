@@ -16,7 +16,7 @@ const VERSION = 'lokdharshan-v22';
 const CORE = `${VERSION}-core`, RUNTIME = `${VERSION}-media`, THREE = 'lokdharshan-three-0.160.0-min'; // (renamed with the switch to three.module.min.js, so the old build's cache is cleared)
 const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
 const CODE = /\.(?:html|js|mjs|css|json|webmanifest)$|\/$/;
-const MAX_RUNTIME = 150;
+const MAX_RUNTIME = 320;
 const PRECACHE = ['./', 'index.html', 'css/styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', ...[
   ['', 'config main'],
   ['art/', 'celestial emblems lokaScenes'],
@@ -24,7 +24,7 @@ const PRECACHE = ['./', 'index.html', 'css/styles.css', 'manifest.webmanifest', 
   ['game/', 'janma lila panchanga prashna shareCard tutorial yatra'],
   ['i18n/', 'hi index life.hi life.ta ta'],
   ['life/', 'animals astra cloud daynight fireBreath folk fx judge karma kinds live merit monsterFigure monsters questDove questFire questFish questHerbs questLotus questSavitri quests siddhi sites skysea soul system tithi'],
-  ['scene/', 'air arch birth butterflies cave coats cosmicSound cosmos cull draught gfx grasses hero icons kshira lila loadProgress lokaWorld nandi particles post realWorlds smokeBody sound tapasFx vaikuntha vehicles verdure warm water wardrobe waterfall weather wildlife worldMap yatri'],
+  ['scene/', 'air arch birth butterflies cave coats cosmicSound cosmos cull draught dressing gfx grasses hero icons kshira lila loadProgress lokaWorld nandi particles post realWorlds smokeBody sound tapasFx vaikuntha vehicles verdure warm water wardrobe waterfall weather wildlife worldMap yatri'],
   ['views/', 'accountView cardsView cosmosView pages titleCard titleView worldSelect worldView'],
 ].flatMap(([d, names]) => names.split(' ').map((n) => `js/${d}${n}.js`))];
 
