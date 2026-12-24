@@ -81,6 +81,8 @@ The project `ngjdmsynsgthmlfbjgtx` was set up on 2026-12-10 through the Supabase
   The 2026-12-22 play-test fixes (`samskaraOf` breaks a guna tie toward rajas, so sattva carries over only when it
   led): `birth` version 10, `judge` version 11 (its version 10 went up with a stale `worlds.js` copy and was replaced
   at once).
+  The six story missions (2026-12-24: the `solve` deed, five more kept safe, the `fish`, `naga`, `dove`, `herbs` and
+  `savitri` situations; no migration): `judge` version 13, `birth` version 12.
 
 ## Things to know
 
