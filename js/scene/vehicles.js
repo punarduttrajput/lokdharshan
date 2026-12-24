@@ -40,6 +40,11 @@ export function createVehicles({ scene, own, real, Y, container, glow, sound }) 
       v.team = [-0.78, 0.78].map((x) => { const b = beast('horse', 2.5, { tint: '#ffffff', gone: () => gone }); b.root.position.set(x * K.scale, 0, 3.75 * K.scale); root.add(b.root); return b; });
     } else {
       put(body, 'viman_kit', 'viman');
+      // its two swans: a body each in the harness, and wings in two joints (viman_kit.py), folded while it stands on the
+      // ground and beating as it flies (pose)
+      v.swans = [-1, 1].map((side) => { const bird = new THREE.Group(); bird.position.x = side * 2.3; body.add(bird); put(bird, 'viman_kit', 'swan');
+        const wings = [1, -1].map((s) => { const flip = new THREE.Group(), arm = new THREE.Group(), hand = new THREE.Group(); flip.scale.x = s; arm.position.set(0.36, 1.62, 3.95); arm.scale.setScalar(0.76); hand.position.set(1.15, 0.06, 0.1); arm.rotation.order = hand.rotation.order = 'YZX'; flip.add(arm); arm.add(hand); bird.add(flip); put(arm, 'viman_kit', 'wing_in'); put(hand, 'viman_kit', 'wing_out'); return { arm, hand }; });
+        return { bird, wings, late: side > 0 ? 0.45 : 0 }; }); v.beat = 0; v.wide = 0;
       v.shine = glow('#ffd98a', 11, 0.3); v.shine.position.y = 0.4; root.add(v.shine);
     }
     settle(v); return v;
@@ -124,6 +129,11 @@ export function createVehicles({ scene, own, real, Y, container, glow, sound }) 
     } else {
       const off = Math.min(1, (v.high || 0) / 3); r.position.y += Math.sin(time * 1.3) * 0.16 * off;
       r.rotation.x = v.speed * 0.0032 * off; r.rotation.z = -spin * 0.1 * off; v.shine.material.opacity = 0.2 + 0.3 * off + 0.06 * Math.sin(time * 3);
+      // (they beat harder climbing and at speed, and glide between when it comes down; about to be flown, they lift their wings)
+      const ridden = Y.ride === v, open = off > 0.02 ? 1 : ridden ? 0.55 : 0, hard = Math.min(1, 0.35 + v.speed * 0.018 + Math.max(0, v.vy) * 0.03) * (v.vy < -2 ? 0.35 : 1);
+      v.wide += (open - v.wide) * ease(2.2, dt); v.beat += dt * (3.6 + 3.4 * hard);
+      for (const q of v.swans) { const ph = v.beat - q.late, s = Math.sin(ph), w = v.wide, a = (0.24 + 0.55 * s * hard) * w; q.bird.position.y = -0.07 * s * hard * w;
+        for (const { arm, hand } of q.wings) { arm.rotation.set(-0.12 * Math.cos(ph) * w, 1.22 * (1 - w), a + 0.42 * (1 - w) + 0.02 * Math.sin(time * 1.7 + q.late) * (1 - w)); hand.rotation.set(0, 0.72 * (1 - w) + 0.12 * w, (-0.10 + 0.46 * Math.sin(ph - 1.0) * hard) * w - 0.30 * (1 - w)); } }
     }
   }
   const sv = new THREE.Vector3();

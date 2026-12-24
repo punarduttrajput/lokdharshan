@@ -25,6 +25,7 @@ import { ICON } from './icons.js';
 import { createWorldMap } from './worldMap.js';
 import { createCull } from './cull.js';
 import { createWildlife } from './wildlife.js';
+import { createButterflies } from './butterflies.js';
 import { createVehicles } from './vehicles.js';
 
 // ---- small helpers ----
@@ -895,7 +896,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     return { x, z, r: Math.max(...Y.spots.map((s) => Math.hypot(s.x - x, s.z - z))) + 80 }; })();
   const map = Y ? createWorldMap({ container, world, real, bounds: mapBounds, Y, titles: stations.map((st) => st.s.title),
     spots: Y.spots.map((sp, i) => ({ x: sp.x, z: sp.z, r: sp.r, id: stations[i].s.id })),
-    nextPlace: nextPlace || (() => -1), aim: (i) => aim(i), marks: () => [...(mapMarks?.() || []), ...(V?.marks() || []), ...(real?.mountain ? [{ kind: 'ride', x: real.mountain.foot.x, z: real.mountain.foot.z, label: t('The way up Kailasa'), hidden: true }] : [])], onDiscover: onDiscover, extraPanel: mapPanel }) : null;
+    nextPlace: nextPlace || (() => -1), aim: (i) => aim(i), marks: () => [...(mapMarks?.() || []), ...(V?.marks() || []), ...(real?.mountain ? [{ kind: 'ride', x: real.mountain.foot.x, z: real.mountain.foot.z, label: t('The way up Kailasa'), hidden: true }] : []), ...(real?.rishi ? [{ kind: 'ride', x: real.rishi.foot.x, z: real.rishi.foot.z, label: t('The way up to the rishi’s fire') }] : [])], onDiscover: onDiscover, extraPanel: mapPanel }) : null;
   // ---- post-processing: a soft bloom on everything that glows ----
   // in daylight only the brightest highlights (gold, lamps, the sun's glints) bloom
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), real ? 0.32 : 0.75, real ? 0.4 : 0.55, real ? 0.92 : 0.78);
@@ -919,6 +920,8 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
   const wild = real && Y ? createWildlife({ scene, own, camera, kind, ground: real.heightFast, open: (x, z) => real.open(x, z), level: real.waterLevel, centre: () => Y.pos, lite: gfxLite(),
     stations: stations.map((st) => st.g.position), night: () => lifeSys?.hours?.night() ?? 0, rain: () => { const S = weather?.state; return S?.kind === 'rain' ? S.k : 0; }, milk: isBhur ? { x: -30, z: 462, r: 95 } : null, onSight: (k) => lifeSys?.sighted?.(k) }) : null;
   if (wild) tickers.add(wild.update);
+  const flutter = isBhur && Y ? createButterflies({ scene, own, real, centre: () => Y.pos, lite: gfxLite(), night: () => lifeSys?.hours?.night() ?? 0, rain: () => { const S = weather?.state; return S?.kind === 'rain' ? S.k : 0; } }) : null;
+  if (flutter) tickers.add(flutter.update);
 
   // what is too small or hidden behind the land is not drawn
   // the lamps keep to one number, and shaders are built before they are needed: no freezes on the way (warm.js)
@@ -1054,7 +1057,7 @@ export function mountLokaWorld(container, world, { onStation, onPit, onReady, on
     airFx?.update(t, camera);
     // rain and snow cast the grade a little cooler, as strongly as they fall; dry weather leaves it as it is
     if (composer.grade && weather) { const S = weather.state, c = TINT[S.kind], sk = c ? S.k : 0, u = composer.grade.uTint.value, k = 1 - Math.exp(-0.6 * Math.min(0.05, t - lastT)); if (c) { u.r += (1 + (c[0] - 1) * sk - u.r) * k; u.g += (1 + (c[1] - 1) * sk - u.g) * k; u.b += (1 + (c[2] - 1) * sk - u.b) * k; } else { u.r += (1 - u.r) * k; u.g += (1 - u.g) * k; u.b += (1 - u.b) * k; } }
-    lastT = t; lamps?.update(Y.pos); if (opened) warm?.update(t);
+    lastT = t; lamps?.update(Y.pos); if (Y) real?.grassWho?.set(Y.pos.x, Y.vy ?? Y.pos.y, Y.pos.z); if (opened) warm?.update(t);
     controls.update();
     for (const st of statues) {
       if (!st.ready) continue;

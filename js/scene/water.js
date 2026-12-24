@@ -165,3 +165,28 @@ vec3 flowPhase() { float p0 = fract(uWT * .3), p1 = fract(uWT * .3 + .5); return
     set off(v) { if (v && rt) { rt = null; gone = true; U.uReflOn.value = 0; } },
   };
 }
+
+// The same water where it stands above the sea's level, in a channel or a tank (js/life/questFish.js): the sea's own
+// material, with everything done to it above, but told its depth and its current here, since the land's map knows
+// nothing of them. Its geometry needs a place on the ripples (uv: channelUV) and aSide: 0 mid-stream, 1 at the bank.
+// material.userData.own: the current (x, z), the depth in the middle, and how much of it is there (0 to 1)
+export function channelWater(water, flowX, flowZ, depth) {
+  const mat = water.mat, c = mat.clone(), own = c.userData.own = new THREE.Vector4(flowX, flowZ, depth, 0);
+  c.transparent = c.depthWrite = true; // (where two pieces lie over each other, one is seen)
+  c.onBeforeCompile = (sh, r) => {
+    mat.onBeforeCompile(sh, r); sh.uniforms.uOwn = { value: own };
+    sh.vertexShader = 'attribute float aSide; varying float vSide;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSide = aSide;');
+    sh.fragmentShader = 'uniform vec4 uOwn; varying float vSide;\n' + sh.fragmentShader
+      .replace(/vec2 flowHere\(\) \{[^}]*\}/, 'vec2 flowHere() { return uOwn.xy; }')
+      .replace(/float dep = \(du\.x[^;]*;/, 'float dep = max(.21, uOwn.z * (1. - vSide * vSide));') // (no line of foam: so narrow a bank would only flicker with it)
+      .replace(/diffuseColor\.a = max\(max\([^;]*;/, (s) => s + ' diffuseColor.a *= uOwn.w;');
+  };
+  c.customProgramCacheKey = () => mat.customProgramCacheKey() + '|channel';
+  return c;
+}
+// (the sea is one sheet: this is where a point of the world lies on it)
+export function channelUV(water, geo, x0 = 0, z0 = 0) {
+  const p = geo.attributes.position, uv = new Float32Array(p.count * 2), k = water.tile;
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) + x0) * k; uv[i * 2 + 1] = -(p.getZ(i) + z0) * k; }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return geo;
+}

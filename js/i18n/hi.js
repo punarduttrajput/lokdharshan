@@ -337,6 +337,7 @@ export default {
   'Walk {name}': '{name} की यात्रा करें', 'The soul is purified there, and goes on to be born again.': 'वहाँ आत्मा शुद्ध होती है, और फिर जन्म लेने आगे बढ़ती है।',
   'Carried into the next life': 'अगले जीवन में साथ जाता है', 'The cycle ends here.': 'चक्र यहीं समाप्त होता है।',
   'The way up Kailasa': 'कैलास का मार्ग',
+  'The way up to the rishi’s fire': 'ऋषि की अग्नि तक चढ़ने का मार्ग',
   'Nauka': 'नौका',
   'Rath': 'रथ',
   'Pushpaka viman': 'पुष्पक विमान',

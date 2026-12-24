@@ -159,7 +159,7 @@ export const SITUATIONS = [
       { text: 'It is not your turn; shut your door', g: { t: 1 }, wrong: N.abandon, note: 'You shut your door on Ekachakra’s family' },
     ] },
   { stage: 'mission', id: 'yajna', source: 'Ramayana, Bala Kanda 24–30', story: 'The rishi’s fire',
-    text: 'A rishi keeps a sacrificial fire in the forest. Every night rakshasas of Tataka’s kind come to pour filth on it and break his vow. “Will you guard the fire until dawn?”',
+    text: 'A rishi keeps a sacrificial fire on this hilltop. Every night rakshasas of Tataka’s kind come to pour filth on it and break his vow. “Will you guard the fire until dawn?”',
     options: [
       { text: 'Stay, and guard the fire through the night', g: { s: 1 }, note: 'You promised to guard the rishi’s fire' },
       { text: 'Tell him you have your own work to do', g: { r: 1 }, note: 'You left the rishi to guard his own fire' },

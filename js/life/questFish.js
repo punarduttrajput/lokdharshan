@@ -4,6 +4,7 @@
 // it runs out into the fields. The short way always spills (the tank's stone is roped to the western field's gate).
 import { GLADES } from '../scene/realWorlds.js';
 import { archIn } from '../scene/arch.js';
+import { channelWater, channelUV } from '../scene/water.js';
 
 const BANK = { x: 32, z: -228 }, WELL = { x: 70, z: -235 }, SEA = { x: -19, z: -374 }, F = GLADES.gates;
 // the channels, in the field's own frame (z grows to the north): corners, then the reaches between them
@@ -23,7 +24,7 @@ export const puzzle = { START, SOLVED, STONES };
 
 export default function fish(Q) {
   const { THREE, g0, mat, mesh, h, Y, L, tell, sfx } = Q, S = Q.S('fish'), g = new THREE.Group(); g0.add(g);
-  const at = ([x, z]) => [F.x + x, F.z + z], WL = Q.real.waterLevel;
+  const at = ([x, z]) => [F.x + x, F.z + z], WL = Q.real.waterLevel, sea = Q.real.water;
   const golden = (s, flat) => Q.part('birds_fish', 'suvarna', s, flat);
 
   // ---- the fish at the river's edge, before it is taken up ----
@@ -39,9 +40,15 @@ export default function fish(Q) {
   const strip = (a, b, w, lift, m) => { // a ribbon over the ground from a to b
     const [x0, z0] = at(a), [x1, z1] = at(b), n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0))), l = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / l * w / 2, nz = (x1 - x0) / l * w / 2, v = [], ix = [];
     for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n, y = Math.max(h(x, z), h(x + nx, z + nz), h(x - nx, z - nz)) + lift; v.push(x + nx, y, z + nz, x - nx, y, z - nz); if (k < n) { const i = k * 2; ix.push(i, i + 2, i + 1, i + 1, i + 2, i + 3); } }
-    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); q.setIndex(ix); q.computeVertexNormals(); const o = mesh(q, m); o.castShadow = false; g.add(o); return o; };
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); q.setAttribute('aSide', new THREE.Float32BufferAttribute(v.slice(0, v.length / 3).map((_, i) => (i % 2 ? 1 : -1)), 1)); q.setIndex(ix); q.computeVertexNormals();
+    if (q.attributes.normal.getY(0) < 0) { q.setIndex(ix.map((_, i) => ix[i % 3 === 1 ? i + 1 : i % 3 === 2 ? i - 1 : i])); q.computeVertexNormals(); } channelUV(sea, q); const o = mesh(q, m); o.userData.ends = [v[1], v[v.length - 2]]; o.castShadow = false; g.add(o); return o; };
   earth.side = bank.side = water.side = THREE.DoubleSide;
-  const sheets = RUN.map(([a, b, gate]) => { strip(P[a], P[b], 2.5, 0.07, bank); strip(P[a], P[b], 1.5, 0.13, earth); const m = Q.own(water.clone()); m.opacity = 0; const o = strip(P[a], P[b], 1.36, 0.2, m); o.visible = false; return { o, m, a, b, gate }; });
+  // the water in them is the sea's own (scene/water.js), running from the source
+  const fill = (m, v) => { m.opacity = v; m.userData.own.w = v / 0.9; };
+  const sheets = RUN.map(([a, b, gate], i) => { strip(P[a], P[b], 2.5, 0.07, bank); strip(P[a], P[b], 1.5, 0.13, earth); const dx = P[b][0] - P[a][0], dz = P[b][1] - P[a][1], l = Math.hypot(dx, dz), m = Q.own(channelWater(sea, (dx / l) * 0.8, (dz / l) * 0.8, 1.9)); fill(m, 0); const o = strip(P[a], P[b], 1.36, 0.2 + i * 0.004, m); o.receiveShadow = false; o.visible = false; return { o, m, a, b, gate }; });
+  // where they meet and turn, a round of water a hair lower, so that no corner is left dry
+  const bends = ['fork', 'west', 'east', 'meet'].map((c) => { const [x, z] = at(P[c]), y = Math.min(...sheets.flatMap((s) => (s.a === c ? [s.o.userData.ends[0]] : s.b === c ? [s.o.userData.ends[1]] : []))) - 0.012, q = new THREE.CircleGeometry(0.72, 28).rotateX(-Math.PI / 2);
+    q.setAttribute('aSide', new THREE.Float32BufferAttribute(Array.from({ length: q.attributes.position.count }, (_, i) => (i ? 0.95 : 0)), 1)); const m = Q.own(channelWater(sea, 0, 0, 1.9)), o = mesh(channelUV(sea, q, x, z), m, x, y, z); fill(m, 0); o.castShadow = o.receiveShadow = o.visible = false; o.renderOrder = 1; g.add(o); return { c, m, o }; });
   // the gates across them (each leaf stands up when it is open), and stones along the edges of the channels between
   const doors = RUN.filter(([, , k]) => k >= 0).map(([a, b]) => { const [ax, az] = at(P[a]), [bx, bz] = at(P[b]), x = (ax + bx) / 2, z = (az + bz) / 2; return { x, y: h(x, z), z, ry: Math.atan2(bx - ax, bz - az) }; }); kit(g, 'gate_frame', doors);
   const gates = doors.map((d) => { const o = new THREE.Group(), slab = Q.part('gates_kit', 'gate_leaf'); o.position.set(d.x, d.y, d.z); o.rotation.y = d.ry; slab.position.y = 0.5; o.add(slab); g.add(o); return { slab, y: 0.5 }; });
@@ -51,7 +58,8 @@ export default function fish(Q) {
   const posts = STONES.map(({ at: p }) => { const [x, z] = at(p); return { x, y: h(x, z), z }; }); kit(g, 'wheel_post', posts);
   const wheels = posts.map((p) => { const wheel = new THREE.Group(), lamp = Q.glow('#ffcf70', 1.6, 0.5); wheel.position.set(p.x, p.y + 1.35, p.z); lamp.position.set(p.x, p.y + 1.85, p.z); kit(wheel, 'wheel', [{}]); g.add(wheel, lamp); return { wheel, turn: 0, lamp }; });
   const [tx, tz] = at(TANK), ty = h(tx, tz); kit(g, 'tank', [{ x: tx, y: ty, z: tz }]); const bed = mesh(new THREE.CircleGeometry(3.6, 32), earth, tx, ty + 0.12, tz); bed.rotation.x = -Math.PI / 2;
-  const pool = mesh(new THREE.CircleGeometry(3.5, 32), Q.own(water.clone()), tx, ty + 0.16, tz); pool.rotation.x = -Math.PI / 2; pool.material.opacity = 0; g.add(bed, pool);
+  const round = new THREE.CircleGeometry(3.5, 40).rotateX(-Math.PI / 2); round.setAttribute('aSide', new THREE.Float32BufferAttribute(Array.from({ length: round.attributes.position.count }, (_, i) => (i ? 1 : 0)), 1));
+  const pool = mesh(channelUV(sea, round, tx, tz), Q.own(channelWater(sea, 0, 0, 5)), tx, ty + 0.16, tz); fill(pool.material, 0); pool.castShadow = pool.receiveShadow = false; g.add(bed, pool);
   { const crop = []; for (const [x, z] of [P.fieldW, P.fieldE]) { const [fx, fz] = at([x + Math.sign(x) * 2.1, z]); for (let k = 0; k < 35; k++) { const px = fx + (k % 5 - 2) * 0.72 + Math.sin(k * 7.3) * 0.14, pz = fz + (Math.floor(k / 5) - 3) * 0.86 + Math.cos(k * 5.1) * 0.14; crop.push({ x: px, y: h(px, pz) - 0.03, z: pz, ry: k * 2.4, sx: 1, sy: 0.92 + 0.16 * ((k * 0.618) % 1), sz: 1 }); } } kit(g, 'crop', crop, null); }
   // the rope from the tank's stone to the western field's gate: what it moves can be seen
   { const [ax, az] = at(STONES[3].at), [bx, bz] = at([(P.west[0] + P.fieldW[0]) / 2, P.west[1]]), a = new THREE.Vector3(ax, h(ax, az) + 1.12, az), b = new THREE.Vector3(bx, h(bx, bz) + 2.3, bz + 1.62), m = a.clone().lerp(b, 0.5); m.y -= 0.7; g.add(mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, 0.05, 5), mat('#c9a868'))); }
@@ -118,10 +126,11 @@ export default function fish(Q) {
       if (close) {
         // (once the fish has gone down, the water stays where the player sent it)
         const run = Q.done('fish') || (S.stage && S.stage !== 'pot'), wet = run ? flow(S.open) : new Set();
-        sheets.forEach((s, k) => { const on = wet.has(s.a) && wet.has(s.b) && (s.gate < 0 || S.open[s.gate]); s.m.opacity += ((on ? 0.9 : 0) - s.m.opacity) * Math.min(1, dt * 2.5); s.o.visible = s.m.opacity > 0.02; s.m.color.setHSL(0.53, 0.45, 0.5 + 0.06 * Math.sin(t * 3 + k)); });
+        sheets.forEach((s) => { const on = wet.has(s.a) && wet.has(s.b) && (s.gate < 0 || S.open[s.gate]); fill(s.m, s.m.opacity + ((on ? 0.9 : 0) - s.m.opacity) * Math.min(1, dt * 2.5)); s.o.visible = s.m.opacity > 0.02; });
+        bends.forEach((s) => { fill(s.m, s.m.opacity + ((wet.has(s.c) ? 0.9 : 0) - s.m.opacity) * Math.min(1, dt * 2.5)); s.o.visible = s.m.opacity > 0.02; });
         gates.forEach((q, k) => { const want = S.open[k] ? 1.85 : 0.5; q.y += (want - q.y) * Math.min(1, dt * 4); q.slab.position.y = q.y; });
         wheels.forEach((q) => { q.wheel.rotation.y += (q.turn - q.wheel.rotation.y) * Math.min(1, dt * 5); q.lamp.material.opacity = S.stage === 'well' ? 0.45 + 0.15 * Math.sin(t * 3) : 0.12; });
-        const full = Q.done('fish') || ['swim', 'lake', 'carry', 'sea'].includes(S.stage) ? 0.9 : 0; pool.material.opacity += (full - pool.material.opacity) * Math.min(1, dt); pool.position.y = ty + 0.14 + 0.2 * (pool.material.opacity / 0.9); pool.visible = pool.material.opacity > 0.02;
+        const full = Q.done('fish') || ['swim', 'lake', 'carry', 'sea'].includes(S.stage) ? 0.9 : 0; fill(pool.material, pool.material.opacity + (full - pool.material.opacity) * Math.min(1, dt)); pool.position.y = ty + 0.14 + 0.2 * (pool.material.opacity / 0.9); pool.visible = pool.material.opacity > 0.02;
         // the fish comes down the eastern way, growing
         if (S.stage === 'swim' && swim < 0) swim = 0;
         if (swim >= 0 && S.stage === 'swim') { swim += dt / 8; const way = ['src', 'fork', 'east', 'meet', 'tank'].map((k) => P[k]).concat([TANK]), u = Math.min(0.9999, swim) * (way.length - 1), i = Math.floor(u), f = u - i, x = F.x + way[i][0] + (way[i + 1][0] - way[i][0]) * f, z = F.z + way[i][1] + (way[i + 1][1] - way[i][1]) * f;

@@ -65,7 +65,7 @@ export const MISSIONS = [
   { id: 'mahima', title: 'Scatter the host', text: 'With mahima, throw back two monsters or more at once.', after: 'mahima', done: (L) => L.missions.mahima === 'done' },
   // Phase D: the stories of Bhurloka, each at its own place (js/life/sites.js); from youth (12) or the householder's years (24)
   { id: 'ekachakra', title: 'Ekachakra’s cart', text: 'The village must send Baka a cart of food, and its driver, every week. Go with the cart and bring the carter home.', station: 'dwellers', from: 12, done: (L) => L.missions.ekachakra === 'done' },
-  { id: 'yajna', title: 'The rishi’s fire', text: 'In the forest a rishi keeps a sacrificial fire, and rakshasas break it by night. Guard it through one night.', site: 'yajna', from: 12, done: (L) => L.missions.yajna === 'done' },
+  { id: 'yajna', title: 'The rishi’s fire', text: 'On a hilltop above the village a rishi keeps a sacrificial fire, and rakshasas break it by night. Guard it through one night.', site: 'yajna', from: 12, done: (L) => L.missions.yajna === 'done' },
   { id: 'yaksha', title: 'The yaksha’s lake', text: 'A yaksha keeps a lake in the forest. Answer his questions before you drink.', site: 'lake', from: 12, done: (L) => L.missions.yaksha === 'done' },
   { id: 'gajendra', title: 'Gajendra', text: 'An elephant has come to the yaksha’s lake to bathe. Something is wrong.', site: 'lake', from: 24, done: (L) => L.missions.gajendra === 'done' },
   { id: 'astras', title: 'The rishi’s astras', text: 'After each deed of protection, go back to the rishi: he teaches Agneya for his fire, Varuna for Gajendra, Vayavya for the yaksha’s answers.', site: 'yajna', from: 12, needs: 'yajna', done: (L) => (L.astras || []).length >= 3 },

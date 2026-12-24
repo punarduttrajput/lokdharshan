@@ -339,6 +339,7 @@ export default {
   'Walk {name}': '{name} வழியே நடங்கள்', 'The soul is purified there, and goes on to be born again.': 'அங்கே ஆன்மா தூய்மையடைந்து, மீண்டும் பிறக்கச் செல்கிறது.',
   'Carried into the next life': 'அடுத்த பிறவிக்குத் தொடர்வது', 'The cycle ends here.': 'சுழற்சி இங்கே முடிகிறது.',
   'The way up Kailasa': 'கைலாசத்திற்கு ஏறும் வழி',
+  'The way up to the rishi’s fire': 'ரிஷியின் வேள்வித் தீக்கு ஏறும் வழி',
   'Nauka': 'படகு',
   'Rath': 'தேர்',
   'Pushpaka viman': 'புஷ்பக விமானம்',

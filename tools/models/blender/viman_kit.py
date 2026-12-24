@@ -1,6 +1,10 @@
 # Pushpaka, Kubera's flying chariot (js/scene/vehicles.js), facing -y (the game's +z): an open lotus whose deck (z = 1.22,
 # 2.6 in radius) carries eight pillars, cusped arches and three domes one over another, two white swans drawing it in
 # front. It stands at z = 0 on the lotus's foot; it is entered from behind.
+#   viman        the chariot itself, with the reins and the poles
+#   swan         one swan without its wings, drawn at x = 0 as it stands in the harness (the game sets one at x -2.3 and 2.3)
+#   wing_in, wing_out    its left wing (+x) in two, each drawn round its own joint: the shoulder at SHO, and the wrist at
+#                WRI from it; spread level, the feathers trailing back. The game beats them (vehicles.js), and mirrors them
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 
@@ -33,22 +37,30 @@ p.add(petal(.62, .40, -20, -60, .1, 3, 2, WHITE, WHITE, .4, .6).round(8, .08).mo
 sm = lambda g: g.move(2.05).round(4, 0, 45); p.add([sm(rev([(.045, 4.8), (.045, 5.3)], 5).move(x, y)) for x in (.17, -.17) for y in (.17, -.17)], 'gold'); p.add(sm(rev([(0, 5.28), (.30, 5.28), (.40, 5.22), (.40, 5.26), (.28, 5.36), (0, 5.37)], 12)), 'ivory', 35); p.add(sm(onion(.27, 5.36, .42, 12)), 'lapis', 60); p.add(sm(kalash(.07, 5.74, .32, 6)), 'gold', 60)
 # ---- the swans: carved bodies, necks proud, wings half lifted, feather over feather ----
 SH, BL = lin((.80, .86, .98)), lin((.62, .74, .95))
+w_ = Part('swan', near=1.0); T = lambda g: g
+bd = spl([(0, -2.55, 1.62), (0, -2.95, 1.42), (0, -3.5, 1.24), (0, -4.05, 1.30), (0, -4.42, 1.58), (0, -4.62, 1.98), (0, -4.52, 2.42), (0, -4.42, 2.78), (0, -4.56, 3.06), (0, -4.80, 3.10), (0, -4.98, 3.00)], 27)
+def rr(t): b = .50 * math.sin(pi * min(1, (t + .02) / .52)) ** .75 if t < .30 else 0; nk = .13; s = max(b, .50 * math.exp(-((t - .27) / .14) ** 2)); hd = .055 * math.exp(-((t - .92) / .06) ** 2); return (max(nk * (1.25 - .4 * t), s * .92) + hd * .8, max(nk * (1.25 - .4 * t), s) + hd)
+w_.add(T(sweep(bd, rr, 12, up=(1, 0, 0), tint=lambda a, t: mix(WHITE, SH, .5 - .5 * cd(a) * 0 - .3 * t))), 'lotus', 80)
+w_.add(T(sweep(spl([(0, -4.94, 3.03), (0, -5.12, 2.95), (0, -5.30, 2.82)], 4), lambda t: (.075 * (1 - t * .75), .055 * (1 - t * .75)), 6, up=(1, 0, 0))), 'husk', 70); w_.add([T(ball(.030, (s * .115, -4.86, 3.12), 6, 4)) for s in (1, -1)], 'lapis', 80)
+w_.add([T(petal(.26, .10, 60 + 25 * k, 90 + 30 * k, .3, 3, 2, WHITE, WHITE, .5, .5).rot(z=90).move(0, -4.72, 3.18)) for k in range(3)], 'gold', 70)
+w_.add(T(sweep([V((.17 * cd(a), -4.60 + .17 * sd(a) * .9, 2.12 + .04 * sd(a))) for a in range(0, 361, 40)], .035, 5, caps=False)), 'gold', 80); w_.add(T(ball(.07, (0, -4.79, 2.06), 6, 5)), 'bloom_gem', 80)
+w_.add([T(petal(.62, .20, 24 + 10 * abs(k), 50, .1, 3, 2, WHITE, SH, .6, .6).rot(z=90 + k * 16).move(0, -2.70, 1.60)) for k in (-2, -1, 0, 1, 2)], 'lotus', 60)
+# the harness: a saddle-cloth of gold, and the reins to the deck
+w_.add(T(sweep([V((.545 * cd(a), -3.42, 1.26 + .545 * sd(a))) for a in range(0, 361, 24)], (.03, .10), 4, up=(0, 1, 0), caps=False)), 'gold', 60)
 for sx in (1, -1):
-    C = V((sx * 1.35, 0, 0)); T = lambda g: g.map(lambda q: q + C)
-    bd = spl([(0, -2.55, 1.62), (0, -2.95, 1.42), (0, -3.5, 1.24), (0, -4.05, 1.30), (0, -4.42, 1.58), (0, -4.62, 1.98), (0, -4.52, 2.42), (0, -4.42, 2.78), (0, -4.56, 3.06), (0, -4.80, 3.10), (0, -4.98, 3.00)], 27)
-    def rr(t): b = .50 * math.sin(pi * min(1, (t + .02) / .52)) ** .75 if t < .30 else 0; nk = .13; s = max(b, .50 * math.exp(-((t - .27) / .14) ** 2)); hd = .055 * math.exp(-((t - .92) / .06) ** 2); return (max(nk * (1.25 - .4 * t), s * .92) + hd * .8, max(nk * (1.25 - .4 * t), s) + hd)
-    p.add(T(sweep(bd, rr, 12, up=(1, 0, 0), tint=lambda a, t: mix(WHITE, SH, .5 - .5 * cd(a) * 0 - .3 * t))), 'lotus', 80)
-    p.add(T(sweep(spl([(0, -4.94, 3.03), (0, -5.12, 2.95), (0, -5.30, 2.82)], 4), lambda t: (.075 * (1 - t * .75), .055 * (1 - t * .75)), 6, up=(1, 0, 0))), 'husk', 70); p.add([T(ball(.030, (s * .115, -4.86, 3.12), 6, 4)) for s in (1, -1)], 'lapis', 80)
-    p.add([T(petal(.26, .10, 60 + 25 * k, 90 + 30 * k, .3, 3, 2, WHITE, WHITE, .5, .5).rot(z=90).move(0, -4.72, 3.18)) for k in range(3)], 'gold', 70)
-    p.add(T(sweep([V((.17 * cd(a), -4.60 + .17 * sd(a) * .9, 2.12 + .04 * sd(a))) for a in range(0, 361, 40)], .035, 5, caps=False)), 'gold', 80); p.add(T(ball(.07, (0, -4.79, 2.06), 6, 5)), 'bloom_gem', 80)
-    for s in (1, -1):
-        for r, (cnt, L, W, off) in enumerate(((7, 1.75, .34, 0), (6, 1.25, .32, .035), (5, .8, .28, .07))):
-            for k in range(cnt):
-                d = V((s * (.16 + .05 * k), .90, .06 + .15 * k)).normalized(); o_ = V((s * .95, -.18, .22)).normalized(); u = d.cross(o_).normalized(); u = u if u.z > 0 else -u; b = V((s * (.40 + off), -4.02 + .02 * k, 1.38 + .055 * k)); g = petal(L * (1 - .05 * k), W, 6, -14, .10, 4, 2, WHITE, mix(SH, BL, .35 * (2 - r)), .6, .5)
-                p.add(T(g.map(lambda q: b + d * q.x + u * q.y + o_ * (q.z + .014 * k))), 'lotus', 60)
-    p.add([T(petal(.62, .20, 24 + 10 * abs(k), 50, .1, 3, 2, WHITE, SH, .6, .6).rot(z=90 + k * 16).move(0, -2.70, 1.60)) for k in (-2, -1, 0, 1, 2)], 'lotus', 60)
-    # the harness: a saddle-cloth of gold, and the reins to the deck
-    p.add(T(sweep([V((.545 * cd(a), -3.42, 1.26 + .545 * sd(a))) for a in range(0, 361, 24)], (.03, .10), 4, up=(0, 1, 0), caps=False)), 'gold', 60)
-    for s in (1, -1): p.add(sweep(spl([(sx * 1.35 + s * .16, -4.58, 2.10), (sx * 1.30 + s * .30, -3.5, 1.98), (sx * .85 + s * .1, -2.2, 1.99)], 7), .020, 4), 'gold', 80)
-p.add([sweep(spl([(sx * .55, -2.5, 1.0), (sx * 1.0, -3.0, .72), (sx * 1.35, -3.42, .74)], 6), .055, 6) for sx in (1, -1)], 'gold', 80)
-finish('viman_kit', [('viman', (-8, -14, 6), (0, -.8, 3.9), 40), ('viman', (3.6, -10.5, 4), (0, -3.4, 2.2), 38), ('viman', (5, 13, 5), (0, 0, 3.8), 40), ('viman', (0, 9, 3), (0, 0, 2.9), 40)])
+    for s in (1, -1): p.add(sweep(spl([(sx * 2.3 + s * .16, -4.58, 2.10), (sx * 2.2 + s * .28, -3.5, 1.98), (sx * 1.25 + s * .12, -2.0, 1.99)], 7), .020, 4), 'gold', 80)
+# ---- a wing: the arm's bones under small coverts, then secondaries from the inner half, long primaries from the hand ----
+SHO, WRI = V((.36, -3.95, 1.62)), V((1.15, -.10, .06))
+def feather(L, W, at_, yaw, lift, c0, c1, droop=-10, thick=.010):
+    """a feather with a shaft, from at_, pointing back (+y) and turned out by yaw; both its faces are drawn"""
+    g = petal(L, W, lift, lift + droop, -.10, 6, 4, c0, c1, .70, .55, .2).rot(z=90 - yaw).move(*at_); q = V((sd(yaw), cd(yaw), 0)); return [g, sweep([V(at_) + q * (L * t) + V((0, 0, sd(lift + droop * t * .5) * L * t + .008)) for t in (0, .35, .7, .95)], lambda t: .013 * (1 - .8 * t), 4, tint=lambda a, t: SH)]
+def row(p_, num, x0, x1, y0, y1, z, L0, L1, W, yaw0, yaw1, c0, c1, lift=2):
+    for k in range(num): t = k / max(1, num - 1); p_.add(feather(L0 + (L1 - L0) * t, W, (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z + .006 * k), yaw0 + (yaw1 - yaw0) * t, lift, c0, c1), 'lotus', 70)
+arm_ = lambda P, r: sweep(spl(P, 10), lambda t: (r * (1 - .45 * t), r * .62 * (1 - .4 * t)), 8, up=(0, 0, 1), tint=lambda a, t: mix(WHITE, SH, .35 * (1 - sd(a))))
+i_ = Part('wing_in', near=.7); i_.add(arm_([(-.10, .06, 0), (.35, -.10, .05), (.80, -.16, .08), tuple(WRI)], .20), 'lotus', 80)
+row(i_, 8, .02, 1.12, .06, .02, -.020, .98, 1.16, .30, -6, 6, WHITE, mix(SH, BL, .55)); row(i_, 8, .0, 1.10, .02, -.02, .035, .60, .68, .26, -5, 7, WHITE, mix(SH, BL, .25)); row(i_, 9, .0, 1.12, -.03, -.06, .080, .34, .36, .20, -4, 8, WHITE, SH)
+o_ = Part('wing_out', near=.7); o_.add(arm_([(-.06, 0, 0), (.32, -.05, .02), (.66, .02, .02), (.90, .14, .01)], .125), 'lotus', 80)
+row(o_, 9, .02, .90, .06, .16, -.018, 1.20, 1.34, .24, 8, 74, WHITE, mix(SH, BL, .75)); row(o_, 8, .0, .82, .02, .10, .028, .66, .60, .22, 8, 66, WHITE, mix(SH, BL, .35)); row(o_, 8, .0, .78, -.03, .06, .062, .34, .30, .17, 8, 60, WHITE, SH)
+print('RESULT shoulder', [round(q, 3) for q in SHO], 'wrist', [round(q, 3) for q in WRI])
+p.add([sweep(spl([(sx * .75, -2.45, 1.0), (sx * 1.7, -2.95, .72), (sx * 2.3, -3.42, .74)], 6), .055, 6) for sx in (1, -1)], 'gold', 80)
+finish('viman_kit', [('wing_in', (-1.5, -3, 3), (.5, .4, 0), 50), ('wing_out', (-1.5, -3, 3), (.6, .4, 0), 50), ('swan', (-4, -9, 3.4), (0, -4, 2), 50), ('viman', (-8, -14, 6), (0, -.8, 3.9), 40), ('viman', (3.6, -10.5, 4), (0, -3.4, 2.2), 38), ('viman', (5, 13, 5), (0, 0, 3.8), 40), ('viman', (0, 9, 3), (0, 0, 2.9), 40)])

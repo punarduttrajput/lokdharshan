@@ -1,5 +1,5 @@
 // The places of the story missions in Bhurloka (GAME_PLAN.md 3.2, Phase D), built into the world for a life:
-//   the rishi's fire  a sacrificial altar in the forest between the guardians and Shiva's shrine; rakshasas of
+//   the rishi's fire  a sacrificial altar on the hilltop above the village (realWorlds.js: rishi); rakshasas of
 //                     Tataka's kind come for it by night (Ramayana, Bala Kanda)
 //   the lake          a yaksha keeps it (Mahabharata, the Yaksha Prashna); Gajendra is seized in it (Bhagavata 8.2)
 //   Ekachakra's cart  rolls from the village along the path to the grove where Baka waits (Mahabharata, Adi Parva)
@@ -10,11 +10,11 @@ import { rockGeometry } from '../scene/realWorlds.js';
 import { archIn } from '../scene/arch.js';
 import { bullockCart } from '../scene/draught.js';
 
-const YAJNA = { x: 178, z: -44 };
 const CAVE = { x: -214, z: -92 }; // near where the cliffs of the west rise from the plain
 
 export function createSites({ scene, own, glowTex, Y, real, ground, walkable, stations, trail }, L, M, A, { onAmbush, onDeliver, onFireBroken, onFireSaved } = {}) {
   const C = (h) => new THREE.Color(h), g0 = new THREE.Group(); scene.add(g0);
+  const YAJNA = real.rishi || { x: 178, z: -44, top: 16 }; // the rishi's fire, on his hilltop (realWorlds.js)
   const mat = (color, o = {}) => own(new THREE.MeshStandardMaterial({ color: C(color), roughness: 0.85, ...o }));
   const box = (w, h, d, m) => new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), m);
   const glow = (color, s, op = 1) => { const sp = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glowTex, color: C(color), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }))); sp.scale.setScalar(s); return sp; };
@@ -106,7 +106,7 @@ export function createSites({ scene, own, glowTex, Y, real, ground, walkable, st
     if (!G.on) return;
     G.night = true;
     if (Math.hypot(Y.pos.x - YAJNA.x, Y.pos.z - YAJNA.z) > 70) { G.on = false; fireLevel = 0; onFireBroken?.('away'); return; }
-    G.raiders = [0, 1, 2].map((k) => { const a = k * 2.1 + 0.6; return M.add('rakshasa', YAJNA.x + Math.sin(a) * 30, YAJNA.z + Math.cos(a) * 30, { tag: 'yajna', toward: YAJNA }); });
+    G.raiders = [0, 1, 2].map((k) => { const a = k * 2.1 + 0.6, d = YAJNA.top - 1.5; return M.add('rakshasa', YAJNA.x + Math.sin(a) * d, YAJNA.z + Math.cos(a) * d, /* (over the edge of the hilltop) */ { tag: 'yajna', toward: YAJNA }); });
   }
 
   const at = (id) => {

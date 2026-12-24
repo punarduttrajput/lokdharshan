@@ -21,6 +21,7 @@ import { installSoftShadows, horizonAO, contactAO, aoShader } from './shade.js';
 import { addNandi } from './nandi.js';
 import { caveSite, buildCave } from './cave.js';
 import { bullockCart } from './draught.js';
+import { createGrasses, plantGrasses } from './grasses.js';
 import { kshira, MILK } from './kshira.js';
 import { vaikuntha } from './vaikuntha.js';
 
@@ -520,7 +521,7 @@ export function createReal(ctx) {
     instanced(geo, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), scatter(n, n * 14, ok).map(([x, y, z]) => [x, seatY(x, z, y - sink, 3), z]),
       () => { const s = 0.4 + Math.pow(R(), 2.4) * 3.2; return [s * (0.8 + R() * 0.5), s * (0.6 + R() * 0.4), s * (0.8 + R() * 0.5)]; });
   }
-  function grass(n, ok, hue = [78, 102], tintC = '#d9e4b0', lit = 24) {
+  function grass(n, ok, hue = [78, 102], tintC = '#d9e4b0', lit = 24, unseen = false) {
     const blades = canvasTexture(128, (d) => d.fill(0), true), cx = blades.image.getContext('2d'); cx.clearRect(0, 0, 128, 128);
     for (let k = 0; k < 22; k++) { const x0 = 10 + R() * 108, w = 2 + R() * 3, top = 8 + R() * 60, bend = (R() - 0.5) * 26;
       cx.fillStyle = `hsl(${hue[0] + R() * (hue[1] - hue[0])}, ${38 + R() * 20}%, ${lit + R() * 22}%)`;
@@ -528,7 +529,8 @@ export function createReal(ctx) {
     blades.wrapS = blades.wrapT = THREE.ClampToEdgeWrapping; blades.needsUpdate = true; own(blades);
     const tuft = own(mergeGeometries([0, 1, 2].map((k) => { const q = new THREE.PlaneGeometry(1.2, 0.9); q.translate(0, 0.45, 0); q.rotateY((k * Math.PI) / 3); return q; })));
     { const nn = tuft.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); }
-    instanced(tuft, windMat({ map: blades, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, color: C(tintC) }, 0.16, 0.1), scatter(n, n * 12, ok), () => { const s = 0.7 + R() * 0.8; return [s, s * (0.7 + R() * 0.6), s]; }, false);
+    const im = instanced(tuft, windMat({ map: blades, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, color: C(tintC) }, 0.16, 0.1), scatter(n, n * 12, ok), () => { const s = 0.7 + R() * 0.8; return [s, s * (0.7 + R() * 0.6), s]; }, false);
+    if (unseen && im) { scene.remove(im); im.dispose(); }
   }
   // ---- modelled plants and rocks (CC0, Quaternius "Stylized Nature MegaKit" via Poly Pizza, in models/) ----
   // `beds` = [{ names, pts: [[x, y, z]...], size: () => scale, cast, tint, far }]: every place gets one of the
@@ -573,13 +575,14 @@ export function createReal(ctx) {
   // and jewel-coloured leaves of the heavens and caverns, not green leaves tinted. `skip`: parts left off
   // (Pitriloka's trees stand bare and burnt).
   function modelBeds(beds, fallback, { grey = null, skip = null, rnd = R, moss = false, yard = false } = {}) {
-    const names = [...new Set(beds.flatMap((b) => b.names))];
+    const names = [...new Set(beds.flatMap((b) => (b.unseen ? [] : b.names)))];
     // choose every instance's model, turn, scale and tint now, from the world's own random sequence
     const put = {}; names.forEach((n) => { put[n] = []; });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), white = C('#ffffff');
     const at = (p, s) => m4.compose(v.set(p.x, p.y, p.z), q.setFromEuler(e.set(0, p.ry, 0)), sc.setScalar(s)).clone();
     beds.forEach((b) => { b.entries = []; b.pts.forEach(([x, y, z]) => {
       const name = b.names[Math.floor(rnd() * b.names.length)], p = { name, x, y, z, s: b.size(), ry: rnd() * 6.283, c: b.tint ? b.tint() : null, cast: b.cast };
+      if (b.unseen) return;
       if ((inYard(x, z) && !yard) || inCave(x, z) || inGlade(x, z)) return; // (the village's own ground is kept clear; dropped only after its draws, so nothing else moves)
       if (b.seat) p.y = seatY(x, z, y, b.seat * p.s);
       p.m = at(p, p.s); if (b.far) p.fm = at(p, p.s * b.far.scale);
@@ -720,7 +723,7 @@ export function createReal(ctx) {
       const pts = []; for (let k = 0; k < n * 30 && pts.length < n; k++) { const x = O.x + (rnd() - 0.5) * SPREAD, z = O.y + (rnd() - 0.5) * SPREAD, h = field(x, z); if (!inCave(x, z) && ok(x, z, h, ki)) pts.push([x, h, z]); }
       if (!pts.length) return;
       const im = own(new THREE.InstancedMesh(card, mat, pts.length));
-      pts.forEach(([x, y, z], i) => { const s = 0.7 + rnd() * 0.7; dummy.position.set(x, y - 0.02, z); dummy.rotation.set(0, rnd() * 6.283, 0); dummy.scale.set(s, s * (0.8 + rnd() * 0.5), s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+      pts.forEach(([x, y, z], i) => { const s = 0.7 + rnd() * 0.7; blooms.push([x, y + s * 0.42, z]); dummy.position.set(x, y - 0.02, z); dummy.rotation.set(0, rnd() * 6.283, 0); dummy.scale.set(s, s * (0.8 + rnd() * 0.5), s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
       im.castShadow = false; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
     });
   }
@@ -768,6 +771,9 @@ export function createReal(ctx) {
 
   let lake = null, shape = () => 0, walkable = () => true, update = () => {}, bloom = null, waterLevel = -99, stone, build = () => {}, station = () => null, shadowsPending = false, stand = null;
   let air = null; // the sunlit air of a world that has one (post.js): its sun, and its mist
+  let rishi = null; // his hill (Bhurloka): its middle, how far its top is level, its foot, and the way up it by shares
+  const blooms = []; // where the wildflowers' heads are (butterflies.js)
+  let grassWho = null; // where the yatri stands, for the grass to lean from (lokaWorld.js sets it)
   let waterFx = null; // its water's shallows, mirror and glitter (water.js; Bhurloka)
   let climate = null; // its climates' shares at a point (Bhurloka; weather.js's CLIMATES)
   let brahmapuri = null; // Brahmapuri's lecterns, where the four Vedas are found (collectibles.js)
@@ -826,6 +832,11 @@ export function createReal(ctx) {
       if (dk < CL.r0 + 20) for (let q = (Math.atan2(dz, dx) - CL.a0 + 12.56637) % 6.28319; q <= CL.turn; q += 6.28319) { const k = q / CL.turn, d = Math.abs(dk - lerp(CL.r0, CL.r1, k)); if (d < out.d) { out.d = d; out.h = rise(k); } }
       return out; };
     const PEAKS = [[-1.1, 40, 34, 13], [-0.16, 38, 56, 14], [0.92, 36, 42, 12]].map(([a, r, up, w]) => ({ x: KAIL.x + Math.cos(a) * r, z: KAIL.z + Math.sin(a) * r, up, w }));
+    // the rishi's hill, above the village and the sea: his fire burns on its level top (js/life/sites.js), and one way winds
+    // up to it from beside the path, not quite once round (as Kailasa's does: climbTo, climbAt)
+    const RISHI = (() => { const x = 105, z = -290, h = 50, r0 = 46, r1 = 19.5, flat = 17, turn = 5.5, a0 = Math.atan2(-257 - z, 56 - x);
+      const up = (k) => 1.6 + (h - 1.6) * (k - Math.sin(k * 6.2832) * 0.045), to = (k) => { const a = a0 + turn * k, r = lerp(r0, r1, k); return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, y: up(k), h: Math.atan2(-Math.sin(a), Math.cos(a)) }; }, foot = to(0);
+      return { x, z, h, r0, r1, flat, turn, a0, up, to, foot, at(px, pz) { const dx = px - x, dz = pz - z, dk = Math.hypot(dx, dz), out = { d: Math.hypot(px - foot.x, pz - foot.z), h: 1.6, dk }; if (dk < r0 + 8) { const q = (Math.atan2(dz, dx) - a0 + 12.56637) % 6.28319; if (q <= turn) { const d = Math.abs(dk - lerp(r0, r1, q / turn)); if (d < out.d) { out.d = d; out.h = up(q / turn); } } } return out; } }; })();
     // the level ground at Varaha's shore: the station's frame, seaward along v, across along u; v0 is where the steps begin
     const GHAT = (() => { const i = world.stations.findIndex((q) => q.id === 'story1'), q = world.stations[i], p = world.stations[i - 1]; if (!q || !p) return null;
       const [x, z] = q.pos, r = Math.atan2(p.pos[0] - x, p.pos[1] - z), s = Math.sin(r), c = Math.cos(r); let v0 = 12; while (v0 < 120 && Math.hypot(x - s * v0, z - c * v0) < coast(x - s * v0, z - c * v0) - 5) v0++;
@@ -894,6 +905,10 @@ export function createReal(ctx) {
         if (dk < CL.r0) h = Math.max(h, lerp(h, m, smooth(6, 30, dr)));
         h = lerp(cl.h, h, smooth(5.5, 14, cl.d)); h = lerp(KAIL.h, h, smooth(KAIL.flat, KAIL.flat + 7, dk));
       }
+      // the rishi's hill: what stood there gives way to it, and it falls away in rock below the way
+      { const q = RISHI.at(x, z); if (q.dk < RISHI.r0 + 14) {
+        const k = Math.max(0, Math.min(1, (RISHI.r0 - q.dk) / (RISHI.r0 - RISHI.r1))), face = smooth(5, 14, q.d) * smooth(RISHI.flat, RISHI.flat + 7, q.dk), m = RISHI.up(k) + (ridged(x, z, 0.06) * 9 - 3) * face * smooth(0, 0.2, k);
+        h = lerp(m, h, smooth(RISHI.r0 - 4, RISHI.r0 + 14, q.dk)); h = lerp(q.h, h, smooth(4.6, 11, q.d)); h = lerp(RISHI.h, h, smooth(RISHI.flat, RISHI.flat + 6, q.dk)); } }
       // Varaha's shore: level to the water's edge, then shelving under the steps
       if (GHAT) { const [u, v] = GHAT.uv(x, z), w = smooth(27, 17, Math.abs(u)) * smooth(-16, -7, v); if (w > 0 && v < GHAT.v0 + 60) { const under = GHAT.lev - 0.35 * smooth(GHAT.v0 - 5, GHAT.v0 - 2, v) - Math.max(0, v - GHAT.v0) * 0.47; h = lerp(h, v > GHAT.v0 ? Math.min(h, under) : under, w); } }
       for (const q of ISLES) { const d = Math.hypot(x - q.x, z - q.z); if (d < 36) h = Math.max(h, lerp(1.5 + (fbm(x * 0.09, z * 0.09, 3) - 0.5) * 1.6 * smooth(4, 9, d), -14, smooth(12, 34, d))); }
@@ -906,10 +921,11 @@ export function createReal(ctx) {
     // bridges carry the path over the rivers: the yatri stands on their decks
     const bridges = [];
     stand = (x, z) => { let h = field(x, z); for (const b of bridges) { const t = Math.max(0, Math.min(1, ((x - b.a.x) * b.dx + (z - b.a.z) * b.dz) / b.l2)); if (Math.hypot(x - b.a.x - t * b.dx, z - b.a.z - t * b.dz) < 2.3) h = Math.max(h, b.y); } return h; };
-    // (above the plains only Kailasa's way and its top; and at Varaha's ghat the steps go on a little into the water)
-    const high = (x, z, h) => { const c = climbAt(x, z); return (c.dk < KAIL.flat + 1 && Math.abs(h - KAIL.h) < 5) || (c.d < 5 && Math.abs(h - c.h) < 5); };
+    // (above the plains only Kailasa's way and its top, and the rishi's hill the same; and at Varaha's ghat the steps go on a little into the water)
+    const high = (x, z, h) => { const c = climbAt(x, z); if ((c.dk < KAIL.flat + 1 && Math.abs(h - KAIL.h) < 5) || (c.d < 5 && Math.abs(h - c.h) < 5)) return true; const q = RISHI.at(x, z); return q.dk < RISHI.r0 + 4 && ((q.dk < RISHI.flat + 1 && Math.abs(h - RISHI.h) < 4) || (q.d < 4.8 && Math.abs(h - q.h) < 4)); };
     walkable = (x, z, h) => (h > WL + 0.35 && h < 7) || (h >= 7 && high(x, z, h)) || (h > WL - 0.5 && h <= WL + 0.35 && !!GHAT && (([u, v]) => Math.abs(u) < 7 && v > GHAT.v0 && v < GHAT.v0 + 9)(GHAT.uv(x, z)));
-    mountain = { at: (x, z) => Math.hypot(x - KAIL.x, z - KAIL.z) < CL.r0 - 4, foot: { x: CL.fx, z: CL.fz },
+    rishi = { x: RISHI.x, z: RISHI.z, top: RISHI.flat, foot: { x: RISHI.foot.x, z: RISHI.foot.z }, way: RISHI.to };
+    mountain = { at: (x, z) => Math.hypot(x - KAIL.x, z - KAIL.z) < CL.r0 - 4 || Math.hypot(x - RISHI.x, z - RISHI.z) < RISHI.r0 - 4, foot: { x: CL.fx, z: CL.fz },
       // the way up, from where one stands: its foot, or a point so many metres further along it (nearest in height too,
       // for it passes over itself)
       way(p, on) { let b = 0, bd = 1e9; if (Math.hypot(p.x - KAIL.x, p.z - KAIL.z) < CL.r0 + 6) for (let q = 0; q <= 160; q++) { const k = q / 160, c = climbTo(k), d = (c.x - p.x) ** 2 + (c.z - p.z) ** 2 + ((c.y - p.y) * 3) ** 2; if (d < bd) { bd = d; b = k; } }
@@ -947,7 +963,8 @@ export function createReal(ctx) {
         const rn = fbm(x * 0.07 + 5, z * 0.07 - 2, 2);
         rockC.copy(ROCK2).lerp(ROCK, smooth(0.3, 0.7, m)).lerp(OCHRE, smooth(0.55, 0.72, rn) * 0.55)
           .multiplyScalar(0.78 + 0.34 * smooth(-0.6, 0.6, Math.sin(y * 0.42 + rn * 7)));
-        const rk = Math.max(smooth(0.16, 0.36, slope), smooth(14, 40, y) * 0.85), kw = kailasaW(x, z) * smooth(8, 30, y); c.lerp(rockC, rk); lay(w, 3, rk * (1 - 0.8 * kw)); // (his faces keep their snow and ice smooth)
+        const rq = RISHI.at(x, z), rh = smooth(RISHI.r0 + 12, RISHI.r0 - 2, rq.dk); // (the rishi's hill: green where it is level, however high, and clear of snow)
+        const rk = Math.max(smooth(0.16, 0.36, slope), smooth(14, 40, y) * 0.85 * (1 - rh)) * (rq.dk < RISHI.flat - 1 ? 0.15 : 1), kw = kailasaW(x, z) * smooth(8, 30, y); c.lerp(rockC, rk); lay(w, 3, rk * (1 - 0.8 * kw)); // (his faces keep their snow and ice smooth)
         // the snow line: high in the south and west, lower in the north, and lowest on Meru's heights and in the
         // Himalaya; and in the north and round Meru, snow lying in drifts on the flat ground too. Snow lies on what is
         // level enough to hold it (the higher, the steeper it can cling), so the steep faces stand out in dark rock
@@ -960,14 +977,15 @@ export function createReal(ctx) {
         // Kailasa's faces are banded: level strata of dark rock showing through the snow where the faces are steep
         if (kw > 0) sn *= 1 - kw * smooth(0.3, 0.55, slope) * smooth(0.55, 0.8, Math.sin(y * 0.33 + fbm(x * 0.04, z * 0.04, 2) * 2.4) * 0.5 + 0.5) * 0.85;
         if (kw > 0) sn = Math.max(sn, kw * 0.92 * smooth(98, 122, y) * smooth(0.3, 0.5, fbm(x * 0.09, y * 0.05 + z * 0.09, 3))); // the peaks round his shrine, white
-        c.lerp(SNOW, sn); lay(w, -1, sn);
+        sn *= 1 - rh; c.lerp(SNOW, sn); lay(w, -1, sn);
+        if (rh > 0) { c.lerp(LUSH, rh * (1 - rk) * 0.5); if (rq.d < 7 && rq.dk > RISHI.flat - 3) { const pd = smooth(3.8, 1.6, rq.d) * 0.9; c.lerp(DIRT, pd); lay(w, 1, pd); } const hearth = smooth(6.5, 3.5, rq.dk + (m - 0.5) * 3) * 0.8; c.lerp(DIRT, hearth); lay(w, 1, hearth); }
         const sd = Math.max(smooth(co - 40, co - 14, r), smooth(22, 7, riverD(x, z))) * smooth(3, 0.2, y); c.lerp(SAND, sd); lay(w, 2, sd);
         const bd = smooth(-1, -6, y); c.lerp(BED, bd); lay(w, -1, bd);
         if (pathD(x, z) < 7) { const pd = smooth(4.2, 1.3, pathD(x, z)) * 0.85; c.lerp(DIRT, pd); lay(w, 1, pd); }
         // the way up Kailasa, trodden out of the snow; the swept earth of the village's yard
         { const cl = climbAt(x, z); if (cl.d < 8 && cl.dk > KAIL.flat - 4) { const pd = smooth(5, 2.6, cl.d) * 0.85; c.lerp(TROD, pd * (0.75 + 0.25 * m)); lay(w, 1, pd * smooth(30, 8, y)); } }
         if (VIL) { const yd = smooth(27, 15, Math.hypot(x - VIL[0], z - VIL[1]) + (m - 0.5) * 10) * 0.92; if (yd > 0) { c.lerp(DIRT, yd); lay(w, 1, yd); } } }, {}, 1400, low ? 260 : 380, terrainTextures());
-      waterFx.mesh = sheet(WL, sea, 22, 4000); waterFx.mat = sea;
+      waterFx.mesh = sheet(WL, sea, 22, 4000); waterFx.mat = sea; waterFx.tile = 1 / 4000;
       // ivy's picture, drawn once: strands hanging from the top edge, of every length, thick with small dark leaves of
       // three and five lobes, a few pale flowers (transparent between)
       let ivyM = null;
@@ -987,25 +1005,24 @@ export function createReal(ctx) {
         const tex = own(new THREE.CanvasTexture(cv)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
         return own(new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }));
       })();
-      // what stands on a bridge (tools/models/bridge_props.sculta): each span carries the pillar at its own end, so the
-      // far end gets one more; on the pillars, lamps at both ends and on every other one between (their flames
-      // breathing), ball finials on the rest; a pot of flowers midway along each parapet; and ivy hanging from the
-      // coping down the outer faces to the water. Each bridge's own random sequence: nothing else in the world moves
-      const bridgeFurnish = (br, len, n, step) => {
-        const r = rng(Math.round(br.position.x * 7 + br.position.z * 13) + 999), top = 1.24, coping = 0.87;
-        const lamps = [], finials = [];
-        for (let j = 0; j <= n; j++) for (const x of [-2.1, 2.1]) (j === 0 || j === n || j % 2 === 0 ? lamps : finials).push({ x, y: top, z: -len / 2 + j * step });
-        arch(br, 'bridge_props', null, { part: 'newel', age: 'bridge', places: [{ x: -2.1, z: len / 2 }, { x: 2.1, z: len / 2 }] });
-        arch(br, 'bridge_props', null, { part: 'finial', age: 'bridge', places: finials });
-        arch(br, 'bridge_props', null, { part: 'lamppost', places: lamps });
-        arch(br, 'bridge_props', null, { part: 'flowerpot', places: Array.from({ length: n * 2 }, (_, k) => ({ x: k % 2 ? 2.1 : -2.1, y: coping, z: -len / 2 + (Math.floor(k / 2) + 0.5) * step + (r() - 0.5) * 1.2, ry: r() * 6.283 })) });
-        const glows = lamps.map((p) => { const h = halo('#ffb05a', 1.5, 0.75); h.position.set(p.x, p.y + 2.08, p.z); br.add(h); return { h, ph: r() * 6.283 }; });
+      // what stands on a bridge (tools/models/blender/bridge_wood.py): each span carries the railing posts at its own end and
+      // its middle, so the far end gets one more pair; lanterns hang out over the water from the posts at both ends and at
+      // every other span between (their flames breathing); planks lead down to the bank; and creepers hang from the deck's
+      // edge. Each bridge's own random sequence: nothing else in the world moves
+      const bridgeFurnish = (br, near, len, n, step) => {
+        const r = rng(Math.round(br.position.x * 7 + br.position.z * 13) + 999), top = 1.17, coping = -0.02;
+        const lamps = [];
+        for (let j = 0; j <= n; j++) for (const x of [-2.1, 2.1]) if (j === 0 || j === n || (j + (x > 0 ? 1 : 0)) % 2 === 0) lamps.push({ x, y: top, z: -len / 2 + j * step, ry: x < 0 ? Math.PI : 0 });
+        arch(near, 'bridge_wood', null, { part: 'post', places: [{ x: -2.1, z: len / 2 }, { x: 2.1, z: len / 2 }] });
+        arch(near, 'bridge_wood', null, { part: 'lamp', places: lamps });
+        arch(near, 'bridge_wood', null, { part: 'ramp', places: [{ z: len / 2 }, { z: -len / 2, ry: Math.PI }] });
+        const glows = lamps.map((p) => { const h = halo('#ffb05a', 1.4, 0.75); h.position.set(p.x + (p.x > 0 ? 0.46 : -0.46), p.y + 1.02, p.z); br.add(h); return { h, ph: r() * 6.283 }; });
         anims.push((t) => { for (const q of glows) q.h.scale.setScalar(1.5 * (1 + 0.06 * Math.sin(t * 7 + q.ph) + 0.03 * Math.sin(t * 17 + q.ph))); });
         const im = ivyMat();
         for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
-          if (r() < 0.3) continue;
+          if (r() < 0.62) continue;
           const w = 1.4 + r() * 1.8, h = 1.6 + r() * 0.8, iv = new THREE.Mesh(own(new THREE.PlaneGeometry(w, h)), im);
-          iv.position.set(s * 2.47, coping - h / 2 + 0.05, -len / 2 + (k + 0.2 + r() * 0.6) * step); iv.rotation.y = s * Math.PI / 2; br.add(iv);
+          iv.position.set(s * 2.47, coping - h / 2 + 0.05, -len / 2 + (k + 0.2 + r() * 0.6) * step); iv.rotation.y = s * Math.PI / 2; near.add(iv);
         }
       };
       // bridges wherever the path crosses a river
@@ -1016,16 +1033,18 @@ export function createReal(ctx) {
           const a = a0.clone().addScaledVector(dir, -5), b = b0.clone().addScaledVector(dir, 5), y = WL + 1.5, len = a.distanceTo(b);
           bridges.push({ a, dx: b.x - a.x, dz: b.z - a.z, l2: (b.x - a.x) ** 2 + (b.z - a.z) ** 2, y });
           const br = new THREE.Group(); br.position.set((a.x + b.x) / 2, y, (a.z + b.z) / 2); br.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); scene.add(br);
-          // drawn simply first; then the arched stone spans modelled with Sculta (tools/models/bridge_span.sculta),
-          // one every 7 or so along the crossing, stretched a little to fill it exactly
+          // drawn simply first; then, near to, the timber spans (bridge_wood.py), one every 7 or so along the
+          // crossing, stretched a little to fill it exactly
           const sb = new THREE.Group(); br.add(sb);
-          const deck = mesh(new THREE.BoxGeometry(4.6, 0.6, len), stone); deck.position.y = -0.3; sb.add(deck);
-          for (const sx of [-2.1, 2.1]) { const rail = mesh(new THREE.BoxGeometry(0.3, 0.6, len), stone); rail.position.set(sx, 0.3, 0); sb.add(rail);
-            for (let k = -len / 2; k <= len / 2; k += 4) { const p = mesh(new THREE.BoxGeometry(0.42, 1.1, 0.42), stone); p.position.set(sx, 0.55, k); sb.add(p); } }
-          for (let k = -len / 2 + 5; k <= len / 2 - 5; k += 7) { const pier = mesh(new THREE.BoxGeometry(3.6, 4, 1.4), stone); pier.position.set(0, -2.6, k); sb.add(pier); }
+          const timber = own(new THREE.MeshStandardMaterial({ color: C('#7a5636'), roughness: 0.9 })), deck = mesh(new THREE.BoxGeometry(4.6, 0.1, len), timber); deck.position.y = -0.05; sb.add(deck);
+          for (const sx of [-2.1, 2.1]) { const rail = mesh(new THREE.BoxGeometry(0.1, 0.1, len), timber); rail.position.set(sx, 0.98, 0); sb.add(rail);
+            for (let k = -len / 2; k <= len / 2; k += 4) { const p = mesh(new THREE.BoxGeometry(0.16, 1.2, 0.16), timber); p.position.set(sx, 0.6, k); sb.add(p); } }
+          for (let k = -len / 2 + 5; k <= len / 2 - 5; k += 7) { const pier = mesh(new THREE.BoxGeometry(3.6, 4, 0.3), timber); pier.position.set(0, -2.4, k); sb.add(pier); }
           const n = Math.max(1, Math.round(len / 7)), step = len / n;
-          arch(br, 'bridge_span', sb, { places: Array.from({ length: n }, (_, k) => ({ z: -len / 2 + (k + 0.5) * step, sz: step / 7 })) });
-          bridgeFurnish(br, len, n, step);
+          const near = new THREE.Group(); near.visible = false; br.add(near); arch(near, 'bridge_wood', null, { part: 'span', places: Array.from({ length: n }, (_, k) => ({ z: -len / 2 + (k + 0.5) * step, sz: step / 7 })) });
+          bridgeFurnish(br, near, len, n, step);
+          // (the simple one stands in until the timber has come, and wherever the bridge is far off)
+          anims.push(() => { const on = near.children.length > 0 && Math.hypot(camera.position.x - br.position.x, camera.position.z - br.position.z) < len / 2 + (low ? 70 : 130); if (near.visible !== on) { near.visible = on; sb.visible = !on; } });
         }
         run = null;
       };
@@ -1034,7 +1053,7 @@ export function createReal(ctx) {
       // broadleaf woods in the valleys, pines up the mountainsides, a few old twisted trees by the way, rocks,
       // and the undergrowth along the path: bushes, flowers, ferns by the rivers, long grass
       const paved = (x, z) => { if (!GHAT) return false; const [u, v] = GHAT.uv(x, z); return v > 0 && v < GHAT.v0 + 14 && Math.abs(u) < (v > GHAT.v0 - 10 ? 13 : 4.6); }; // (Varaha's way and his ghat)
-      const offWay = (x, z) => climbAt(x, z).d > 7 && Math.hypot(x - KAIL.x, z - KAIL.z) > KAIL.flat + 3 && !inYard(x, z) && !paved(x, z);
+      const offWay = (x, z) => climbAt(x, z).d > 7 && Math.hypot(x - RISHI.x, z - RISHI.z) > RISHI.r0 + 4 && Math.hypot(x - RISHI.foot.x, z - RISHI.foot.z) > 6 && Math.hypot(x - KAIL.x, z - KAIL.z) > KAIL.flat + 3 && !inYard(x, z) && !paved(x, z);
       const wild = (x, z, h) => land(x, z) && offWay(x, z) && pathD(x, z) > 9 && stationD(x, z) > 24 && riverD(x, z) > 10;
       const byPath = (lo, hi) => (x, z, h) => h < 30 && offWay(x, z) && pathD(x, z) > lo && pathD(x, z) < hi && stationD(x, z) > 10 && riverD(x, z) > 7 && h > WL + 0.5 && steep(x, z) < 0.4;
       const leafTint = () => C('#ffffff').lerp(C(R() < 0.5 ? '#d8e6a0' : '#a6c28a'), R() * 0.4);
@@ -1053,7 +1072,7 @@ export function createReal(ctx) {
         { names: ['bush'],pts: scatter(low ? 130 : 280, 10000, byPath(5, 30)), size: () => 0.8 + R() * 0.6 },
         { names: ['flowers', 'plant_big'], pts: scatter(low ? 140 : 340, 13000, byPath(3, 18)), size: () => 0.42 + R() * 0.3 },
         { names: ['fern'], pts: scatter(low ? 50 : 120, 8000, (x, z, h) => riverD(x, z) > 8 && riverD(x, z) < 35 && h > WL + 0.5 && steep(x, z) < 0.45 && pathD(x, z) > 3.5 && stationD(x, z) > 10 && land(x, z)), size: () => 0.28 + R() * 0.12 },
-        { names: ['grass_wispy', 'grass_tall'], pts: scatter(low ? 340 : 960, 13000, byPath(2.6, 40)), size: () => 0.6 + R() * 0.4 },
+        { names: ['grass_wispy', 'grass_tall'], pts: scatter(low ? 340 : 960, 13000, byPath(2.6, 40)), size: () => 0.6 + R() * 0.4, unseen: true }, // (the grass is grasses.js's now; its draws are still made, so nothing after it moves)
         // a life opens in a deep green wood: round where the way begins, the trees stand close, with flowers and
         // ferns thick along the first stretch of the path (the path, the stations and the rivers kept clear)
         { names: ['tree1', 'tree2', 'tree3', 'tree4'], pts: scatter(low ? 110 : 260, 9000, (x, z, h) => nearStart(x, z, 115) && h > WL + 0.8 && h < 24 && steep(x, z) < 0.55 && land(x, z) && pathD(x, z) > 6.5 && stationD(x, z) > 15 && riverD(x, z) > 8), size: () => 0.8 + R() * 0.6, cast: true, tint: lushTint },
@@ -1064,7 +1083,7 @@ export function createReal(ctx) {
         forest(low ? 420 : 1000, (x, z, h) => h > WL + 0.8 && h < 32 && steep(x, z) < 0.55 && wild(x, z, h));
         boulders(low ? 160 : 340, rockOk);
       }, { moss: true });
-      grass(low ? 1000 : 2200, (x, z, h) => h < 24 && offWay(x, z) && pathD(x, z) < 60 && pathD(x, z) > 2.4 && stationD(x, z) > 9 && riverD(x, z) > 8 && h > WL + 0.5 && steep(x, z) < 0.4);
+      grass(low ? 1000 : 2200, (x, z, h) => h < 24 && offWay(x, z) && pathD(x, z) < 60 && pathD(x, z) > 2.4 && stationD(x, z) > 9 && riverD(x, z) > 8 && h > WL + 0.5 && steep(x, z) < 0.4, undefined, undefined, undefined, true);
       // ruins in the forest, off the path but in sight of it (Sculta's models, tools/models): an old Nagara temple,
       // its tower broken and its plinth a ledge to climb; and a stepped plinth among fallen pillars. Each keeps a
       // palm-leaf manuscript for the one who climbs to it. Placed by a random sequence of their own: the same each
@@ -1120,7 +1139,7 @@ export function createReal(ctx) {
       // of the hills, some of both in the wood where a life begins (tools/models/blender/kadali_venu.py). A random
       // sequence of their own, so nothing else in the world moves
       {
-        const kr = rng(1616), bare = (x, z, h) => land(x, z) && offWay(x, z) && !inCave(x, z) && h > WL + 0.5 && steep(x, z) < 0.45 && !ruins.some((r) => Math.hypot(r.x - x, r.z - z) < 15) && !finds.some((q) => !q.sky && Math.hypot(q.x - x, q.z - z) < 4);
+        const kr = rng(1616), bare = (x, z, h) => land(x, z) && offWay(x, z) && RISHI.at(x, z).dk > RISHI.r0 + 20 && !inCave(x, z) && h > WL + 0.5 && steep(x, z) < 0.45 && !ruins.some((r) => Math.hypot(r.x - x, r.z - z) < 15) && !finds.some((q) => !q.sky && Math.hypot(q.x - x, q.z - z) < 4);
         const groves = (n, each, wide, gap, heart, cx, cz, rad) => { const mid = [], out = [];
           for (let k = 0; k < 12000 && mid.length < n; k++) { const a = kr() * 6.283, d = Math.sqrt(kr()) * rad, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, h = field(x, z); if (bare(x, z, h) && heart(x, z, h) && !mid.some((q) => Math.hypot(q[0] - x, q[1] - z) < gap)) mid.push([x, z]); }
           for (const [mx, mz] of mid) { const here = []; for (let k = 0; k < 40 && here.length < each; k++) { const a = kr() * 6.283, d = Math.sqrt(kr()) * wide, x = mx + Math.sin(a) * d, z = mz + Math.cos(a) * d, h = field(x, z); if (bare(x, z, h) && pathD(x, z) > 5 && stationD(x, z) > 12 && riverD(x, z) > 7 && !here.some((q) => Math.hypot(q[0] - x, q[2] - z) < 3)) here.push([x, h, z]); } out.push(...here); }
@@ -1135,6 +1154,13 @@ export function createReal(ctx) {
             far: { geo: tree(3.4, [[1.2, 0, 4.4, 0], [1.6, 0.5, 6, 0.2], [1.6, -0.5, 7, -0.2], [1.2, 0.7, 8, -0.5], [1.1, -0.6, 8.4, 0.5]], 11, ['#35591f', '#7da045'], '#7d8a45'), mat: farMat, scale: 0.95 } },
         ], () => {}, { rnd: kr });
       }
+      // the grasses, each where it belongs (grasses.js)
+      {
+        const G = createGrasses({ scene, own, camera, low, time, dull }), off = [...ruins.map((q) => [q.x, q.z, 8]), ...finds.filter((q) => !q.sky).map((q) => [q.x, q.z, 1.6]), ...moorings.map((q) => [q.x, q.z, 10]), [32, -228, 7], [-19, -374, 9]]; // (the last two: where the little fish is found and let go)
+        plantGrasses(G, { rng, curve, field, steep, land, offWay, pathD, stationD, riverD, climate, WL, noise: (x, z) => fbm(x, z, 3), rishi: RISHI, glades: GLADES, yards: YARDS, yard: YARD, lawns: world.stations.filter((q) => q.kind === 'devata').map((q) => q.foot || q.pos),
+          clear: (x, z) => !inCave(x, z) && !inGlade(x, z) && !off.some(([a, b, d]) => (a - x) ** 2 + (b - z) ** 2 < d * d) }, { low });
+        loading++; G.ready().finally(() => { loading--; }); lods.push(() => G.update()); grassWho = G.who;
+      }
       // on the islands: a pavilion with a lamp kept burning, the island's name, a conch the sea has left, a few trees; and
       // in the sky, flowers fallen from Nandana, Indra's garden (for the viman)
       ISLES.forEach((q, k) => {
@@ -1147,6 +1173,28 @@ export function createReal(ctx) {
       const ring = (r0, n, ph) => ISLES.flatMap((q, i) => Array.from({ length: n }, (_, k) => { const a = ph + i + (k / n) * 6.283, x = q.x + Math.sin(a) * r0, z = q.z + Math.cos(a) * r0; return [x, field(x, z), z]; }));
       modelBeds([{ names: ['tree2', 'tree4'], pts: ring(8.5, 3, 0.2), size: () => 0.8, cast: true, tint: lushTint }, { names: ['bush', 'plant_big', 'fern'], pts: ring(7, 6, 0.6), size: () => 0.8, tint: lushTint }, { names: ['rock1', 'rock2'], pts: ring(15, 4, 0.9), size: () => 0.9, cast: true, seat: 1.3 }, { names: ['tree_banana'], pts: ring(11, 2, 1.2), size: () => 1, cast: true, tint: lushTint }], () => {}, { rnd: rng(515), moss: true });
       [[-40, 88, -160], [196, 118, 158], [-236, 104, 52], [246, 132, -176], [64, 78, 372]].forEach(([x, y, z], k) => finds.push({ id: `parijata:${k}`, set: 'parijata', sky: true, x, y, z }));
+      // the way up a hill: a trodden band laid over whatever snow the season brings, fading out at its edges (to: where it
+      // is at a share k of itself; out: which way is outward there)
+      const trodden = (g, to, out, N) => {
+          const V = [], K = [], I = [];
+          for (let i = 0; i <= N; i++) { const k = i / N, q = to(k), a = out(k), end = smooth(0, 0.01, k) * smooth(1, 0.985, k);
+            [-2.5, -1.5, 0, 1.5, 2.5].forEach((off, j) => { const o = off + Math.sin(i * 0.7) * 0.12 + Math.sin(i * 0.23 + 1) * 0.15, x = q.x + Math.cos(a) * o, z = q.z + Math.sin(a) * o, m = 0.75 + 0.4 * fbm(x * 0.4, z * 0.4, 2); V.push(x, field(x, z) + 0.12, z); K.push(0.36 * m, 0.3 * m, 0.235 * m, (j % 4 ? 0.85 : 0) * end); });
+            if (i < N) for (let j = 0; j < 4; j++) { const p = i * 5 + j; I.push(p, p + 5, p + 1, p + 1, p + 5, p + 6); } }
+          const geo = own(new THREE.BufferGeometry()); geo.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(K, 4)); geo.setIndex(I); geo.computeVertexNormals();
+          const way = new THREE.Mesh(geo, own(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }))); way.receiveShadow = true; g.add(way);
+      };
+      // the way up the rishi's hill: wooden lanterns along its outer edge; on the top, shade trees along the side away from
+      // the way, and stones to sit on
+      {
+        const g = new THREE.Group(); scene.add(g); const edge = (k, off) => { const q = RISHI.to(k), a = RISHI.a0 + RISHI.turn * k, x = q.x + Math.cos(a) * off, z = q.z + Math.sin(a) * off; return { x, y: field(x, z) - 0.1, z, a }; };
+        const posts = Array.from({ length: 13 }, (_, k) => edge(0.02 + k * 0.078, 3.9));
+        arch(g, 'bridge_wood', null, { part: 'post', places: posts.map((q) => ({ x: q.x, y: q.y + 0.1, z: q.z })) }); arch(g, 'bridge_wood', null, { part: 'lamp', places: posts.map((q) => ({ x: q.x, y: q.y + 1.27, z: q.z, ry: -q.a + Math.PI })) });
+        const glows = posts.map((q, k) => { const h = halo('#ffb05a', 1.7, 0.8); h.position.set(q.x - Math.cos(q.a) * 0.46, q.y + 2.29, q.z - Math.sin(q.a) * 0.46); g.add(h); return [h, k * 1.7]; });
+        anims.push((t) => { for (const [h, ph] of glows) h.scale.setScalar(1.7 * (1 + 0.07 * Math.sin(t * 7 + ph) + 0.03 * Math.sin(t * 17 + ph))); });
+        trodden(g, RISHI.to, (k) => RISHI.a0 + RISHI.turn * k, 220);
+        const end = RISHI.a0 + RISHI.turn, rim = (a, d) => { const x = RISHI.x + Math.cos(end + a) * d, z = RISHI.z + Math.sin(end + a) * d; return [x, field(x, z), z]; };
+        modelBeds([{ names: ['tree2', 'tree4'], pts: [1.6, 2.7, 3.9, 4.8].map((a, k) => rim(a, 13.6 + (k % 2))), size: () => 0.85, cast: true, tint: leafTint }, { names: ['bush', 'fern'], pts: [1.2, 2.1, 3.2, 4.3, 5.2].map((a) => rim(a, 15.4)), size: () => 0.75 }, { names: ['rock1', 'rock2'], pts: [2.4, 3.5].map((a) => rim(a, 11)), size: () => 0.5, cast: true, seat: 1.3 }], () => {}, { moss: true, rnd: rng(818) });
+      }
       // the way up Kailasa: the gate at its foot, lamps along its outer edge, tridents at three turns of it
       {
         const g = new THREE.Group(); scene.add(g); const p = climbTo(0.022), gy = field(p.x, p.z);
@@ -1156,15 +1204,7 @@ export function createReal(ctx) {
         const posts = Array.from({ length: 17 }, (_, k) => edge(0.045 + k * 0.055, 4.6)); arch(g, 'bridge_props', null, { part: 'lamppost', places: posts });
         const glows = posts.map((q, k) => { const h = halo('#ffb05a', 2, 0.85); h.position.set(q.x, q.y + 2.08, q.z); g.add(h); return [h, k * 1.7]; });
         anims.push((t) => { for (const [h, ph] of glows) h.scale.setScalar(2 * (1 + 0.07 * Math.sin(t * 7 + ph) + 0.03 * Math.sin(t * 17 + ph))); });
-        // the way itself: a trodden band laid over whatever snow the season brings, fading out at its edges
-        {
-          const N = 380, V = [], K = [], I = [];
-          for (let i = 0; i <= N; i++) { const k = i / N, q = climbTo(k), a = CL.a0 + CL.turn * k, end = smooth(0, 0.01, k) * smooth(1, 0.985, k);
-            [-2.5, -1.5, 0, 1.5, 2.5].forEach((off, j) => { const o = off + Math.sin(i * 0.7) * 0.12 + Math.sin(i * 0.23 + 1) * 0.15, x = q.x + Math.cos(a) * o, z = q.z + Math.sin(a) * o, m = 0.75 + 0.4 * fbm(x * 0.4, z * 0.4, 2); V.push(x, field(x, z) + 0.12, z); K.push(0.36 * m, 0.3 * m, 0.235 * m, (j % 4 ? 0.85 : 0) * end); });
-            if (i < N) for (let j = 0; j < 4; j++) { const p = i * 5 + j; I.push(p, p + 5, p + 1, p + 1, p + 5, p + 6); } }
-          const geo = own(new THREE.BufferGeometry()); geo.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(K, 4)); geo.setIndex(I); geo.computeVertexNormals();
-          const way = new THREE.Mesh(geo, own(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }))); way.receiveShadow = true; g.add(way);
-        }
+        trodden(g, climbTo, (k) => CL.a0 + CL.turn * k, 380);
         arch(g, 'shrine_props', null, { part: 'trishul', places: [0.26, 0.52, 0.78].map((k) => edge(k, -4.4)) });
       }
       // the southern landing's jetty and rath, for a yatri who has just come ashore
@@ -2398,7 +2438,7 @@ export function createReal(ctx) {
     sight: (x, y, z) => (grid ? y < field(x, z) : false) || (!!meruR && Math.hypot(x, z) < meruR(y) - 2),
     // drawn more simply from now on (lokaWorld's Auto); false when it already is
     simpler, get simple() { return lite && !low; },
-    moorings, reefs, sacred, pens, meru: meruR, mountain,
+    moorings, reefs, sacred, pens, meru: meruR, mountain, get grassWho() { return grassWho; }, get rishi() { return rishi; }, blooms, climateAt: (x, z) => climate?.(x, z) || null,
     // the yatri in a house's room: its roof is lifted off, so the room is seen from above (true while inside)
     indoors(x, z) { const h = houseAt(x, z); if (h !== lifted) { if (lifted) lifted.roof.visible = true; if (h) h.roof.visible = false; lifted = h; } return !!h; },
     // the top of what would stand between the camera and the yatri: the land, or a house they are not in
